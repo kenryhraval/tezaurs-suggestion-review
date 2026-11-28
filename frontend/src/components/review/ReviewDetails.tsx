@@ -37,8 +37,8 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onDupli
   const [intakeOpen, setIntakeOpen] = useState<boolean | null>(null)
   const [changingAssignment, setChangingAssignment] = useState(false)
   const [review, setReview] = useState(initialReview)
-  const data = useReviewData(review)
   const workflow = getReviewWorkflow(review)
+  const data = useReviewData(review, workflow.research.visible || (workflow.usage.visible && review.type === 'SENSE'))
   const status = workflow.status
 
   function applyReviewUpdate(updatedReview: Review) {
@@ -111,17 +111,19 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onDupli
           )}
 
           {workflow.usage.visible && (
-            <UsageCheck review={review} examples={data.examples} loading={data.loading}
-              onSaveDecision={handleUsageDecision} onExampleSaved={data.saveExample}
-              onExampleRemoved={data.removeExample} onExamplesReplaced={data.replaceExamples}
+            <UsageCheck review={review} hasSavedExamples={(data.exampleCounts?.total ?? 0) > 0}
+              examplesVersion={data.examplesVersion} onExamplesChanged={data.examplesChanged}
+              onSaveDecision={handleUsageDecision}
               defaultOpen={workflow.usage.defaultOpen} readOnly={!workflow.editable} />
           )}
 
           {workflow.research.visible && (
-            <SenseResearchSection review={review} senses={data.senses} examples={data.examples}
-              loading={data.loading} readError={data.error} editable={workflow.editable} defaultOpen={workflow.research.defaultOpen}
+            <SenseResearchSection review={review} senses={data.senses} exampleCounts={data.exampleCounts}
+              examplesVersion={data.examplesVersion} exampleCountsError={data.exampleCountsError}
+              loading={data.loading} readError={data.error}
+              editable={workflow.editable} defaultOpen={workflow.research.defaultOpen}
               onSenseSaved={data.saveSense} onSenseRemoved={data.removeSense}
-              onSensesReplaced={data.replaceSenses} onExampleSaved={data.saveExample} />
+              onSensesReplaced={data.replaceSenses} onExamplesChanged={data.examplesChanged} />
           )}
 
           {workflow.draft.visible && workflow.draft.newEntry && (

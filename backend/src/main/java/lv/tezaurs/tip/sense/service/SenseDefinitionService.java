@@ -54,7 +54,7 @@ public class SenseDefinitionService {
             SenseResponse sense = savedSenses.get(index);
             int senseNumber = index + 1;
             var senseExamples = examples.stream()
-                    .filter(example -> sense.exampleIds().contains(example.getId()))
+                    .filter(example -> example.getSense() != null && example.getSense().getId().equals(sense.id()))
                     .filter(example -> sense.existingSenseId() != null || example.isApproved())
                     .map(example -> new NumberedExample(exampleNumbersById.get(example.getId()),
                             CorpusTextFormatter.format(example.getCitation())))

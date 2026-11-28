@@ -146,7 +146,6 @@ export type SaveEntryDraft = {
 export type Sense = {
   approved: boolean
   existingSenseId: number | null
-  exampleIds: string[]
   id: string
   gloss: string
   parentSenseId: string | null
@@ -235,6 +234,7 @@ export type CorpusExample = {
   reference: string
   sourceLabel: string
   sourceUrl: string | null
+  saved: { id: string; approved: boolean } | null
 }
 
 export type CorpusSearchResult = {
@@ -248,9 +248,29 @@ export type CorpusSearchResult = {
   examples: CorpusExample[]
 }
 
-export type CorpusOption = {
-  id: string
+export type ExampleSourceCount = {
+  id: string | null
   label: string
+  total: number | null
+}
+
+export type CorpusMatchCount = ExampleSourceCount & {
+  id: string
+  error: string | null
+}
+
+export type SavedExampleCounts = {
+  total: number
+  unassigned: number
+  bySense: Record<string, number>
+}
+
+export type SavedExamplePage = {
+  items: Example[]
+  page: number
+  totalPages: number
+  total: number
+  approvedTotal: number
 }
 
 export type SenseModelOption = {

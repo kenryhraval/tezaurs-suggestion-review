@@ -1,5 +1,6 @@
-import { useRef, useState } from 'react'
-import type { Example } from '../../api/types'
+import { useEffect, useRef, useState } from 'react'
+import { getSavedExamplePage, getSenseExamplesPage } from '../../api/client'
+import type { Example, SavedExamplePage } from '../../api/types'
 import { EditButton } from '../shared/EditButton'
 import { Pagination } from '../shared/Pagination'
 import { UsageSourceLink } from '../usage/UsageSourceLink'
@@ -7,7 +8,10 @@ import { SideToggle } from '../shared/SideToggle'
 import { ExampleText } from '../shared/ExampleText'
 
 type Props = {
-  examples: Example[]
+  reviewId: string
+  examplesVersion: number
+  senseId?: string
+  active: boolean
   busy: boolean
   editable: boolean
   canApprove: boolean
@@ -17,15 +21,48 @@ type Props = {
 
 const PAGE_SIZE = 10
 
-export function SenseExamples({ examples, busy, editable, canApprove, onApprovalChange, onEdit }: Props) {
+export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy,
+  editable, canApprove, onApprovalChange, onEdit }: Props) {
   const [requestedPage, setRequestedPage] = useState(0)
   const [approvedOnly, setApprovedOnly] = useState(false)
+  const [loadedPage, setLoadedPage] = useState<{
+    filterKey: string
+    requestedPage: number
+    version: number
+    result: SavedExamplePage | null
+    error: string
+  } | null>(null)
   const listRef = useRef<HTMLDivElement>(null)
-  const approvedExamples = examples.filter((example) => example.approved)
-  const filteredExamples = approvedOnly ? approvedExamples : examples
-  const totalPages = Math.ceil(filteredExamples.length / PAGE_SIZE)
-  const page = Math.min(requestedPage, Math.max(0, totalPages - 1))
-  const visibleExamples = filteredExamples.slice(page * PAGE_SIZE, (page + 1) * PAGE_SIZE)
+  const filterKey = JSON.stringify([reviewId, senseId, approvedOnly])
+  const currentPage = loadedPage?.filterKey === filterKey ? loadedPage : null
+  const result = currentPage?.result
+  const loading = active && (currentPage?.version !== examplesVersion || currentPage.requestedPage !== requestedPage)
+  const error = currentPage?.error
+  const disabled = busy || loading
+
+  useEffect(() => {
+    if (!active) return
+
+    const controller = new AbortController()
+
+    async function loadExamples() {
+      let result: SavedExamplePage | null = null
+      let error = ''
+      try {
+        result = senseId
+          ? await getSenseExamplesPage(reviewId, senseId, requestedPage, PAGE_SIZE, approvedOnly, controller.signal)
+          : await getSavedExamplePage(reviewId, requestedPage, PAGE_SIZE, { unassigned: true }, controller.signal)
+      } catch (cause) {
+        error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt piemērus.'
+      }
+      if (!controller.signal.aborted) {
+        setLoadedPage({ filterKey, requestedPage, version: examplesVersion, result, error })
+      }
+    }
+
+    void loadExamples()
+    return () => controller.abort()
+  }, [active, reviewId, senseId, approvedOnly, filterKey, examplesVersion, requestedPage])
 
   function changePage(nextPage: number) {
     setRequestedPage(nextPage)
@@ -36,26 +73,28 @@ export function SenseExamples({ examples, busy, editable, canApprove, onApproval
     {canApprove && <label className="sense-examples-filter">
       <input type="checkbox" checked={approvedOnly} disabled={busy}
         onChange={(event) => { setApprovedOnly(event.target.checked); changePage(0) }} />
-      Apstiprinātie ({approvedExamples.length})
+        Apstiprinātie ({result?.approvedTotal ?? '…'})
     </label>}
     <div className="example-scroll sense-dialog-examples" ref={listRef}
       role="region" aria-label="Nozīmes piemēri" tabIndex={0}>
-      {filteredExamples.length === 0 && <p className="muted">
+      {loading && <p className="muted">Ielādē piemērus...</p>}
+      {error && <p className="error" role="alert">{error}</p>}
+      {!loading && !error && result?.items.length === 0 && <p className="muted">
         {approvedOnly ? 'Nav apstiprinātu piemēru.' : 'Piemēri nav piesaistīti.'}
       </p>}
-      {visibleExamples.map((example) => <article className={canApprove ? 'usage-example sense-example' : 'usage-example'} key={example.id}>
-        {canApprove && <SideToggle color="green" selected={example.approved} disabled={busy || !editable}
+      {result?.items.map((example) => <article className={canApprove ? 'usage-example sense-example' : 'usage-example'} key={example.id}>
+        {canApprove && <SideToggle color="green" selected={example.approved} disabled={disabled || !editable}
           label={example.approved ? 'Atcelt piemēra apstiprinājumu' : 'Apstiprināt piemēru melnrakstam'}
           onToggle={() => onApprovalChange(example, !example.approved)} />}
         <p><ExampleText example={example} /></p>
         <div className="sense-example-actions">
           <UsageSourceLink label={example.sourceLabel} url={example.sourceUrl ?? example.url}
             originalSource={example.sourceUrl !== null} />
-          <EditButton label="Pārvietot piemēru" disabled={busy || !editable} onClick={() => onEdit(example)} />
+          <EditButton label="Pārvietot piemēru" disabled={disabled || !editable} onClick={() => onEdit(example)} />
         </div>
       </article>)}
     </div>
-    <Pagination page={page} totalPages={totalPages} disabled={busy}
+    <Pagination page={result?.page ?? 0} totalPages={result?.totalPages ?? 0} disabled={disabled}
       label="Nozīmes piemēru lapošana" onPageChange={changePage} />
   </>
 }

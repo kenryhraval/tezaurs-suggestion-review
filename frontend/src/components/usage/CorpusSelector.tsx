@@ -1,16 +1,11 @@
 import { useLayoutEffect, useRef } from 'react'
-
-type CorpusChoice = {
-  id: string
-  label: string
-  total: number | null
-  error: string
-}
+import type { ExampleSourceCount } from '../../api/types'
 
 type Props = {
-  choices: CorpusChoice[]
+  choices: ExampleSourceCount[]
   disabled?: boolean
-  onSelect: (id: string) => void
+  savedOnly?: boolean
+  onSelect: (source: ExampleSourceCount) => void
 }
 
 function rowsNeeded(buttonWidths: number[], availableWidth: number, gap: number) {
@@ -28,7 +23,7 @@ function rowsNeeded(buttonWidths: number[], availableWidth: number, gap: number)
   return rows
 }
 
-export function CorpusSelector({ choices, disabled = false, onSelect }: Props) {
+export function CorpusSelector({ choices, disabled = false, savedOnly = false, onSelect }: Props) {
   const viewportRef = useRef<HTMLDivElement>(null)
   const listRef = useRef<HTMLUListElement>(null)
 
@@ -81,14 +76,15 @@ export function CorpusSelector({ choices, disabled = false, onSelect }: Props) {
   }, [choices])
 
   return (
-    <div className="corpus-selector-scroll" ref={viewportRef} role="region" aria-label="Korpusu izvēle" tabIndex={0}>
-      <ul className="corpus-badges" ref={listRef} aria-label="Korpusu meklēšanas rezultāti">
+    <div className="corpus-selector-scroll" ref={viewportRef} role="region"
+      aria-label={savedOnly ? 'Atzīmēto piemēru avotu izvēle' : 'Korpusu izvēle'} tabIndex={0}>
+      <ul className="corpus-badges" ref={listRef} aria-label={savedOnly ? 'Atzīmēto piemēru avoti' : 'Korpusu meklēšanas rezultāti'}>
         {choices.map((corpus) => (
-          <li key={corpus.id}>
+          <li key={String(corpus.id)}>
             <button type="button" disabled={disabled} aria-haspopup="dialog"
-              title={corpus.error || (corpus.total === null ? 'Meklē...' : `${corpus.total} atrasti šajā meklēšanā`)}
-              onClick={() => onSelect(corpus.id)}>
-              {corpus.label}<span>{corpus.total ?? (corpus.error ? '!' : '…')}</span>
+              title={savedOnly ? `${corpus.total} atzīmēti piemēri` : `${corpus.total} atrasti šajā meklēšanā`}
+              onClick={() => onSelect(corpus)}>
+              {corpus.label}<span>{corpus.total}</span>
             </button>
           </li>
         ))}

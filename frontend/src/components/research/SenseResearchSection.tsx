@@ -9,7 +9,7 @@ import {
   regroupSenses,
   saveSense,
 } from '../../api/client'
-import type { Example, Review, Sense, SenseModelOption, ModelOperation } from '../../api/types'
+import type { Review, SavedExampleCounts, Sense, SenseModelOption, ModelOperation } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { SenseDialog } from './SenseDialog'
 import { ModelPromptEditor } from '../shared/ModelPromptEditor'
@@ -18,13 +18,15 @@ import { ModelSelector } from '../shared/ModelSelector'
 type Props = {
   review: Review
   senses: Sense[]
-  examples: Example[]
+  exampleCounts: SavedExampleCounts | null
+  exampleCountsError: string
+  examplesVersion: number
   loading: boolean
   readError: string
   onSenseSaved: (sense: Sense) => void
   onSenseRemoved: (senseId: string) => void
   onSensesReplaced: (senses: Sense[]) => void
-  onExampleSaved: (example: Example) => void
+  onExamplesChanged: () => void
   editable: boolean
   defaultOpen: boolean
 }
@@ -34,8 +36,8 @@ type OpenDialog = {
   senseId: string | null
 }
 
-export function SenseResearchSection({ review, senses, examples, loading, readError, editable, defaultOpen,
-  onSenseSaved, onSenseRemoved, onSensesReplaced, onExampleSaved }: Props) {
+export function SenseResearchSection({ review, senses, exampleCounts, exampleCountsError, examplesVersion,
+  loading, readError, editable, defaultOpen, onSenseSaved, onSenseRemoved, onSensesReplaced, onExamplesChanged }: Props) {
   const [models, setModels] = useState<SenseModelOption[]>([])
   const [modelId, setModelId] = useState('')
   const [clusteringInstructions, setClusteringInstructions] = useState('')
@@ -60,12 +62,14 @@ export function SenseResearchSection({ review, senses, examples, loading, readEr
   }, [])
 
   const selectedSense = senses.find((sense) => sense.id === dialog?.senseId) ?? null
-  const unassignedExamples = examples.filter((example) => example.senseId === null)
-  const shownExamples = dialog?.senseId === null ? unassignedExamples
-    : examples.filter((example) => example.senseId === dialog?.senseId)
   const existingSenses = senses.filter((sense) => sense.existingSenseId !== null)
   const newSenses = senses.filter((sense) => sense.existingSenseId === null)
   const orderedSenses = [...existingSenses, ...newSenses]
+
+  function countSenseExamples(sense: Sense | null) {
+    if (!exampleCounts) return null
+    return sense ? exampleCounts.bySense[sense.id] ?? 0 : exampleCounts.unassigned
+  }
 
   async function saveSelectedSense(gloss: string, approved: boolean, parentSenseId: string | null) {
     const saved = await saveSense(review.id, {
@@ -101,11 +105,12 @@ export function SenseResearchSection({ review, senses, examples, loading, readEr
     if (!selectedSense) return
     await mergeSenses(review.id, selectedSense.id, targetSenseId)
     onSensesReplaced(await getSenses(review.id))
+    onExamplesChanged()
   }
 
   async function saveExampleChanges(exampleId: string, senseId: string | null, approved: boolean) {
-    const savedExample = await updateExample(review.id, exampleId, senseId, approved)
-    onExampleSaved(savedExample)
+    await updateExample(review.id, exampleId, senseId, approved)
+    onExamplesChanged()
   }
 
   async function runModel() {
@@ -117,6 +122,7 @@ export function SenseResearchSection({ review, senses, examples, loading, readEr
         ? await regroupSenses(review.id, modelId, clusteringInstructions)
         : await generateSenseDefinitions(review.id, modelId, definitionInstructions)
       onSensesReplaced(updatedSenses)
+      if (modelOperation === 'clustering') onExamplesChanged()
       setModelOperation(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'MI darbību neizdevās pabeigt.')
@@ -148,7 +154,7 @@ export function SenseResearchSection({ review, senses, examples, loading, readEr
         <span className="sense-row-number">{number}.</span>
         <span className="sense-row-description">{sense.gloss}</span>
       </button>
-      <span className="sense-row-examples">{sense.exampleIds.length} piemēri</span>
+      <span className="sense-row-examples">{countSenseExamples(sense) ?? '…'} piemēri</span>
     </div>
   }
 
@@ -157,6 +163,7 @@ export function SenseResearchSection({ review, senses, examples, loading, readEr
       <summary className="section-title">4. Nozīmju izpēte</summary>
       {loading && senses.length === 0 && <p className="muted">Ielādē nozīmes...</p>}
       {!loading && !readError && senses.length === 0 && <p className="muted">Nozīmes vēl nav pievienotas.</p>}
+      {exampleCountsError && <p className="error" role="alert">{exampleCountsError}</p>}
       <div className="sense-groups">
         {rootSenses.map((parent, parentIndex) => {
           const children = orderedSenses.filter((sense) => sense.parentSenseId === parent.id)
@@ -171,7 +178,7 @@ export function SenseResearchSection({ review, senses, examples, loading, readEr
       <div className="sense-workspace-actions">
         <button type="button" className="sense-text-action" disabled={!editable || loading || modelRunning}
           onClick={() => setDialog({ tab: 'sense', senseId: null })}>Pievienot nozīmi</button>
-        {unassignedExamples.length > 0 && <button type="button" className="sense-text-action"
+        {((exampleCounts?.unassigned ?? 0) > 0 || exampleCountsError) && <button type="button" className="sense-text-action"
           disabled={loading || modelRunning} onClick={() => setDialog({ tab: 'examples', senseId: null })}>
           Nepiesaistītie piemēri
         </button>}
@@ -193,7 +200,9 @@ export function SenseResearchSection({ review, senses, examples, loading, readEr
       {error && !modelOperation && <p className="error" role="alert">{error}</p>}
     </details>
     {dialog && <SenseDialog key={dialog.senseId ?? (dialog.tab === 'sense' ? 'new' : 'unassigned')}
-      initialTab={dialog.tab} sense={selectedSense} senses={orderedSenses} examples={shownExamples}
+      reviewId={review.id} examplesVersion={examplesVersion}
+      initialTab={dialog.tab} sense={selectedSense} senses={orderedSenses}
+      exampleCount={countSenseExamples(selectedSense)}
       loading={loading || modelRunning} editable={editable}
       onSave={saveSelectedSense} onDelete={deleteSelectedSense} onMerge={mergeSelectedSense}
       onUpdateExample={saveExampleChanges} onClose={() => setDialog(null)} />}

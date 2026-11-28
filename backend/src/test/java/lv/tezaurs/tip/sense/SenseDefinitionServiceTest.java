@@ -25,6 +25,7 @@ import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.model.service.ModelService;
 import lv.tezaurs.tip.sense.dto.SenseDefinitions;
 import lv.tezaurs.tip.sense.dto.GeneratedDefinition;
+import lv.tezaurs.tip.sense.entity.Sense;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -52,7 +53,7 @@ class SenseDefinitionServiceTest {
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
         when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(List.of(first, second));
         when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(senseId, "Saved meaning", null, List.of(second.getId())),
+                createSenseResponse(senseId, "Saved meaning", null, List.of(second)),
                 createSenseResponse(dictionaryReferenceId, "Esošā nozīme", 7, List.of())));
         when(senseService.saveGeneratedDefinitions(eq(review.getId()), any(), anyList())).thenAnswer(call -> {
             List<GeneratedDefinition> generated = call.getArgument(2);
@@ -65,15 +66,15 @@ class SenseDefinitionServiceTest {
         UUID otherSenseId = UUID.randomUUID();
         Example otherExample = createExternalExample("Otra jaunā nozīme");
         Example dictionaryExample = createExternalExample("Konteksta piemērs");
-        second.setApproved(true);
-        otherExample.setApproved(true);
         when(exampleRepository.findForReview(eq(review.getId()), any()))
                 .thenReturn(List.of(first, second, otherExample, dictionaryExample));
         when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(senseId, "First meaning", null, List.of(first.getId(), second.getId())),
-                createSenseResponse(otherSenseId, "Other meaning", null, List.of(otherExample.getId())),
+                createSenseResponse(senseId, "First meaning", null, List.of(first, second)),
+                createSenseResponse(otherSenseId, "Other meaning", null, List.of(otherExample)),
                 createSenseResponse(UUID.randomUUID(), "No approved examples", null, List.of()),
-                createSenseResponse(dictionaryReferenceId, "Dictionary meaning", 7, List.of(dictionaryExample.getId()))));
+                createSenseResponse(dictionaryReferenceId, "Dictionary meaning", 7, List.of(dictionaryExample))));
+        second.setApproved(true);
+        otherExample.setApproved(true);
         when(model.requestStructuredResponse(eq("definitions"), any(), any(), any(), eq(SenseDefinitions.class)))
                 .thenReturn(new SenseDefinitions(List.of(new SenseDefinitions.Definition(2, "Other definition"),
                         new SenseDefinitions.Definition(1, " First definition "))));
@@ -128,10 +129,10 @@ class SenseDefinitionServiceTest {
     void definesLargeExampleSets() {
         List<Example> examples = java.util.stream.IntStream.range(0, 625)
                 .mapToObj(index -> createExternalExample("Piemērs " + index)).toList();
-        examples.forEach(example -> example.setApproved(true));
         when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(examples);
         when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(senseId, "Saved meaning", null, examples.stream().map(Example::getId).toList())));
+                createSenseResponse(senseId, "Saved meaning", null, examples)));
+        examples.forEach(example -> example.setApproved(true));
         when(model.requestStructuredResponse(eq("definitions"), any(), any(), any(), eq(SenseDefinitions.class)))
                 .thenReturn(new SenseDefinitions(List.of(new SenseDefinitions.Definition(1, "Skaidrojums"))));
 
@@ -163,7 +164,9 @@ class SenseDefinitionServiceTest {
         return new GenerateDefinitionsRequest(null, null);
     }
 
-    private static SenseResponse createSenseResponse(UUID id, String gloss, Integer existingId, List<UUID> examples) {
-        return new SenseResponse(id, gloss, false, existingId, null, 1, Map.of(), examples);
+    private SenseResponse createSenseResponse(UUID id, String gloss, Integer existingId, List<Example> examples) {
+        Sense sense = new Sense(id, review.getId(), 100, gloss, existingId, 1);
+        examples.forEach(example -> example.reassignTo(sense));
+        return SenseResponse.from(sense);
     }
 }

@@ -19,7 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class CorpusHttpTest {
-    private final CorpusService service = new CorpusService(null, null, null);
+    private final CorpusService service = new CorpusService(null, null);
     private HttpServer server;
     private String baseUrl;
     private volatile URI requestedUri;
@@ -47,8 +47,17 @@ class CorpusHttpTest {
     }
 
     @Test
+    void fetchesOnlyOneExampleToObtainTheTotalMatchCount() {
+        responseBody = "{\"concsize\":13643,\"Lines\":[]}";
+
+        assertThat(service.countMatches("lemt", Corpus.LVK2022, false, baseUrl)).isEqualTo(13643);
+        assertThat(getRequestedQueryValues("pagesize")).containsExactly("1");
+        assertThat(getRequestedQueryValues("fromp")).containsExactly("1");
+    }
+
+    @Test
     void searchesPhrasesLiterallyAndRequestsTheChosenPage() {
-        service.requestCorpusPage("  A.B vārds  ", Corpus.LVK2022, 2, false, baseUrl);
+        service.searchExamples("  A.B vārds  ", Corpus.LVK2022, 2, false, baseUrl);
 
         assertThat(getRequestedQueryValues("q")).containsExactly("q[lc=\"a\\.b\"|lemma_lc=\"a\\.b\"][lc=\"vārds\"|lemma_lc=\"vārds\"]");
         assertThat(getRequestedQueryValues("corpname")).containsExactly("LVK2022");
@@ -62,14 +71,14 @@ class CorpusHttpTest {
             "LVK2022 | q[lc=\"vārds\"]", "MULA | q[lc=\"vārds\"]", "MULAR | q[word=\"(?i)vārds\"]"
     })
     void exactSearchUsesTheCorporaWrittenFormAttribute(Corpus corpus, String expectedQuery) {
-        service.requestCorpusPage("Vārds", corpus, 1, true, baseUrl);
+        service.searchExamples("Vārds", corpus, 1, true, baseUrl);
 
         assertThat(getRequestedQueryValues("q")).containsExactly(expectedQuery);
     }
 
     @Test
     void requestsServerSideSamplingAndCapsItsPageSize() {
-        var result = service.requestCorpusPage("vārds", Corpus.LVK2022, 2, false, baseUrl, 1200);
+        var result = service.fetchRandomSamplePage("vārds", Corpus.LVK2022, 2, false, baseUrl, 1200);
 
         assertThat(getRequestedQueryValues("q")).containsExactly("q[lc=\"vārds\"|lemma_lc=\"vārds\"]", "r1200");
         assertThat(getRequestedQueryValues("pagesize")).containsExactly("1000");
@@ -86,7 +95,7 @@ class CorpusHttpTest {
                   "Refs":["doc.title=Raksts","doc.url=https://example.com/article"]}]}
                 """;
 
-        var result = service.requestCorpusPage("lemt", Corpus.ZINAS, 1, false, baseUrl);
+        var result = service.searchExamples("lemt", Corpus.ZINAS, 1, false, baseUrl);
 
         assertThat(result.total()).isEqualTo(123);
         assertThat(result.examples()).singleElement().satisfies(example -> {
@@ -109,7 +118,7 @@ class CorpusHttpTest {
         responseStatus = status;
         responseBody = body;
 
-        assertThatThrownBy(() -> service.requestCorpusPage("vārds", Corpus.LVK2022, 1, false, baseUrl))
+        assertThatThrownBy(() -> service.searchExamples("vārds", Corpus.LVK2022, 1, false, baseUrl))
                 .isInstanceOf(CorpusUnavailableException.class);
     }
 

@@ -128,7 +128,7 @@ export function EntryDraftForm({ reviewId, options, children, editable, defaultO
       onSave={saveEntry} onClose={() => setEditingEntry(false)} />}
     {editingLexeme && options && <LexemeEditDialog initialLexeme={editingLexeme} options={options} editable={editable}
       onSave={saveLexeme} onClose={() => setEditingLexeme(null)} />}
-    {deletingLexeme && <ConfirmationDialog message={`Dzēst leksēmu “${deletingLexeme.lemma}” no melnraksta?`}
+    {deletingLexeme && <ConfirmationDialog destructive message={`Dzēst leksēmu “${deletingLexeme.lemma}” no melnraksta?`}
       busy={saving} error={error} onConfirm={confirmLexemeDeletion} onCancel={() => setDeletingLexeme(null)} />}
   </details>
 }

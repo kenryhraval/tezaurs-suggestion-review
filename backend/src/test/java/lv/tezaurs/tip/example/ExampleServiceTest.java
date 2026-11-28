@@ -17,6 +17,7 @@ import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.util.CorpusTextFormatter;
 import lv.tezaurs.tip.corpus.dto.Corpus;
+import lv.tezaurs.tip.example.dto.ExampleResponse;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.dto.UpdateExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
@@ -26,6 +27,7 @@ import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.springframework.test.util.ReflectionTestUtils;
 
 class ExampleServiceTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
@@ -37,6 +39,7 @@ class ExampleServiceTest {
 
     @BeforeEach
     void prepareReview() {
+        ReflectionTestUtils.setField(service, "maxSelectedExamples", 200);
         when(users.usernameFrom("authorization")).thenReturn(Optional.of("user"));
         review = new Review("vārds", "reviewer", "case01");
         review.setStatus(ReviewStatus.IN_PROGRESS);
@@ -49,19 +52,66 @@ class ExampleServiceTest {
     }
 
     @Test
+    void countsRemainingSlotsAcrossAllSavedExamplesWithoutReturningNegativeCapacity() {
+        when(exampleRepository.countByReviewId(review.getId())).thenReturn(197L, 200L, 201L);
+
+        assertThat(service.countRemainingExampleSlots(review.getId())).isEqualTo(3);
+        assertThat(service.countRemainingExampleSlots(review.getId())).isZero();
+        assertThat(service.countRemainingExampleSlots(review.getId())).isZero();
+    }
+
+    @Test
+    void allowsTheLastSlotAndRejectsNewExamplesAtOrAboveTheLimit() {
+        var request = createExternalExampleRequest("https://example.com");
+        when(exampleRepository.countByReviewId(review.getId())).thenReturn(199L, 200L, 201L);
+
+        assertThat(service.saveExample(review.getId(), request, null)).isNotNull();
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThatThrownBy(() -> service.saveExample(review.getId(), request, null))
+                    .isInstanceOf(ConflictException.class).hasMessageContaining("200");
+        }
+        verify(exampleRepository, times(1)).save(any());
+        verify(reviews, times(3)).findLockedById(review.getId());
+    }
+
+    @Test
+    void reusesAnExistingCorpusExampleEvenWhenTheReviewIsFull() {
+        var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
+                "vārds", "Piemērs", "https://korpuss.lv", null, null, null, null);
+        Example existing = new Example(review.getId(), request, "editor");
+        when(exampleRepository.findByReviewIdAndCorpusAndTokenNumber(review.getId(), Corpus.LVK2022, 123L))
+                .thenReturn(Optional.of(existing));
+        when(exampleRepository.countByReviewId(review.getId())).thenReturn(200L);
+
+        assertThat(service.saveExample(review.getId(), request, null).id()).isEqualTo(existing.getId());
+        verify(exampleRepository, never()).save(any());
+    }
+
+    @Test
+    void usesTheConfiguredLimitForSingleAndBatchAdditions() {
+        ReflectionTestUtils.setField(service, "maxSelectedExamples", 3);
+        var request = createExternalExampleRequest("https://example.com");
+        when(exampleRepository.countByReviewId(review.getId())).thenReturn(3L);
+
+        assertThatThrownBy(() -> service.saveExample(review.getId(), request, null))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("3 piemērus");
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), null))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("3 piemērus");
+        verify(exampleRepository, never()).save(any());
+    }
+
+    @Test
     void removesOnlyUnapprovedExamplesFromTheChosenCorpus() {
         var removable = new Example(review.getId(), new SaveExampleRequest(ExampleSource.CORPUS,
                 Corpus.LVK2022, 1L, "vārds", "Piemērs", "https://korpuss.lv", null, null, null, null), "editor");
-        var preserved = new Example(review.getId(), createExternalExampleRequest("https://example.com"), "editor");
         var approved = new Example(review.getId(), new SaveExampleRequest(ExampleSource.CORPUS,
                 Corpus.LVK2022, 2L, "vārds", "Apstiprināts piemērs", "https://korpuss.lv", null, null, null, null), "editor");
         approved.reassignTo(new Sense(review.getId(), null));
         approved.setApproved(true);
-        when(exampleRepository.findForReview(eq(review.getId()), any()))
-                .thenReturn(List.of(removable, preserved, approved), List.of(preserved, approved));
+        when(exampleRepository.findFilteredForReview(review.getId(), null, ExampleSource.CORPUS, Corpus.LVK2022, "", null, false))
+                .thenReturn(List.of(removable, approved));
 
-        assertThat(service.deleteUnapprovedCorpusExamples(review.getId(), Corpus.LVK2022))
-                .extracting(response -> response.id()).containsExactly(preserved.getId(), approved.getId());
+        service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022);
         verify(exampleRepository).deleteAll(List.of(removable));
     }
 
@@ -69,7 +119,7 @@ class ExampleServiceTest {
     void rejectsBulkRemovalFromClosedReviews() {
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
         review.setLastStatusChangedBy("editor");
-        assertThatThrownBy(() -> service.deleteUnapprovedCorpusExamples(review.getId(), Corpus.LVK2022))
+        assertThatThrownBy(() -> service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022))
                 .isInstanceOf(ConflictException.class);
         verify(exampleRepository, never()).deleteAll(any());
     }
@@ -97,9 +147,9 @@ class ExampleServiceTest {
                 "vārds", "<p>Pirmais.</p><p>Otrais &amp; trešais.</p>",
                 "https://korpuss.lv", null, null, null, null);
         Example saved = new Example(review.getId(), request, "reviewer");
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(List.of(saved));
+        givenSavedExample(saved);
 
-        assertThat(service.getExamplesForReview(review.getId())).singleElement().satisfies(response ->
+        assertThat(getFirstExamplePage()).singleElement().satisfies(response ->
                 assertThat(response.citation()).isEqualTo("Pirmais. Otrais & trešais."));
         assertThat(saved.getCitation()).isEqualTo(request.citation());
         assertThat(CorpusTextFormatter.format("2 < 5; &lt;vārds&gt;")).isEqualTo("2 < 5; <vārds>");
@@ -110,9 +160,9 @@ class ExampleServiceTest {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "lemt", "Viņi lemj šodien.", "https://korpuss.lv", null, null, 5, 9);
         Example saved = new Example(review.getId(), request, "reviewer");
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(List.of(saved));
+        givenSavedExample(saved);
 
-        assertThat(service.getExamplesForReview(review.getId())).singleElement().satisfies(response -> {
+        assertThat(getFirstExamplePage()).singleElement().satisfies(response -> {
             assertThat(response.citation().substring(response.matchStart(), response.matchEnd())).isEqualTo("lemj");
         });
     }
@@ -138,8 +188,8 @@ class ExampleServiceTest {
         assertThat(saved.tokenNumber()).isEqualTo(123L);
         assertThat(saved.createdAt()).isNotNull();
         var row = new Example(review.getId(), request, "user");
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(List.of(row));
-        assertThat(service.getExamplesForReview(review.getId())).singleElement().satisfies(item -> {
+        givenSavedExample(row);
+        assertThat(getFirstExamplePage()).singleElement().satisfies(item -> {
             assertThat(item.url()).isEqualTo(request.url());
             assertThat(item.reference()).isEqualTo("ID=1");
             assertThat(item.note()).isEqualTo("piezīme");
@@ -253,6 +303,19 @@ class ExampleServiceTest {
         review.setStatus(ReviewStatus.COMPLETED);
         assertThatThrownBy(() -> service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(null, false)))
                 .isInstanceOf(ConflictException.class);
+    }
+
+    private List<ExampleResponse> getFirstExamplePage() {
+        return service.getExamplesPage(review.getId(), null, null, "", false, false, 0, 25).items();
+    }
+
+    private void givenSavedExample(Example example) {
+        var count = mock(ExampleRepository.ApprovalCount.class);
+        when(count.getTotal()).thenReturn(1L);
+        when(exampleRepository.countSavedExamplesByApproval(review.getId(), null, null, null, "", null, false))
+                .thenReturn(List.of(count));
+        when(exampleRepository.findSavedExamplePage(eq(review.getId()), isNull(), isNull(), isNull(),
+                eq(""), isNull(), eq(false), eq(false), any())).thenReturn(List.of(example));
     }
 
     private static SaveExampleRequest createExternalExampleRequest(String url) {

@@ -1,6 +1,5 @@
 package lv.tezaurs.tip.corpus.service;
 
-import jakarta.validation.Validator;
 import java.io.IOException;
 import java.net.URI;
 import java.net.http.HttpClient;
@@ -11,8 +10,13 @@ import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.Executors;
+import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
@@ -23,8 +27,8 @@ import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.util.CorpusTextFormatter;
 import lv.tezaurs.tip.common.util.ExampleSourceFormatter;
 import lv.tezaurs.tip.corpus.dto.Corpus;
+import lv.tezaurs.tip.corpus.dto.CorpusMatchCount;
 import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
-import lv.tezaurs.tip.example.dto.ExampleResponse;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.entity.ExampleSource;
@@ -39,31 +43,29 @@ import tools.jackson.databind.json.JsonMapper;
 @RequiredArgsConstructor
 public class CorpusService {
     private static final int PAGE_SIZE = 25;
-    private static final int SAMPLE_PAGE_SIZE = 1000;
+    private static final int BULK_PAGE_SIZE = 1000;
+    private static final int CONCURRENT_CORPUS_LOOKUPS = 12;
     private static final String CASE_INSENSITIVE_PREFIX = "(?i)";
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final JsonMapper json = JsonMapper.builder().build();
 
     private final ReviewRepository reviewRepository;
     private final ExampleService exampleService;
-    private final Validator validator;
 
-    public List<ExampleResponse> selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
+    public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
         requireEditableReview(reviewId);
 
-        Set<Long> selectedTokenNumbers = findSelectedTokenNumbers(reviewId, request.corpus());
+        long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
+        Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbers(reviewId, request.corpus());
 
         List<SaveExampleRequest> examplesToSave;
         if (request.count() == null) {
-            examplesToSave = fetchAllUnselectedExamples(request, selectedTokenNumbers);
+            examplesToSave = fetchAllUnselectedExamples(request, selectedTokenNumbers, remainingSlots);
         } else {
-            examplesToSave = fetchRandomUnselectedExamples(request, selectedTokenNumbers);
+            examplesToSave = fetchRandomUnselectedExamples(request, selectedTokenNumbers, remainingSlots);
         }
 
-        validateExamplesBeforeSaving(examplesToSave);
         exampleService.saveExamples(reviewId, examplesToSave, authorization);
-
-        return exampleService.getExamplesForReview(reviewId);
     }
 
     private void requireEditableReview(UUID reviewId) {
@@ -75,47 +77,62 @@ public class CorpusService {
         }
     }
 
-    private Set<Long> findSelectedTokenNumbers(UUID reviewId, Corpus corpus) {
-        return exampleService.findSelectedTokenNumbers(reviewId, corpus);
-    }
-
     private List<SaveExampleRequest> fetchAllUnselectedExamples(SelectCorpusExamplesRequest request,
-            Set<Long> selectedTokenNumbers) {
-        CorpusSearchResponse firstPage = fetchCorpusPage(request, 1);
+            Set<Long> selectedTokenNumbers, long remainingSlots) {
+
+        CorpusSearchResponse firstPage = fetchBulkResultsPage(request, 1);
+
+        long totalCorpusExamplesCount = firstPage.total();
+        long totalSelectedTokenCount = selectedTokenNumbers.size();
+        // This assumes every saved example matches the current query, so it can only rule out selections that definitely won't fit.
+        long totalNewExamplesCount = Math.max(0, totalCorpusExamplesCount - totalSelectedTokenCount);
+        requireEnoughExampleSlots(totalNewExamplesCount, remainingSlots);
+
         List<SaveExampleRequest> examplesToSave = new ArrayList<>();
-        long totalPages = (firstPage.total() + firstPage.pageSize() - 1) / firstPage.pageSize();
+        long totalPages = Math.ceilDiv(firstPage.total(), firstPage.pageSize());
 
         for (int pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
-            CorpusSearchResponse corpusPage = pageNumber == 1 ? firstPage : fetchCorpusPage(request, pageNumber);
-            if (corpusPage.examples().isEmpty()) {
-                throw corpusResultsChangedDuringSelection();
-            }
+            CorpusSearchResponse corpusPage = pageNumber == 1 ? firstPage : fetchBulkResultsPage(request, pageNumber);
+
             for (var corpusExample : corpusPage.examples()) {
                 if (selectedTokenNumbers.add(corpusExample.tokenNumber())) {
-                    examplesToSave.add(createExampleRequest(corpusPage, corpusExample));
+                    examplesToSave.add(toSaveExampleRequest(corpusPage, corpusExample));
                 }
             }
+
+            // After skipping saved occurrences, this is the actual number of new examples found so far.
+            requireEnoughExampleSlots(examplesToSave.size(), remainingSlots);
         }
 
         return examplesToSave;
     }
 
+    private void requireEnoughExampleSlots(long exampleCount, long remainingSlots) {
+        if (exampleCount > remainingSlots) {
+            throw new ConflictException("Perēklim var pievienot vēl " + remainingSlots + " piemērus.");
+        }
+    }
+
     private List<SaveExampleRequest> fetchRandomUnselectedExamples(SelectCorpusExamplesRequest request,
-            Set<Long> selectedTokenNumbers) {
-        int sampleSizeIncludingSavedExamples = Math.addExact(request.count(), selectedTokenNumbers.size());
-        CorpusSearchResponse firstPage = sampleExamples(request, sampleSizeIncludingSavedExamples, 1);
+            Set<Long> selectedTokenNumbers, long remainingSlots) {
+
+        requireEnoughExampleSlots(request.count(), remainingSlots);
+
+        int randomSampleSize = request.count() + selectedTokenNumbers.size();
+
+        CorpusSearchResponse firstPage = fetchRandomSamplePage(request, randomSampleSize, 1);
+        long sampleSizeToFetch = Math.min(randomSampleSize, firstPage.total());
+        long totalPages = Math.ceilDiv(sampleSizeToFetch, firstPage.pageSize());
+
         List<SaveExampleRequest> availableExamples = new ArrayList<>();
-        long totalPages = (firstPage.total() + firstPage.pageSize() - 1) / firstPage.pageSize();
 
         for (int pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
             CorpusSearchResponse samplePage = pageNumber == 1 ? firstPage
-                    : sampleExamples(request, sampleSizeIncludingSavedExamples, pageNumber);
-            if (samplePage.examples().isEmpty()) {
-                throw corpusResultsChangedDuringSelection();
-            }
+                    : fetchRandomSamplePage(request, randomSampleSize, pageNumber);
+
             for (var example : samplePage.examples()) {
                 if (selectedTokenNumbers.add(example.tokenNumber())) {
-                    availableExamples.add(createExampleRequest(samplePage, example));
+                    availableExamples.add(toSaveExampleRequest(samplePage, example));
                 }
             }
         }
@@ -125,65 +142,88 @@ public class CorpusService {
         return availableExamples.stream().limit(request.count()).toList();
     }
 
-    CorpusSearchResponse sampleExamples(SelectCorpusExamplesRequest request, int sampleSize, int pageNumber) {
-        return requestCorpusPage(request.query(), request.corpus(), pageNumber, request.exactOnly(),
-                request.corpus().apiUrl, sampleSize);
+    CorpusSearchResponse fetchRandomSamplePage(SelectCorpusExamplesRequest request, int randomSampleSize, int pageNumber) {
+        return fetchRandomSamplePage(request.query(), request.corpus(), pageNumber, request.exactOnly(),
+                request.corpus().apiUrl, randomSampleSize);
     }
 
-    CorpusSearchResponse fetchCorpusPage(SelectCorpusExamplesRequest request, int pageNumber) {
-        return requestCorpusPage(request.query(), request.corpus(), pageNumber, request.exactOnly(),
-                request.corpus().apiUrl, null, SAMPLE_PAGE_SIZE);
+    CorpusSearchResponse fetchBulkResultsPage(SelectCorpusExamplesRequest request, int pageNumber) {
+        return requestConcordancePage(request.query(), request.corpus(), pageNumber, request.exactOnly(),
+                request.corpus().apiUrl, BULK_PAGE_SIZE, null);
     }
 
-    private SaveExampleRequest createExampleRequest(CorpusSearchResponse corpusPage, CorpusSearchResponse.Example corpusExample) {
+    private SaveExampleRequest toSaveExampleRequest(CorpusSearchResponse corpusPage, CorpusSearchResponse.Example corpusExample) {
         return new SaveExampleRequest(ExampleSource.CORPUS, corpusPage.corpus(), corpusExample.tokenNumber(),
                 corpusPage.query(), corpusExample.citation(), corpusPage.url(), corpusExample.reference(), null,
                 corpusExample.left().stripLeading().length(),
                 corpusExample.left().stripLeading().length() + corpusExample.match().length());
     }
 
-    private void validateExamplesBeforeSaving(List<SaveExampleRequest> examplesToSave) {
-        for (SaveExampleRequest example : examplesToSave) {
-            if (!validator.validate(example).isEmpty()) {
-                throw new ConflictException("Korpuss atgrieza nepilnīgus vai pārāk garus piemērus. Atlase nav saglabāta.");
+    public CorpusSearchResponse searchExamples(UUID reviewId, String query, Corpus corpus, int page, boolean exactOnly) {
+        CorpusSearchResponse response = searchExamples(query, corpus, page, exactOnly, corpus.apiUrl);
+        Map<Long, CorpusSearchResponse.Saved> saved = exampleService.findSavedCorpusExamples(reviewId, corpus,
+                response.examples().stream().map(CorpusSearchResponse.Example::tokenNumber).toList());
+        List<CorpusSearchResponse.Example> examples = response.examples().stream()
+                .map(example -> example.withSaved(saved.get(example.tokenNumber()))).toList();
+        return new CorpusSearchResponse(response.corpus(), response.label(), response.query(), response.page(),
+                response.pageSize(), response.total(), response.url(), examples);
+    }
+
+    CorpusSearchResponse searchExamples(String query, Corpus corpus, int page, boolean exactOnly, String corpusApiUrl) {
+        return requestConcordancePage(query, corpus, page, exactOnly, corpusApiUrl, PAGE_SIZE, null);
+    }
+
+    public long countMatches(String query, Corpus corpus, boolean exactOnly) {
+        return countMatches(query, corpus, exactOnly, corpus.apiUrl);
+    }
+
+    public List<CorpusMatchCount> countMatchesInAllCorpora(String query, boolean exactOnly) {
+        List<Callable<CorpusMatchCount>> requests = new ArrayList<>();
+        for (Corpus corpus : Corpus.values()) {
+            requests.add(() -> {
+                try {
+                    return new CorpusMatchCount(corpus, corpus.label, countMatches(query, corpus, exactOnly), null);
+                } catch (CorpusUnavailableException exception) {
+                    return new CorpusMatchCount(corpus, corpus.label, null, exception.getMessage());
+                }
+            });
+        }
+
+        try (var executor = Executors.newFixedThreadPool(CONCURRENT_CORPUS_LOOKUPS)) {
+            var responses = executor.invokeAll(requests, 90, TimeUnit.SECONDS);
+            List<CorpusMatchCount> counts = new ArrayList<>();
+            for (int index = 0; index < responses.size(); index++) {
+                var response = responses.get(index);
+                Corpus corpus = Corpus.values()[index];
+                if (response.isCancelled()) {
+                    counts.add(new CorpusMatchCount(corpus, corpus.label, null, "Korpusa meklēšanai atvēlētais laiks ir beidzies."));
+                } else {
+                    counts.add(response.get());
+                }
             }
+            return counts;
+        } catch (InterruptedException exception) {
+            throw new CorpusUnavailableException(exception);
+        } catch (ExecutionException exception) {
+            throw new CorpusUnavailableException(exception.getCause());
         }
     }
 
-    private ConflictException corpusResultsChangedDuringSelection() {
-        return new ConflictException("Korpusa rezultāti mainījušies. Atkārtojiet meklēšanu; atlase nav saglabāta.");
+    long countMatches(String query, Corpus corpus, boolean exactOnly, String corpusApiUrl) {
+        // NoSketch returns the total even when we ask for a single result. A page size of zero returns all matches.
+        return requestConcordancePage(query, corpus, 1, exactOnly, corpusApiUrl, 1, null).total();
     }
 
-    public CorpusSearchResponse searchExamples(String query, Corpus corpus, int page, boolean exactOnly) {
-        return requestCorpusPage(query, corpus, page, exactOnly, corpus.apiUrl);
+    CorpusSearchResponse fetchRandomSamplePage(String query, Corpus corpus, int page, boolean exactOnly,
+            String corpusApiUrl, int randomSampleSize) {
+        int pageSize = Math.min(randomSampleSize, BULK_PAGE_SIZE);
+        return requestConcordancePage(query, corpus, page, exactOnly, corpusApiUrl, pageSize, randomSampleSize);
     }
 
-    CorpusSearchResponse requestCorpusPage(String query, Corpus corpus, int page, boolean exactOnly, String corpusApiUrl) {
-        return requestCorpusPage(query, corpus, page, exactOnly, corpusApiUrl, null);
-    }
-
-    CorpusSearchResponse requestCorpusPage(String query, Corpus corpus, int page, boolean exactOnly,
-            String corpusApiUrl, Integer sampleSize) {
-        int pageSize = sampleSize == null ? PAGE_SIZE : Math.min(sampleSize, SAMPLE_PAGE_SIZE);
-        return requestCorpusPage(query, corpus, page, exactOnly, corpusApiUrl, sampleSize, pageSize);
-    }
-
-    private CorpusSearchResponse requestCorpusPage(String query, Corpus corpus, int page, boolean exactOnly,
-            String corpusApiUrl, Integer sampleSize, int pageSize) {
+    private CorpusSearchResponse requestConcordancePage(String query, Corpus corpus, int page, boolean exactOnly,
+            String corpusApiUrl, int pageSize, Integer randomSampleSize) {
         String term = query.trim();
-        UriComponentsBuilder requestUrlBuilder = UriComponentsBuilder.fromUriString(corpusApiUrl + "/view")
-                .queryParam("corpname", corpus.corpusId)
-                .queryParam("q", buildCorpusQuery(term, corpus, exactOnly))
-                .queryParam("format", "json")
-                .queryParam("viewmode", "sen")
-                .queryParam("refs", corpus.references)
-                .queryParam("pagesize", pageSize)
-                .queryParam("fromp", page);
-        if (sampleSize != null) {
-            requestUrlBuilder.queryParam("q", "r" + sampleSize);
-        }
-
-        URI requestUrl = requestUrlBuilder.build().encode().toUri();
+        URI requestUrl = buildConcordanceUrl(term, corpus, page, exactOnly, corpusApiUrl, pageSize, randomSampleSize);
         HttpRequest request = HttpRequest.newBuilder(requestUrl)
                 .timeout(Duration.ofSeconds(12)).GET().build();
 
@@ -192,45 +232,81 @@ public class CorpusService {
             if (response.statusCode() != 200) {
                 throw new IOException("Corpus returned HTTP " + response.statusCode());
             }
-            JsonNode data = json.readTree(response.body());
-            String error = data.path("error").asString("");
-            if (!error.isBlank() || !data.path("Lines").isArray() || !data.path("concsize").isIntegralNumber()) {
-                throw new IOException("Corpus returned an error or an incomplete response");
-            }
-            List<CorpusSearchResponse.Example> examples = new ArrayList<>();
-            for (JsonNode line : data.path("Lines")) {
-                if (!line.path("toknum").isIntegralNumber() || line.path("toknum").asLong() < 0) {
-                    throw new IOException("Corpus returned an example without a valid token number");
-                }
-                long tokenNumber = line.path("toknum").asLong();
-                String leftContext = readCorpusText(line.path("Left"));
-                String matchedText = readCorpusText(line.path("Kwic"));
-                String rightContext = readCorpusText(line.path("Right"));
-                List<String> references = new ArrayList<>();
-                for (JsonNode reference : line.path("Refs")) {
-                    String value = reference.asString("");
-                    if (!value.isBlank()) references.add(value);
-                }
-                String reference = String.join("; ", references);
-                var source = ExampleSourceFormatter.format(corpus, reference, null);
-                String citation = (leftContext + matchedText + rightContext).trim();
-                examples.add(new CorpusSearchResponse.Example(tokenNumber, leftContext, matchedText, rightContext,
-                        citation, reference, source.label(), source.url()));
-            }
-            String sourceUrl = UriComponentsBuilder.fromUri(requestUrl)
-                    .replaceQueryParam("format").build(true).toUriString();
-            return new CorpusSearchResponse(corpus, corpus.label, term, page, pageSize,
-                    data.path("concsize").asLong(), sourceUrl, examples);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new CorpusUnavailableException(exception);
-        } catch (IOException | IllegalArgumentException | JacksonException exception) {
+
+            return parseConcordancePage(response.body(), requestUrl, corpus, term, page, pageSize);
+
+        } catch (InterruptedException | IOException | IllegalArgumentException | JacksonException exception) {
             throw new CorpusUnavailableException(exception);
         }
     }
 
+    private URI buildConcordanceUrl(String term, Corpus corpus, int page, boolean exactOnly,
+            String corpusApiUrl, int pageSize, Integer randomSampleSize) {
+        UriComponentsBuilder requestUrlBuilder = UriComponentsBuilder.fromUriString(corpusApiUrl + "/view")
+                .queryParam("corpname", corpus.corpusId)
+                .queryParam("q", buildCorpusQuery(term, corpus, exactOnly))
+                .queryParam("format", "json")
+                .queryParam("viewmode", "sen") // Ask for sentence context.
+                .queryParam("refs", corpus.references)
+                .queryParam("pagesize", pageSize)
+                .queryParam("fromp", page);
+        if (randomSampleSize != null) {
+            // NoSketch uses a second q parameter, r<N>, to sample N matches before pagination.
+            requestUrlBuilder.queryParam("q", "r" + randomSampleSize);
+        }
+
+        return requestUrlBuilder.build().encode().toUri();
+    }
+
+    private CorpusSearchResponse parseConcordancePage(String body, URI requestUrl, Corpus corpus, String term,
+            int page, int pageSize) throws IOException {
+        JsonNode data = json.readTree(body);
+        // NoSketch can report a search error in the JSON even when HTTP returned 200.
+        String error = data.path("error").asString("");
+        // Lines holds this page. concsize counts all results after any sampling.
+        JsonNode lines = data.path("Lines");
+        JsonNode total = data.path("concsize");
+        if (!error.isBlank() || !lines.isArray() || !total.isIntegralNumber()) {
+            throw new IOException("Corpus returned an error or an incomplete response");
+        }
+
+        List<CorpusSearchResponse.Example> examples = new ArrayList<>();
+        for (JsonNode line : lines) {
+            examples.add(parseCorpusExample(corpus, line));
+        }
+
+        // Without format=json, this URL opens the results in the corpus browser.
+        String sourceUrl = UriComponentsBuilder.fromUri(requestUrl)
+                .replaceQueryParam("format").build(true).toUriString();
+        return new CorpusSearchResponse(corpus, corpus.label, term, page, pageSize,
+                total.asLong(), sourceUrl, examples);
+    }
+
+    private CorpusSearchResponse.Example parseCorpusExample(Corpus corpus, JsonNode line) throws IOException {
+        // The starting token position identifies this occurrence within the corpus.
+        JsonNode position = line.path("toknum");
+        if (!position.isIntegralNumber() || position.asLong() < 0) {
+            throw new IOException("Corpus returned an example without a valid token number");
+        }
+
+        String leftContext = readCorpusText(line.path("Left"));
+        String matchedText = readCorpusText(line.path("Kwic")); // Keyword in context.
+        String rightContext = readCorpusText(line.path("Right"));
+        List<String> references = new ArrayList<>();
+        for (JsonNode reference : line.path("Refs")) {
+            String value = reference.asString("");
+            if (!value.isBlank()) references.add(value);
+        }
+        String reference = String.join("; ", references);
+        var source = ExampleSourceFormatter.format(corpus, reference, null);
+        String citation = (leftContext + matchedText + rightContext).trim();
+        return new CorpusSearchResponse.Example(position.asLong(), leftContext, matchedText, rightContext,
+                citation, reference, source.label(), source.url(), null);
+    }
+
     private static String readCorpusText(JsonNode segments) {
         StringBuilder combinedText = new StringBuilder();
+        // NoSketch mixes word text with token annotations and structural tags such as <p>.
         for (JsonNode segment : segments) {
             boolean isAnnotation = segment.path("class").asString("").equals("attr");
             boolean isStructure = segment.path("class").asString("").equals("strc");
@@ -275,6 +351,7 @@ public class CorpusService {
     }
 
     private static String escapeQueryLiteral(String word) {
+        // NoSketch treats attribute values as regular expressions. Search input should match literally.
         StringBuilder escaped = new StringBuilder();
         for (char character : word.toCharArray()) {
             if ("\\.^$|?*+()[]{}\"".indexOf(character) >= 0) escaped.append('\\');

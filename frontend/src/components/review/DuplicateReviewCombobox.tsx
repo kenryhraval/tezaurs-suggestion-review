@@ -181,6 +181,7 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
       )}
       {confirmation && (
         <ConfirmationDialog
+          destructive
           message={confirmationMessage}
           busy={saving}
           error={error}

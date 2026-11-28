@@ -59,12 +59,12 @@ class SenseClusteringServiceTest {
                     return senseService.findAllForReview(review.getId()).stream()
                             .filter(sense -> sense.id().equals(group.senseId())).findFirst().orElseThrow();
                 }
-                return createSenseResponse(UUID.randomUUID(), group.description(), null, group.exampleIds());
+                return createSenseResponse(UUID.randomUUID(), group.description(), null);
             }).toList();
         });
         when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(senseId, "Saved meaning", null, List.of(second.getId())),
-                createSenseResponse(dictionaryReferenceId, "Esošā nozīme", 7, List.of())));
+                createSenseResponse(senseId, "Saved meaning", null),
+                createSenseResponse(dictionaryReferenceId, "Esošā nozīme", 7)));
     }
 
     @Test
@@ -74,8 +74,8 @@ class SenseClusteringServiceTest {
                 new ClusteredSenses.Group("Esošā nozīme", 2, List.of(2), List.of()))));
 
         when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(UUID.randomUUID(), "Iespējama nozīme", null, List.of()),
-                createSenseResponse(dictionaryReferenceId, "Esošā nozīme", 7, List.of())));
+                createSenseResponse(UUID.randomUUID(), "Iespējama nozīme", null),
+                createSenseResponse(dictionaryReferenceId, "Esošā nozīme", 7)));
         var groups = clustering.regroupSenses(review.getId(), createClusteringRequest());
 
         assertThat(groups).hasSize(2);
@@ -225,8 +225,10 @@ class SenseClusteringServiceTest {
                 .thenReturn(new ClusteredSenses(List.of(new ClusteredSenses.Group("Apraksts", null,
                         java.util.stream.IntStream.rangeClosed(1, 625).boxed().toList(), List.of()))));
 
-        assertThat(clustering.regroupSenses(review.getId(), createClusteringRequest()))
-                .singleElement().satisfies(group -> assertThat(group.exampleIds()).hasSize(625));
+        clustering.regroupSenses(review.getId(), createClusteringRequest());
+
+        verify(senseService).addGroupedSenses(eq(review.getId()), any(), argThat(groups ->
+                groups.size() == 1 && groups.getFirst().exampleIds().size() == 625));
     }
 
     @Test
@@ -254,7 +256,7 @@ class SenseClusteringServiceTest {
         return new ClusterSensesRequest(null, null);
     }
 
-    private static SenseResponse createSenseResponse(UUID id, String gloss, Integer existingId, List<UUID> examples) {
-        return new SenseResponse(id, gloss, false, existingId, null, 1, Map.of(), examples);
+    private static SenseResponse createSenseResponse(UUID id, String gloss, Integer existingId) {
+        return new SenseResponse(id, gloss, false, existingId, null, 1, Map.of());
     }
 }

@@ -6,9 +6,11 @@ import { SenseExamples } from './SenseExamples'
 import { ExampleEditDialog } from './ExampleEditDialog'
 
 type Props = {
+  reviewId: string
+  examplesVersion: number
+  exampleCount: number | null
   sense: Sense | null
   initialTab: 'sense' | 'examples'
-  examples: Example[]
   senses: Sense[]
   loading: boolean
   editable: boolean
@@ -19,7 +21,7 @@ type Props = {
   onClose: () => void
 }
 
-export function SenseDialog({ sense, senses, examples, initialTab, loading, editable,
+export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, senses, initialTab, loading, editable,
   onSave, onDelete, onMerge, onUpdateExample, onClose }: Props) {
   const [tab, setTab] = useState(initialTab)
   const tabsId = useId()
@@ -102,14 +104,15 @@ export function SenseDialog({ sense, senses, examples, initialTab, loading, edit
     setEditingExample(null)
   }
 
-  return <Dialog title={title} busy={busy} wide={sense !== null || showingUnassignedExamples} onCancel={onClose}>
+  return <Dialog title={title} busy={busy} size={sense !== null || showingUnassignedExamples ? 'wide' : undefined}
+    onCancel={onClose}>
     {sense && <div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
       <button type="button" role="tab" id={`${tabsId}-sense`} aria-controls={`${tabsId}-sense-panel`}
         aria-selected={tab === 'sense'} tabIndex={tab === 'sense' ? 0 : -1} disabled={busy}
         onClick={() => setTab('sense')} onKeyDown={changeTabWithKeyboard}>Nozīme</button>
       <button type="button" role="tab" id={`${tabsId}-examples`} aria-controls={`${tabsId}-examples-panel`}
         aria-selected={tab === 'examples'} tabIndex={tab === 'examples' ? 0 : -1} disabled={busy}
-        onClick={() => setTab('examples')} onKeyDown={changeTabWithKeyboard}>Piemēri ({examples.length})</button>
+        onClick={() => setTab('examples')} onKeyDown={changeTabWithKeyboard}>Piemēri ({exampleCount ?? '…'})</button>
     </div>}
     {!showingUnassignedExamples && <div id={`${tabsId}-sense-panel`} role={sense ? 'tabpanel' : undefined}
       aria-labelledby={sense ? `${tabsId}-sense` : undefined} hidden={tab !== 'sense'}>
@@ -144,24 +147,25 @@ export function SenseDialog({ sense, senses, examples, initialTab, loading, edit
     </div>}
     {(sense || showingUnassignedExamples) && <div id={`${tabsId}-examples-panel`} role={sense ? 'tabpanel' : undefined}
       aria-labelledby={sense ? `${tabsId}-examples` : undefined} hidden={tab !== 'examples'}>
-      <SenseExamples examples={examples} busy={busy} editable={editable} canApprove={sense !== null && !existing}
-        onApprovalChange={saveExampleApproval}
-        onEdit={setEditingExample} />
+      <SenseExamples reviewId={reviewId} examplesVersion={examplesVersion} senseId={sense?.id}
+        active={tab === 'examples'}
+        busy={busy} editable={editable} canApprove={sense !== null && !existing}
+        onApprovalChange={saveExampleApproval} onEdit={setEditingExample} />
     </div>}
     {error && !confirmingDeletion && !mergeTarget && <p className="error" role="alert">{error}</p>}
     <div className="modal-footer">
-      {tab === 'sense' && sense && !existing && <button className="btn btn-sm btn-light border text-danger"
+      {tab === 'sense' && sense && !existing && <button className="btn btn-sm dialog-destructive-action"
         type="button" disabled={busy || !editable}
         onClick={() => { setError(''); setConfirmingDeletion(true) }}>Dzēst</button>}
-      <button type="button" className="btn btn-sm btn-secondary" disabled={busy} onClick={onClose}>Aizvērt</button>
-      {tab === 'sense' && !existing && !showingUnassignedExamples && <button type="button" className="btn btn-sm btn-primary" disabled={busy || !editable}
+      <button type="button" className="btn btn-sm btn-light border" disabled={busy} onClick={onClose}>Aizvērt</button>
+      {tab === 'sense' && !existing && !showingUnassignedExamples && <button type="button" className="btn btn-sm dialog-primary-action" disabled={busy || !editable}
         onClick={() => saveChange(saveSenseDetails)}>Saglabāt</button>}
     </div>
-    {confirmingDeletion && <ConfirmationDialog busy={saving} error={error}
+    {confirmingDeletion && <ConfirmationDialog destructive busy={saving} error={error}
       message="Nozīme tiks dzēsta. Tās piemēri saglabāsies kā nepiesaistīti, un to apstiprinājumi tiks atcelti."
       onConfirm={deleteSense}
       onCancel={() => { setConfirmingDeletion(false); setError('') }} />}
-    {mergeTarget && <ConfirmationDialog title="Apvienot nozīmes" busy={saving} error={error}
+    {mergeTarget && <ConfirmationDialog destructive title="Apvienot nozīmes" busy={saving} error={error}
       message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri un apakšnozīmes tiks pārvietoti; pārvietotie piemēri būs jāapstiprina no jauna. Mērķa skaidrojums, pazīmes un apstiprinājums paliks nemainīti.`}
       onConfirm={mergeSense}
       onCancel={() => { setMergeTargetId(null); setError('') }} />}

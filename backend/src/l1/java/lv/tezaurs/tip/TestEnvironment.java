@@ -17,8 +17,10 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 @CucumberContextConfiguration
 @SpringBootTest(classes = {MainApp.class, TestEnvironment.DatabaseConfiguration.class},
         webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = {"suggestions.import-delay-ms=200", "model.models.groq-gpt-oss.api-key=",
-                "model.models.gemini-flash-lite.api-key="})
+        properties = {
+                "suggestions.import-delay-ms=200",
+                "model.max-selected-examples=2"
+        })
 public class TestEnvironment {
     private static final List<String> TEZAURS_TABLES = List.of(
             "dict.entries", "dict.lexemes", "dict.senses", "dict.examples", "dict.entry_types",

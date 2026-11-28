@@ -6,15 +6,17 @@ type Props = {
   title?: string
   children?: ReactNode
   busy: boolean
+  destructive?: boolean
   error?: string
   onConfirm: () => void
   onCancel: () => void
 }
 
 export function ConfirmationDialog({
-  message, title = 'Apstiprināt izvēli', children, busy, error, onConfirm, onCancel,
+  message, title = 'Apstiprināt izvēli', children, busy, destructive = false, error, onConfirm, onCancel,
 }: Props) {
   const confirmButtonRef = useRef<HTMLButtonElement>(null)
+  const confirmStyle = destructive ? 'dialog-destructive-action' : 'dialog-primary-action'
 
   useEffect(() => {
     if (!busy) {
@@ -54,7 +56,7 @@ export function ConfirmationDialog({
         {error && <p className="error" role="alert">{error}</p>}
         <div className="modal-footer">
           <button className="btn btn-sm btn-light border" disabled={busy} onClick={onCancel} type="button">Atcelt</button>
-          <button ref={confirmButtonRef} className="btn btn-sm btn-light border text-danger" aria-busy={busy} disabled={busy}
+          <button ref={confirmButtonRef} className={`btn btn-sm ${confirmStyle}`} aria-busy={busy} disabled={busy}
             type="submit">Apstiprināt</button>
         </div>
       </form>

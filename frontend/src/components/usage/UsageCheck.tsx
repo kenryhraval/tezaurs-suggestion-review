@@ -1,18 +1,15 @@
-import { useState, type FormEvent, type SyntheticEvent } from 'react'
-import { deleteCorpusExamples, deleteExample, saveExample, selectCorpusExamples } from '../../api/client'
-import type { Review, SaveExample, SelectCorpusExamples, UsageDecision, Example } from '../../api/types'
+import { useState, type FormEvent } from 'react'
+import { deleteExamplesBySource, deleteExample, saveExample, selectCorpusExamples } from '../../api/client'
+import type { Review, SaveExample, SelectCorpusExamples, UsageDecision } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { CorpusSearch } from './CorpusSearch'
 import { EditDialog } from '../shared/EditDialog'
-import { SelectedExamples } from './SelectedExamples'
 
 type Props = {
   review: Review
-  examples: Example[]
-  loading: boolean
-  onExampleSaved: (example: Example) => void
-  onExampleRemoved: (id: string) => void
-  onExamplesReplaced: (examples: Example[]) => void
+  hasSavedExamples: boolean
+  examplesVersion: number
+  onExamplesChanged: () => void
   defaultOpen: boolean
   readOnly: boolean
   onSaveDecision: (decision: UsageDecision) => Promise<void>
@@ -24,29 +21,27 @@ const decisionLabels: Record<UsageDecision, string> = {
   INVENTED: 'Izdomāts vārds',
 }
 
-export function UsageCheck({ review, examples, loading, onSaveDecision, onExampleSaved,
-  onExampleRemoved, onExamplesReplaced, defaultOpen, readOnly }: Props) {
+export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDecision, onExamplesChanged,
+  defaultOpen, readOnly }: Props) {
   const [expandedByUser, setExpanded] = useState(defaultOpen)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [addingSource, setAddingSource] = useState(false)
-  const [searchStarted, setSearchStarted] = useState(defaultOpen)
   const [decisionDropdownOpen, setDecisionDropdownOpen] = useState(false)
   const [pendingDecision, setPendingDecision] = useState<UsageDecision | null>(null)
-  const [deletingId, setDeletingId] = useState<string | null>(null)
   const editable = !readOnly
   const needsUsageDecision = review.type === 'ENTRY'
   const usageDecision = review.usageDecision ?? null
-  const decided = needsUsageDecision ? usageDecision !== null : examples.length > 0
-  const canCollapse = readOnly || !needsUsageDecision || decided
+  const canCollapse = readOnly || !needsUsageDecision || usageDecision !== null
   const expanded = expandedByUser || !canCollapse
+  const decided = needsUsageDecision ? usageDecision !== null : hasSavedExamples
 
   async function addExample(request: SaveExample) {
     setSaving(true)
     setError('')
     try {
-      const saved = await saveExample(review.id, request)
-      onExampleSaved(saved)
+      await saveExample(review.id, request)
+      onExamplesChanged()
     } finally {
       setSaving(false)
     }
@@ -74,19 +69,19 @@ export function UsageCheck({ review, examples, loading, onSaveDecision, onExampl
     }
   }
 
-  async function handleCorpusSelection(selection: SelectCorpusExamples) {
+  async function saveCorpusExamples(selection: SelectCorpusExamples) {
     setSaving(true)
     setError('')
     try {
-      const saved = await selectCorpusExamples(review.id, selection)
-      onExamplesReplaced(saved)
+      await selectCorpusExamples(review.id, selection)
+      onExamplesChanged()
     } finally {
       setSaving(false)
     }
   }
 
   async function saveDecision(decision: UsageDecision) {
-    if (readOnly || saving || loading) {
+    if (readOnly || saving) {
       return
     }
     setSaving(true)
@@ -117,35 +112,21 @@ export function UsageCheck({ review, examples, loading, onSaveDecision, onExampl
     setError('')
     try {
       await deleteExample(review.id, exampleId)
-      onExampleRemoved(exampleId)
-      setDeletingId(null)
+      onExamplesChanged()
     } finally {
       setSaving(false)
     }
   }
 
-  async function removeCorpusExamples(corpus: string) {
+  async function removeExamplesBySource(corpus: string | null) {
     setSaving(true)
     setError('')
     try {
-      const remaining = await deleteCorpusExamples(review.id, corpus)
-      onExamplesReplaced(remaining)
+      await deleteExamplesBySource(review.id, corpus)
+      onExamplesChanged()
     } finally {
       setSaving(false)
     }
-  }
-
-  function toggleSection(event: SyntheticEvent<HTMLDetailsElement>) {
-    const isOpen = event.currentTarget.open
-    setExpanded(isOpen)
-    if (isOpen) {
-      setSearchStarted(true)
-    }
-  }
-
-  function requestExampleRemoval(id: string) {
-    setError('')
-    setDeletingId(id)
   }
 
   function openSourceForm() {
@@ -160,24 +141,21 @@ export function UsageCheck({ review, examples, loading, onSaveDecision, onExampl
 
   return (
     <section className={`usage-check review-section${expanded ? ' is-open' : ''}`}>
-      <details open={expanded} onToggle={toggleSection}>
+      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
         <summary className={!expanded && decided ? 'section-title confirmed' : 'section-title'}
           aria-disabled={!canCollapse} onClick={(event) => {
             if (!canCollapse) event.preventDefault()
           }}>
           3. {needsUsageDecision ? 'Lietojuma pārbaude' : 'Piemēru atlase'}
         </summary>
-        {searchStarted && <CorpusSearch term={review.reviewedTerm} editable={editable}
-            examples={examples} saving={saving || loading} onSave={addExample} onSelectCorpus={handleCorpusSelection}
-            onRemove={removeExample} onRemoveCorpus={removeCorpusExamples}
-            onAddSource={openSourceForm} />}
-        {error && !addingSource && !deletingId && !pendingDecision && (
+        <CorpusSearch reviewId={review.id} editable={editable}
+          examplesVersion={examplesVersion} saving={saving}
+          onSaveExample={addExample} onSaveCorpusExamples={saveCorpusExamples}
+          onRemoveExample={removeExample} onRemoveExamplesBySource={removeExamplesBySource}
+          onAddSource={openSourceForm} />
+        {error && !addingSource && !pendingDecision && (
           <p className="error" role="alert">{error}</p>
         )}
-        {loading && <p className="muted">Ielādē saglabātos atradumus...</p>}
-        <SelectedExamples examples={examples.filter((example) => example.source === 'EXTERNAL')}
-          label="Citi avoti" busy={saving}
-          onRemove={editable ? requestExampleRemoval : undefined} />
         {review.usageNote && <p>{review.usageNote}</p>}
         {needsUsageDecision && <>
         <p><strong>Vai atzīstat, ka vārdu lieto?</strong></p>
@@ -190,7 +168,7 @@ export function UsageCheck({ review, examples, loading, onSaveDecision, onExampl
         }}>
           <div className="tezaurs-dropdown-control">
             <button className="tezaurs-dropdown-toggle" type="button" aria-expanded={decisionDropdownOpen}
-              aria-label="Lietojuma izvērtējums" disabled={readOnly || saving || loading}
+              aria-label="Lietojuma izvērtējums" disabled={readOnly || saving}
               onClick={() => setDecisionDropdownOpen(!decisionDropdownOpen)}>
               <span className="tezaurs-option-label">{usageDecision === null ? 'Nav izvēlēts' : decisionLabels[usageDecision]}</span>
               <span aria-hidden="true">▾</span>
@@ -222,15 +200,6 @@ export function UsageCheck({ review, examples, loading, onSaveDecision, onExampl
         <label>Avota saite<input className="form-control form-control-sm" autoFocus name="url" type="url" required maxLength={4000} disabled={saving} /></label>
         <label>Citāts<textarea className="form-control form-control-sm" name="citation" required maxLength={10000} rows={3} disabled={saving} /></label>
       </EditDialog>}
-      {deletingId && <ConfirmationDialog busy={saving} error={error}
-        message="Noņemt šo atradumu no perēkļa?" onConfirm={async () => {
-          try { await removeExample(deletingId) }
-          catch (cause) { setError(cause instanceof Error ? cause.message : 'Neizdevās noņemt avotu.') }
-        }}
-        onCancel={() => {
-          setDeletingId(null)
-          setError('')
-        }} />}
     </section>
   )
 }

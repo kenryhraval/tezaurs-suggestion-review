@@ -1,11 +1,14 @@
 package lv.tezaurs.tip.example.service;
 
 import java.net.URI;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.HashSet;
 import java.util.Objects;
 import java.util.UUID;
+import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.auth.service.CurrentUserService;
 import lv.tezaurs.tip.review.entity.Review;
@@ -15,7 +18,11 @@ import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.corpus.dto.Corpus;
+import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
 import lv.tezaurs.tip.example.dto.ExampleResponse;
+import lv.tezaurs.tip.example.dto.SavedExampleCounts;
+import lv.tezaurs.tip.example.dto.SavedExamplePage;
+import lv.tezaurs.tip.example.dto.SavedExampleSourceCount;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.dto.UpdateExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
@@ -23,6 +30,8 @@ import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
+import org.springframework.beans.factory.annotation.Value;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -34,12 +43,104 @@ public class ExampleService {
     private final CurrentUserService currentUserService;
     private final SenseRepository senseRepository;
 
+    @Value("${model.max-selected-examples}")
+    private int maxSelectedExamples;
+
     @Transactional(readOnly = true)
-    public List<ExampleResponse> getExamplesForReview(UUID reviewId) {
+    public SavedExamplePage getExamplesPage(UUID reviewId, ExampleSource source, Corpus corpus, String query,
+            boolean unassigned, boolean approvedOnly, int requestedPage, int pageSize) {
         Review review = requireReviewWithKnownType(reviewId);
 
-        return exampleRepository.findForReview(reviewId, review.getMatchedEntryId()).stream()
-                .map(ExampleResponse::from).toList();
+        return findExamplesPage(review, source, corpus, query.strip(), null, unassigned, approvedOnly,
+                requestedPage, pageSize);
+    }
+
+    @Transactional(readOnly = true)
+    public SavedExamplePage getSenseExamplesPage(UUID reviewId, UUID senseId, boolean approvedOnly,
+            int requestedPage, int pageSize) {
+        Review review = requireReviewWithKnownType(reviewId);
+
+        senseRepository.findByIdAndReviewId(senseId, reviewId)
+                .filter(sense -> Objects.equals(sense.getTargetEntryId(), review.getMatchedEntryId()))
+                .orElseThrow(() -> new NotFoundException("Nozīme šajā perēklī netika atrasta."));
+
+        return findExamplesPage(review, null, null, "", senseId, false, approvedOnly, requestedPage, pageSize);
+    }
+
+    private SavedExamplePage findExamplesPage(Review review, ExampleSource source, Corpus corpus, String query,
+            UUID senseId, boolean unassigned, boolean approvedOnly, int requestedPage, int pageSize) {
+        UUID reviewId = review.getId();
+        Integer matchedEntryId = review.getMatchedEntryId();
+
+        var countsByApproval = exampleRepository.countSavedExamplesByApproval(
+                reviewId, matchedEntryId, source, corpus, query, senseId, unassigned);
+        long totalExampleCount = countsByApproval.stream().mapToLong(ExampleRepository.ApprovalCount::getTotal).sum();
+        long approvedExampleCount = countsByApproval.stream()
+                .filter(ExampleRepository.ApprovalCount::getApproved)
+                .mapToLong(ExampleRepository.ApprovalCount::getTotal).sum();
+
+        long matchingExampleCount = approvedOnly ? approvedExampleCount : totalExampleCount;
+        int totalPages = Math.toIntExact(Math.ceilDiv(matchingExampleCount, pageSize));
+        int lastPage = Math.max(0, totalPages - 1);
+        int returnedPage = Math.min(requestedPage, lastPage);
+
+        List<ExampleResponse> examples = totalPages == 0 ? List.of()
+                : exampleRepository.findSavedExamplePage(reviewId, matchedEntryId, source, corpus,
+                        query, senseId, unassigned, approvedOnly, PageRequest.of(returnedPage, pageSize))
+                        .stream().map(ExampleResponse::from).toList();
+
+        return new SavedExamplePage(examples, returnedPage, totalPages, matchingExampleCount, approvedExampleCount);
+    }
+
+    @Transactional(readOnly = true)
+    public Map<Long, CorpusSearchResponse.Saved> findSavedCorpusExamples(UUID reviewId, Corpus corpus,
+            List<Long> tokenNumbers) {
+        Review review = requireReviewWithKnownType(reviewId);
+        if (tokenNumbers.isEmpty()) return Map.of();
+        return exampleRepository.findSavedCorpusExamples(reviewId, review.getMatchedEntryId(), corpus, tokenNumbers)
+                .stream().collect(Collectors.toMap(Example::getTokenNumber,
+                        example -> new CorpusSearchResponse.Saved(example.getId(), example.isApproved())));
+    }
+
+    @Transactional(readOnly = true)
+    public SavedExampleCounts getExampleCountsBySense(UUID reviewId) {
+        Review review = requireReviewWithKnownType(reviewId);
+
+        var exampleCounts = exampleRepository.countSavedExamplesBySense(reviewId, review.getMatchedEntryId());
+        var countsBySense = new HashMap<UUID, Long>();
+        long totalExampleCount = 0;
+        long unassignedExampleCount = 0;
+
+        for (var senseCount : exampleCounts) {
+            UUID senseId = senseCount.getSenseId();
+            long exampleCount = senseCount.getTotal();
+
+            totalExampleCount += exampleCount;
+            if (senseId == null) {
+                unassignedExampleCount = exampleCount;
+            } else {
+                countsBySense.put(senseId, exampleCount);
+            }
+        }
+
+        return new SavedExampleCounts(totalExampleCount, unassignedExampleCount, countsBySense);
+    }
+
+    @Transactional(readOnly = true)
+    public List<SavedExampleSourceCount> getExampleCountsBySource(UUID reviewId, String query) {
+        Review review = requireReviewWithKnownType(reviewId);
+
+        var countsBySource = exampleRepository.countSavedExamplesBySource(
+                reviewId, review.getMatchedEntryId(), query.strip());
+
+        return countsBySource.stream()
+                .map(sourceCount -> {
+                    Corpus corpus = sourceCount.getCorpus();
+                    if (corpus == null) {
+                        return new SavedExampleSourceCount(null, "Citi avoti", sourceCount.getTotal());
+                    }
+                    return new SavedExampleSourceCount(corpus.name(), corpus.label, sourceCount.getTotal());
+                }).toList();
     }
 
     @Transactional
@@ -71,15 +172,17 @@ public class ExampleService {
     }
 
     @Transactional
-    public List<ExampleResponse> deleteUnapprovedCorpusExamples(UUID reviewId, Corpus corpus) {
+    public void deleteUnapprovedExamplesBySource(UUID reviewId, Corpus corpus) {
         Review review = requireEditableReview(reviewId);
+        ExampleSource source = corpus == null ? ExampleSource.EXTERNAL : ExampleSource.CORPUS;
 
-        List<Example> removableExamples = exampleRepository.findForReview(reviewId, review.getMatchedEntryId()).stream()
-                .filter(example -> example.getCorpus() == corpus && !example.isApproved()).toList();
+        List<Example> removableExamples = exampleRepository
+                .findFilteredForReview(reviewId, review.getMatchedEntryId(), source, corpus, "", null, false)
+                .stream()
+                .filter(example -> !example.isApproved())
+                .toList();
 
         exampleRepository.deleteAll(removableExamples);
-
-        return getExamplesForReview(reviewId);
     }
 
     @Transactional
@@ -140,6 +243,11 @@ public class ExampleService {
     }
 
     @Transactional(readOnly = true)
+    public long countRemainingExampleSlots(UUID reviewId) {
+        return Math.max(0, maxSelectedExamples - exampleRepository.countByReviewId(reviewId));
+    }
+
+    @Transactional(readOnly = true)
     public Set<Long> findSelectedTokenNumbers(UUID reviewId, Corpus corpus) {
         return new HashSet<>(exampleRepository.findSelectedTokenNumbers(reviewId, corpus));
     }
@@ -173,6 +281,10 @@ public class ExampleService {
                 }
                 return ExampleResponse.from(example);
             }
+        }
+
+        if (exampleRepository.countByReviewId(reviewId) >= maxSelectedExamples) {
+            throw new ConflictException("Perēklim var pievienot ne vairāk kā " + maxSelectedExamples + " piemērus.");
         }
 
         Example example = new Example(reviewId, request, username);

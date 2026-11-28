@@ -145,7 +145,7 @@ class SenseServiceTest {
         var edited = service.update(review.getId(), sense.getId(), createSenseRequest("Edited", null, true));
 
         assertThat(edited.flags()).containsEntry("Lietojums", List.of("Sarunvaloda"));
-        assertThat(edited.exampleIds()).containsExactly(example.getId());
+        assertThat(example.getSense()).isSameAs(sense);
         assertThat(service.findAllForReview(review.getId())).hasSize(1);
         verifyNoInteractions(flags);
     }
@@ -249,9 +249,8 @@ class SenseServiceTest {
         assertThat(result).hasSize(2);
         var parent = result.getFirst();
         var child = result.getLast();
-        assertThat(parent.exampleIds()).isEmpty();
         assertThat(child.parentSenseId()).isEqualTo(parent.id());
-        assertThat(child.exampleIds()).containsExactly(example.getId());
+        assertThat(example.getSense().getId()).isEqualTo(child.id());
         assertThat(result).allSatisfy(sense -> assertThat(sense.approved()).isFalse());
     }
 
@@ -374,7 +373,8 @@ class SenseServiceTest {
         assertThat(merged.gloss()).isEqualTo("Target wording");
         assertThat(merged.flags()).containsEntry("Piezīmes", "Target flags");
         assertThat(merged.approved()).isTrue();
-        assertThat(merged.exampleIds()).containsExactlyInAnyOrder(moved.getId(), retained.getId());
+        assertThat(moved.getSense()).isSameAs(target);
+        assertThat(retained.getSense()).isSameAs(target);
         assertThat(moved.isApproved()).isFalse();
         assertThat(retained.isApproved()).isTrue();
         assertThat(child.getParentSenseId()).isEqualTo(target.getId());
