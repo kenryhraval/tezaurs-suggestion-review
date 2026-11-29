@@ -1,24 +1,33 @@
 package lv.tezaurs.tip.model.controller;
 
+import java.util.ArrayList;
 import java.util.List;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.model.dto.ModelOption;
-import org.springframework.web.bind.annotation.PathVariable;
-import lv.tezaurs.tip.model.service.ModelService;
+import lv.tezaurs.tip.model.dto.ModelOptionResponse;
+import lv.tezaurs.tip.model.service.CommercialModelService;
+import lv.tezaurs.tip.model.service.TezaursModelService;
 import org.springframework.web.bind.annotation.GetMapping;
+import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RestController;
 
 @RestController
+@RequestMapping("/api/models")
 @RequiredArgsConstructor
 public class ModelController {
-    private final ModelService modelService;
+    private final CommercialModelService commercialModelService;
+    private final TezaursModelService tezaursModelService;
 
-    @GetMapping("/api/sense-models")
-    List<ModelOption> getModelOptions() {
-        return modelService.getAvailableModelOptions();
+    @GetMapping("/cluster")
+    List<ModelOptionResponse> getClusteringModels() {
+        var options = new ArrayList<>(commercialModelService.getModelOptions());
+        options.addAll(tezaursModelService.getClusteringModels());
+        return options;
     }
-    @GetMapping(value = "/api/sense-models/prompts/{operation}", produces = "text/plain;charset=UTF-8")
-    String getPrompt(@PathVariable String operation) {
-        return modelService.getPrompt(operation);
+
+    @GetMapping("/define")
+    List<ModelOptionResponse> getDefinitionModels() {
+        var options = new ArrayList<>(commercialModelService.getModelOptions());
+        options.addAll(tezaursModelService.getDefinitionModels());
+        return options;
     }
 }

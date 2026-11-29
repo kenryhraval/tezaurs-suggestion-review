@@ -19,8 +19,7 @@ export function ExampleEditDialog({ example, senses, onSave, onClose }: Props) {
     setError('')
     try {
       const targetSenseId = senseId || null
-      const targetSense = senses.find((sense) => sense.id === targetSenseId)
-      const approved = targetSenseId === example.senseId && example.approved && targetSense?.existingSenseId === null
+      const approved = targetSenseId === example.senseId && example.approved
       await onSave(targetSenseId, approved)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Neizdevās pārvietot piemēru.')

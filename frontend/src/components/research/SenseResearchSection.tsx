@@ -3,13 +3,14 @@ import * as examplesApi from '../../api/examples'
 import * as modelsApi from '../../api/models'
 import * as senseResearchApi from '../../api/senseResearch'
 import * as sensesApi from '../../api/senses'
-import type { Review, SavedExampleCounts, Sense, SenseModelOption, ModelOperation } from '../../api/types'
+import type { ModelOptionResponse, Review, SavedExampleCounts, Sense } from '../../api/types'
 import eyeIcon from '../../assets/icons/eye.svg'
 import eyeOffIcon from '../../assets/icons/eye-off.svg'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { Icon } from '../shared/Icon'
+import { CreateSenseDialog } from './CreateSenseDialog'
 import { SenseDialog } from './SenseDialog'
-import { ModelPromptEditor } from '../shared/ModelPromptEditor'
+import { UnassignedExamplesDialog } from './UnassignedExamplesDialog'
 import { ModelSelector } from '../shared/ModelSelector'
 
 type Props = {
@@ -28,37 +29,34 @@ type Props = {
   defaultOpen: boolean
 }
 
-type OpenDialog = {
-  tab: 'sense' | 'examples'
-  senseId: string | null
-}
+type OpenDialog = { kind: 'sense'; senseId: string } | { kind: 'create' } | { kind: 'unassigned' }
 
 export function SenseResearchSection({ review, senses, exampleCounts, exampleCountsError, examplesVersion,
   loading, readError, editable, defaultOpen, onSenseSaved, onSenseRemoved, onSensesReplaced, onExamplesChanged }: Props) {
-  const [models, setModels] = useState<SenseModelOption[]>([])
+  const [models, setModels] = useState<ModelOptionResponse[]>([])
   const [modelId, setModelId] = useState('')
-  const [clusteringInstructions, setClusteringInstructions] = useState('')
-  const [definitionInstructions, setDefinitionInstructions] = useState('')
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [modelRunning, setModelRunning] = useState(false)
   const [savingApproval, setSavingApproval] = useState(false)
-  const [modelOperation, setModelOperation] = useState<ModelOperation | null>(null)
+  const [confirmingClustering, setConfirmingClustering] = useState(false)
   const [error, setError] = useState('')
   const [expanded, setExpanded] = useState(defaultOpen)
 
   useEffect(() => {
     const controller = new AbortController()
-    modelsApi.getSenseModelOptions(controller.signal).then((loaded) => {
+    modelsApi.getClusteringModels(controller.signal).then((loaded) => {
       if (controller.signal.aborted) return
       setModels(loaded)
-      setModelId(loaded.find((model) => model.defaultModel)?.id ?? loaded[0]?.id ?? '')
+      setModelId(loaded[0]?.id ?? '')
     }).catch((cause) => {
       if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt MI modeļus.')
     })
     return () => controller.abort()
   }, [])
 
-  const selectedSense = senses.find((sense) => sense.id === dialog?.senseId) ?? null
+  const selectedSense = dialog?.kind === 'sense'
+    ? senses.find((sense) => sense.id === dialog.senseId) ?? null
+    : null
   const existingSenses = senses.filter((sense) => sense.existingSenseId !== null)
   const newSenses = senses.filter((sense) => sense.existingSenseId === null)
   const orderedSenses = [...existingSenses, ...newSenses]
@@ -75,7 +73,6 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
       approved,
       parentSenseId,
     })
-    if (!selectedSense) setDialog(null)
     onSenseSaved(saved)
   }
 
@@ -110,17 +107,19 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
     onExamplesChanged()
   }
 
-  async function handleRunModel() {
-    if (!modelOperation) return
+  function openClusteringConfirmation() {
+    setError('')
+    setConfirmingClustering(true)
+  }
+
+  async function handleClusterExamples() {
     setModelRunning(true)
     setError('')
     try {
-      const updatedSenses = modelOperation === 'clustering'
-        ? await senseResearchApi.regroupSenses(review.id, modelId, clusteringInstructions)
-        : await senseResearchApi.generateSenseDefinitions(review.id, modelId, definitionInstructions)
+      const updatedSenses = await senseResearchApi.clusterExamples(review.id, modelId)
       onSensesReplaced(updatedSenses)
-      if (modelOperation === 'clustering') onExamplesChanged()
-      setModelOperation(null)
+      onExamplesChanged()
+      setConfirmingClustering(false)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'MI darbību neizdevās pabeigt.')
     } finally {
@@ -149,7 +148,7 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
         className="sense-row-open"
         disabled={loading || modelRunning || savingApproval}
         aria-haspopup="dialog"
-        onClick={() => setDialog({ tab: 'sense', senseId: sense.id })}
+        onClick={() => setDialog({ kind: 'sense', senseId: sense.id })}
       >
         {sense.approved && <span className="sr-only">Apstiprināta nozīme.</span>}
         {sense.existingSenseId !== null && <span className="sr-only">Esoša nozīme Tēzaurā.</span>}
@@ -182,13 +181,13 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
           type="button"
           className="sense-text-action"
           disabled={!editable || loading || modelRunning}
-          onClick={() => setDialog({ tab: 'sense', senseId: null })}
+          onClick={() => setDialog({ kind: 'create' })}
         >Pievienot nozīmi</button>
         {((exampleCounts?.unassigned ?? 0) > 0 || exampleCountsError) && <button
           type="button"
           className="sense-text-action"
           disabled={loading || modelRunning}
-          onClick={() => setDialog({ tab: 'examples', senseId: null })}
+          onClick={() => setDialog({ kind: 'unassigned' })}
         >
           Nepiesaistītie piemēri
         </button>}
@@ -205,28 +204,27 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
             className="btn btn-sm btn-outline-secondary"
             type="button"
             disabled={!editable || loading || modelRunning || !modelId}
-            onClick={() => { setError(''); setModelOperation('clustering') }}
-          >Grupēt piemērus</button>
-          <button
-            className="btn btn-sm btn-outline-secondary"
-            type="button"
-            disabled={!editable || loading || modelRunning || !modelId}
-            onClick={() => { setError(''); setModelOperation('definitions') }}
-          >Piedāvāt skaidrojumus</button>
+            onClick={openClusteringConfirmation}
+          >Klasterēt piemērus</button>
         </div>
       </div>
       {modelRunning && <p className="muted" role="status">
-        {modelOperation === 'clustering' ? 'Grupē piemērus...' : 'Ģenerē skaidrojumus...'}
+        Klasterē piemērus...
       </p>}
-      {error && !modelOperation && <p className="error" role="alert">{error}</p>}
+      {error && !confirmingClustering && <p className="error" role="alert">{error}</p>}
     </details>
-    {dialog && <SenseDialog
-      key={dialog.senseId ?? (dialog.tab === 'sense' ? 'new' : 'unassigned')}
+    {dialog?.kind === 'create' && <CreateSenseDialog
+      senses={orderedSenses}
+      onSave={(gloss, parentSenseId) => handleSaveSense(gloss, false, parentSenseId)}
+      onClose={() => setDialog(null)}
+    />}
+    {selectedSense && <SenseDialog
+      key={selectedSense.id}
       reviewId={review.id}
       examplesVersion={examplesVersion}
-      initialTab={dialog.tab}
       sense={selectedSense}
       senses={orderedSenses}
+      initialModelId={modelId}
       exampleCount={countSenseExamples(selectedSense)}
       loading={loading || modelRunning}
       editable={editable}
@@ -234,25 +232,25 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
       onDelete={handleDeleteSense}
       onMerge={handleMergeSenses}
       onUpdateExample={handleUpdateExample}
+      onDefinitionGenerated={onSenseSaved}
       onClose={() => setDialog(null)}
     />}
-    {modelOperation && <ConfirmationDialog
+    {dialog?.kind === 'unassigned' && <UnassignedExamplesDialog
+      reviewId={review.id}
+      examplesVersion={examplesVersion}
+      senses={orderedSenses}
+      busy={loading || modelRunning}
+      editable={editable}
+      onUpdateExample={handleUpdateExample}
+      onClose={() => setDialog(null)}
+    />}
+    {confirmingClustering && <ConfirmationDialog
       busy={modelRunning}
       error={error}
-      title={modelOperation === 'clustering' ? 'Grupēt piemērus' : 'Piedāvāt skaidrojumus'}
-      message={modelOperation === 'clustering'
-        ? 'MI piedāvās jaunas, neapstiprinātas nozīmes un apakšnozīmes un pārgrupēs neapstiprinātos piemērus. Apstiprinātie piemēri un esošās nozīmes saglabāsies.'
-        : 'Vispirms grupējiet piemērus, pārbaudiet dalījumu pa nozīmēm un apstipriniet izvēlētos piemērus. MI vienā pieprasījumā izveidos skaidrojumus visām jaunajām nozīmēm ar apstiprinātiem piemēriem un aizstās to pašreizējos skaidrojumus. Nozīmes bez apstiprinātiem piemēriem netiks mainītas. Esošās Tēzaura nozīmes un tām piesaistītie piemēri tiks izmantoti kontekstam.'}
-      onConfirm={handleRunModel}
-      onCancel={() => { setModelOperation(null); setError('') }}
-    >
-      <ModelPromptEditor
-        key={modelOperation}
-        operation={modelOperation}
-        additionalInstructions={modelOperation === 'clustering' ? clusteringInstructions : definitionInstructions}
-        disabled={modelRunning}
-        onChange={modelOperation === 'clustering' ? setClusteringInstructions : setDefinitionInstructions}
-      />
-    </ConfirmationDialog>}
+      title="Klasterēt piemērus"
+      message="MI klasterēs neapstiprinātos piemērus un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne MI atzīmes."
+      onConfirm={handleClusterExamples}
+      onCancel={() => { setConfirmingClustering(false); setError('') }}
+    />}
   </section>
 }

@@ -56,7 +56,7 @@ public class CorpusService {
         requireEditableReview(reviewId);
 
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
-        Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbers(reviewId, request.corpus());
+        Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());
 
         List<SaveExampleRequest> examplesToSave;
         if (request.count() == null) {
@@ -161,7 +161,7 @@ public class CorpusService {
 
     public CorpusSearchResponse searchExamples(UUID reviewId, String query, Corpus corpus, int page, boolean exactOnly) {
         CorpusSearchResponse response = searchExamples(query, corpus, page, exactOnly, corpus.apiUrl);
-        Map<Long, CorpusSearchResponse.Saved> saved = exampleService.findSavedCorpusExamples(reviewId, corpus,
+        Map<Long, CorpusSearchResponse.Saved> saved = exampleService.findSavedCorpusExamplesForCurrentEntry(reviewId, corpus,
                 response.examples().stream().map(CorpusSearchResponse.Example::tokenNumber).toList());
         List<CorpusSearchResponse.Example> examples = response.examples().stream()
                 .map(example -> example.withSaved(saved.get(example.tokenNumber()))).toList();
@@ -203,6 +203,7 @@ public class CorpusService {
             }
             return counts;
         } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
             throw new CorpusUnavailableException(exception);
         } catch (ExecutionException exception) {
             throw new CorpusUnavailableException(exception.getCause());
@@ -235,7 +236,10 @@ public class CorpusService {
 
             return parseConcordancePage(response.body(), requestUrl, corpus, term, page, pageSize);
 
-        } catch (InterruptedException | IOException | IllegalArgumentException | JacksonException exception) {
+        } catch (InterruptedException exception) {
+            Thread.currentThread().interrupt();
+            throw new CorpusUnavailableException(exception);
+        } catch (IOException | IllegalArgumentException | JacksonException exception) {
             throw new CorpusUnavailableException(exception);
         }
     }

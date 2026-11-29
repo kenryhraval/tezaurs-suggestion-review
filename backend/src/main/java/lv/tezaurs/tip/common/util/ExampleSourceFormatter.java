@@ -7,18 +7,18 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import lombok.AccessLevel;
+import lombok.NoArgsConstructor;
 import lv.tezaurs.tip.corpus.dto.Corpus;
 import org.springframework.web.util.HtmlUtils;
 
+@NoArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ExampleSourceFormatter {
     private static final List<String> HIDDEN_FIELDS = List.of(
             "id", "doc", "sadaļa", "section", "kategorija", "category", "datnes nosaukums",
             "faila nosaukums", "file", "filename", "teikuma id", "sentence_id");
     private static final List<String> URL_FIELDS = List.of(
             "url", "avota url", "publicationlink", "source_url", "saite", "link");
-
-    private ExampleSourceFormatter() {
-    }
 
     public record Source(String label, String url) {
     }

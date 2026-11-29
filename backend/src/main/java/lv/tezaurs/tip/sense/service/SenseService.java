@@ -2,9 +2,9 @@ package lv.tezaurs.tip.sense.service;
 
 import java.util.ArrayList;
 import java.util.Comparator;
-import java.util.LinkedHashSet;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -15,15 +15,15 @@ import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
-import lv.tezaurs.tip.sense.dto.SenseGroup;
-import lv.tezaurs.tip.sense.dto.GeneratedDefinition;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.entity.UsageDecision;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
+import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
+import lv.tezaurs.tip.sense.dto.UnassignedExamples;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
@@ -194,93 +194,85 @@ public class SenseService {
     }
 
     @Transactional
-    public List<SenseResponse> addGroupedSenses(UUID reviewId, Integer expectedEntryId,
-            List<SenseGroup> groups) {
+    public List<SenseResponse> applyClusteringResults(UUID reviewId, Integer expectedEntryId,
+            List<SenseCluster> senseClusters, List<UnassignedExamples> unassignedExamples) {
         Review review = requireEditableReview(reviewId);
         if (!Objects.equals(review.getMatchedEntryId(), expectedEntryId)) {
-            throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet grupēšanu.");
+            throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet klasterēšanu.");
         }
+
         List<Sense> senses = findSenses(review);
-        Map<UUID, Sense> savedSenses = new HashMap<>();
-        senses.forEach(sense -> savedSenses.put(sense.getId(), sense));
-        Map<UUID, Example> examples = new HashMap<>();
-        exampleRepository.findForReview(reviewId, review.getMatchedEntryId())
-                .forEach(example -> examples.put(example.getId(), example));
-        Set<UUID> groupedExampleIds = new HashSet<>();
-        for (var group : groups) {
-            Sense target = null;
-            if (group.senseId() != null) {
-                target = requireSense(group.senseId(), senses);
-                if (!group.subsenses().isEmpty() && target.getParentSenseId() != null) {
-                    throw new ConflictException("Apakšnozīmi var pakārtot tikai pamatnozīmei.");
-                }
-            }
-            for (var subsense : group.subsenses()) {
-                if (subsense.senseId() != null) {
-                    Sense child = requireSense(subsense.senseId(), senses);
-                    boolean sameParent = target != null && target.getId().equals(child.getParentSenseId());
-                    if (!sameParent) {
-                        throw new ConflictException("Esošas nozīmes pakārtojums ir mainījies. Atkārtojiet grupēšanu.");
-                    }
-                }
-            }
-            List<UUID> groupExampleIds = new ArrayList<>(group.exampleIds());
-            group.subsenses().forEach(subsense -> groupExampleIds.addAll(subsense.exampleIds()));
-            for (UUID exampleId : groupExampleIds) {
-                Example example = examples.get(exampleId);
-                if (example == null || example.isApproved() || !groupedExampleIds.add(exampleId)
-                        || (example.getSense() != null && !Objects.equals(
-                                example.getSense().getTargetEntryId(), expectedEntryId))) {
-                    throw new ConflictException("Piemēri mainījušies vai nepieder šim perēklim. Atkārtojiet grupēšanu.");
-                }
+        Map<UUID, Sense> savedSensesById = new HashMap<>();
+        senses.forEach(sense -> savedSensesById.put(sense.getId(), sense));
+
+        Map<UUID, Example> examplesById = new HashMap<>();
+        exampleRepository.findForReviewAndCurrentEntry(reviewId, review.getMatchedEntryId())
+                .forEach(example -> examplesById.put(example.getId(), example));
+
+        // Recheck the saved data after the model call, before applying any changes.
+        for (SenseCluster cluster : senseClusters) {
+            if (cluster.senseId() != null && !savedSensesById.containsKey(cluster.senseId())) {
+                throw new ConflictException("Nozīme vairs nav pieejama. Atkārtojiet klasterēšanu.");
             }
         }
 
+        Set<UUID> reportedExampleIds = new HashSet<>();
+        for (SenseCluster cluster : senseClusters) {
+            validateClusteringExamples(cluster.exampleIds(), examplesById, reportedExampleIds);
+        }
+        for (UnassignedExamples unassigned : unassignedExamples) {
+            validateClusteringExamples(unassigned.exampleIds(), examplesById, reportedExampleIds);
+        }
+
         int orderNo = nextOrderNo(senses);
-        for (var group : groups) {
-            Sense target = savedSenses.get(group.senseId());
-            if (target == null) {
-                target = senseRepository.save(new Sense(UUID.randomUUID(), reviewId, expectedEntryId,
-                        group.description(), null, orderNo++));
-                senses.add(target);
+        for (SenseCluster cluster : senseClusters) {
+            Sense targetSense = savedSensesById.get(cluster.senseId());
+            if (targetSense == null) {
+                Sense proposedSense = new Sense(UUID.randomUUID(), reviewId, expectedEntryId,
+                        cluster.description(), null, orderNo++);
+                proposedSense.setModelReason(cluster.reason());
+                proposedSense.setModelSenseType(cluster.senseType());
+                proposedSense.setModelConfidence(cluster.confidence());
+
+                targetSense = senseRepository.save(proposedSense);
+                senses.add(targetSense);
             }
-            for (UUID exampleId : group.exampleIds()) {
-                examples.get(exampleId).reassignTo(target);
+
+            for (UUID exampleId : cluster.exampleIds()) {
+                examplesById.get(exampleId).reassignTo(targetSense);
             }
-            for (var subsense : group.subsenses()) {
-                Sense child = savedSenses.get(subsense.senseId());
-                if (child == null) {
-                    child = new Sense(UUID.randomUUID(), reviewId, expectedEntryId, subsense.description(), null, orderNo++);
-                    child.setParentSenseId(target.getId());
-                    senseRepository.save(child);
-                    senses.add(child);
-                }
-                for (UUID exampleId : subsense.exampleIds()) {
-                    examples.get(exampleId).reassignTo(child);
-                }
+        }
+
+        for (UnassignedExamples unassigned : unassignedExamples) {
+            for (UUID exampleId : unassigned.exampleIds()) {
+                examplesById.get(exampleId).setModelNoise(unassigned.code(), unassigned.reason());
             }
         }
 
         return senses.stream().map(SenseResponse::from).toList();
     }
 
+    private void validateClusteringExamples(List<UUID> exampleIds, Map<UUID, Example> examplesById,
+            Set<UUID> reportedExampleIds) {
+        for (UUID exampleId : exampleIds) {
+            Example example = examplesById.get(exampleId);
+            if (example == null || example.isApproved() || !reportedExampleIds.add(exampleId)) {
+                throw new ConflictException("Piemēri mainījušies vai nepieder šim perēklim. Atkārtojiet klasterēšanu.");
+            }
+        }
+    }
+
     @Transactional
-    public List<SenseResponse> saveGeneratedDefinitions(UUID reviewId, Integer expectedEntryId, List<GeneratedDefinition> definitions) {
+    public SenseResponse saveGeneratedDefinition(UUID reviewId, Integer expectedEntryId, UUID senseId, String definition) {
         Review review = requireEditableReview(reviewId);
         if (!Objects.equals(review.getMatchedEntryId(), expectedEntryId)) {
             throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet skaidrojumu ģenerēšanu.");
         }
-        List<Sense> senses = findSenses(review);
-        for (GeneratedDefinition definition : definitions) {
-            Sense sense = requireSense(definition.senseId(), senses);
-            if (sense.getExistingSenseId() != null) {
-                throw new ConflictException("Esošas Tēzaura nozīmes datus labo Tēzaura redaktorā.");
-            }
-        }
-        for (GeneratedDefinition definition : definitions) {
-            requireSense(definition.senseId(), senses).setGloss(definition.definition());
-        }
-        return senses.stream().map(SenseResponse::from).toList();
+
+        Sense sense = requireSense(senseId, findSenses(review));
+
+        sense.setGeneratedDefinition(definition);
+        return SenseResponse.from(sense);
     }
 
     private void ensureExistingSenseReferences(Review review, List<Sense> senses) {

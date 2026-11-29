@@ -90,6 +90,10 @@
 
 .sense-model-select { width: 100%; }
 .sense-dialog-gloss { margin-bottom: 12px; }
+.sense-generated-definition {
+  margin: 12px 0;
+}
+
 .sense-dialog-tabs {
   display: flex;
   gap: 20px;
@@ -163,23 +167,4 @@ label.sense-examples-filter {
   gap: 6px;
   font-size: .875rem;
   color: #666;
-}
-
-.model-prompt-editor {
-  margin: 10px 0;
-  font-size: .875rem;
-}
-
-.model-prompt-editor summary {
-  color: var(--theme-color-dark);
-  cursor: pointer;
-}
-
-.model-prompt-text {
-  white-space: pre-wrap;
-  overflow-wrap: anywhere;
-  margin: 10px 0;
-  color: #666;
-  font-family: inherit;
-  font-size: .875rem;
 }

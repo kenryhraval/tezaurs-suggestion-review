@@ -14,18 +14,18 @@ import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
-import lv.tezaurs.tip.sense.dto.SenseGroup;
-import lv.tezaurs.tip.sense.dto.GeneratedDefinition;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewSuggestion;
-import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
+import lv.tezaurs.tip.review.entity.ReviewSuggestion;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.entity.UsageDecision;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
+import lv.tezaurs.tip.sense.dto.SenseCluster;
+import lv.tezaurs.tip.sense.dto.UnassignedExamples;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
+import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
 import lv.tezaurs.tip.tezaurs.entity.TezaursSense;
 import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
@@ -59,39 +59,19 @@ class SenseServiceTest {
     }
 
     @Test
-    void generatedDefinitionsUpdateOnlyTextAndPreserveApprovalFlagsHierarchyAndExamples() {
-        Sense parent = addSavedSense("Original", true, null);
-        parent.setFlags(Map.of("Note", "Human flag"));
-        Sense child = addSavedSense("Child", false, null);
-        child.setParentSenseId(parent.getId());
-        Example example = createExternalExample();
-        example.reassignTo(child);
-        example.setApproved(true);
+    void savingAGeneratedDefinitionPreservesTheDictionaryGloss() {
+        Sense sense = addSavedSense("Tēzaura skaidrojums", false, 300);
 
-        service.saveGeneratedDefinitions(review.getId(), 42, List.of(
-                new GeneratedDefinition(parent.getId(), "New parent definition"),
-                new GeneratedDefinition(child.getId(), "New child definition")));
+        var response = service.saveGeneratedDefinition(review.getId(), 42, sense.getId(), "Jaunais ieteikums");
 
-        assertThat(parent.getGloss()).isEqualTo("New parent definition");
-        assertThat(parent.isApproved()).isTrue();
-        assertThat(parent.getFlags()).containsEntry("Note", "Human flag");
-        assertThat(child.getParentSenseId()).isEqualTo(parent.getId());
-        assertThat(child.getGloss()).isEqualTo("New child definition");
-        assertThat(example.getSense()).isSameAs(child);
-        assertThat(example.isApproved()).isTrue();
+        assertThat(response.gloss()).isEqualTo("Tēzaura skaidrojums");
+        assertThat(response.generatedDefinition()).isEqualTo("Jaunais ieteikums");
     }
 
     @Test
-    void validatesEveryGeneratedTargetBeforeChangingAnyDefinitions() {
+    void rejectsGeneratedDefinitionsForAChangedMatchingEntry() {
         Sense local = addSavedSense("Original", false, null);
-        Sense existing = addSavedSense("Dictionary", false, 300);
-
-        assertThatThrownBy(() -> service.saveGeneratedDefinitions(review.getId(), 42, List.of(
-                new GeneratedDefinition(local.getId(), "New"), new GeneratedDefinition(existing.getId(), "Forbidden"))))
-                .isInstanceOf(ConflictException.class);
-        assertThat(local.getGloss()).isEqualTo("Original");
-        assertThat(existing.getGloss()).isEqualTo("Dictionary");
-        assertThatThrownBy(() -> service.saveGeneratedDefinitions(review.getId(), 99, List.of()))
+        assertThatThrownBy(() -> service.saveGeneratedDefinition(review.getId(), 99, local.getId(), "New"))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -185,87 +165,18 @@ class SenseServiceTest {
     }
 
     @Test
-    void regroupingAddsNewSensesAndMovesOnlyReturnedExamplesEvenFromApprovedSenses() {
-        Sense approved = addSavedSense("Reviewed definition", true, null);
-        Sense old = addSavedSense("Old unapproved meaning", false, null);
-        Sense existing = addSavedSense("Dictionary meaning", false, 300);
-        Example moved = createExternalExample();
-        Example ungrouped = createExternalExample();
-        Example existingMatch = createExternalExample();
-        moved.reassignTo(approved);
-        ungrouped.reassignTo(old);
-        when(examples.findForReview(eq(review.getId()), any()))
-                .thenReturn(List.of(moved, ungrouped, existingMatch));
+    void savesClusteringResults() {
+        Example assigned = createExternalExample();
+        Example unassigned = createExternalExample();
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 42))
+                .thenReturn(List.of(assigned, unassigned));
 
-        var result = service.addGroupedSenses(review.getId(), 42, List.of(
-                new SenseGroup("New AI meaning", null, List.of(moved.getId()), List.of()),
-                new SenseGroup("Model wording must not replace dictionary text", existing.getId(), List.of(existingMatch.getId()), List.of())));
+        service.applyClusteringResults(review.getId(), 42,
+                List.of(new SenseCluster("New sense", null, List.of(assigned.getId()))),
+                List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(unassigned.getId()))));
 
-        assertThat(result).hasSize(4);
-        assertThat(approved.isApproved()).isTrue();
-        assertThat(approved.getGloss()).isEqualTo("Reviewed definition");
-        assertThat(approved.getExamples()).isEmpty();
-        assertThat(moved.getSense().getGloss()).isEqualTo("New AI meaning");
-        assertThat(moved.getSense().isApproved()).isFalse();
-        assertThat(ungrouped.getSense()).isSameAs(old);
-        assertThat(existingMatch.getSense()).isSameAs(existing);
-        assertThat(existing.getGloss()).isEqualTo("Dictionary meaning");
-        verify(senses, never()).delete(any());
-        verify(senses, never()).deleteAll(any());
-    }
-
-    @Test
-    void regroupingReusesLocalSenseIdsWithoutDuplicatingOrOverwritingHumanWork() {
-        Sense parent = addSavedSense("Human wording", true, null);
-        parent.setFlags(Map.of("Note", "Human flag"));
-        Sense child = addSavedSense("Human subsense", false, null);
-        child.setParentSenseId(parent.getId());
-        Example example = createExternalExample();
-        when(examples.findForReview(eq(review.getId()), any())).thenReturn(List.of(example));
-
-        var result = service.addGroupedSenses(review.getId(), 42, List.of(
-                new SenseGroup("Model wording", parent.getId(), List.of(), List.of(
-                        new SenseGroup.Subsense("Model child wording", child.getId(), List.of(example.getId()))))));
-
-        assertThat(result).hasSize(2);
-        assertThat(parent.getGloss()).isEqualTo("Human wording");
-        assertThat(parent.isApproved()).isTrue();
-        assertThat(parent.getFlags()).containsEntry("Note", "Human flag");
-        assertThat(child.getGloss()).isEqualTo("Human subsense");
-        assertThat(child.getParentSenseId()).isEqualTo(parent.getId());
-        assertThat(example.getSense()).isSameAs(child);
-        verify(senses, never()).save(any());
-    }
-
-    @Test
-    void savesUnapprovedSubsensesUnderNewParentsWithoutRequiringParentExamples() {
-        Example example = createExternalExample();
-        when(examples.findForReview(eq(review.getId()), any())).thenReturn(List.of(example));
-
-        var result = service.addGroupedSenses(review.getId(), 42, List.of(
-                new SenseGroup("Parent", null, List.of(), List.of(
-                        new SenseGroup.Subsense("Child", null, List.of(example.getId()))))));
-
-        assertThat(result).hasSize(2);
-        var parent = result.getFirst();
-        var child = result.getLast();
-        assertThat(child.parentSenseId()).isEqualTo(parent.id());
-        assertThat(example.getSense().getId()).isEqualTo(child.id());
-        assertThat(result).allSatisfy(sense -> assertThat(sense.approved()).isFalse());
-    }
-
-    @Test
-    void savesNewSubsensesUnderExistingDictionaryRoots() {
-        Sense existing = addSavedSense("Dictionary root", false, 300);
-        when(examples.findForReview(eq(review.getId()), any())).thenReturn(List.of());
-
-        var result = service.addGroupedSenses(review.getId(), 42, List.of(
-                new SenseGroup("Model title", existing.getId(), List.of(), List.of(
-                        new SenseGroup.Subsense("New child", null, List.of())))));
-
-        assertThat(result).hasSize(2);
-        assertThat(existing.getGloss()).isEqualTo("Dictionary root");
-        assertThat(result.getLast().parentSenseId()).isEqualTo(existing.getId());
+        assertThat(assigned.getSense().getGloss()).isEqualTo("New sense");
+        assertThat(unassigned.getModelNoiseCode()).isEqualTo("UNK");
     }
 
     @Test
@@ -288,38 +199,38 @@ class SenseServiceTest {
     }
 
     @Test
-    void regroupingCannotMoveAnExampleApprovedWhileTheModelWasRunning() {
+    void clusteringCannotMoveAnExampleApprovedWhileTheModelWasRunning() {
         Sense sense = addSavedSense("Human meaning", true, null);
         Example example = createExternalExample();
         example.reassignTo(sense);
         example.setApproved(true);
-        when(examples.findForReview(eq(review.getId()), any())).thenReturn(List.of(example));
+        when(examples.findForReviewAndCurrentEntry(eq(review.getId()), any())).thenReturn(List.of(example));
 
-        assertThatThrownBy(() -> service.addGroupedSenses(review.getId(), 42, List.of(
-                new SenseGroup("AI meaning", null, List.of(example.getId()), List.of()))))
+        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
+                new SenseCluster("AI meaning", null, List.of(example.getId()))), List.of()))
                 .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isSameAs(sense);
         assertThat(example.isApproved()).isTrue();
     }
 
     @Test
-    void regroupingValidatesAllExamplesBeforeMovingAnyAndRejectsOtherEntryBranches() {
+    void clusteringValidatesAllExamplesBeforeMovingAnyAndRejectsOtherEntryBranches() {
         Sense original = addSavedSense("Original", true, null);
         Example example = createExternalExample();
         example.reassignTo(original);
-        when(examples.findForReview(eq(review.getId()), any())).thenReturn(List.of(example));
+        when(examples.findForReviewAndCurrentEntry(eq(review.getId()), any())).thenReturn(List.of(example));
 
-        assertThatThrownBy(() -> service.addGroupedSenses(review.getId(), 42, List.of(
-                new SenseGroup("First", null, List.of(example.getId()), List.of()),
-                new SenseGroup("Invalid", null, List.of(UUID.randomUUID()), List.of()))))
+        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
+                new SenseCluster("First", null, List.of(example.getId())),
+                new SenseCluster("Invalid", null, List.of(UUID.randomUUID()))), List.of()))
                 .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isSameAs(original);
         assertThat(saved).containsExactly(original);
 
-        assertThatThrownBy(() -> service.addGroupedSenses(review.getId(), 99, List.of()))
+        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 99, List.of(), List.of()))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.addGroupedSenses(review.getId(), 42, List.of(
-                new SenseGroup("First", null, List.of(example.getId(), example.getId()), List.of()))))
+        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
+                new SenseCluster("First", null, List.of(example.getId(), example.getId()))), List.of()))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -446,7 +357,7 @@ class SenseServiceTest {
         assertThatThrownBy(() -> service.update(review.getId(), UUID.randomUUID(), createSenseRequest("Changed", null, true))).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.delete(review.getId(), UUID.randomUUID())).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.merge(review.getId(), UUID.randomUUID(), UUID.randomUUID())).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.addGroupedSenses(review.getId(), 42, List.of())).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(), List.of())).isInstanceOf(ConflictException.class);
         service.findAllForReview(review.getId());
         verify(senses, never()).save(any());
         verifyNoInteractions(tezaursSenses);

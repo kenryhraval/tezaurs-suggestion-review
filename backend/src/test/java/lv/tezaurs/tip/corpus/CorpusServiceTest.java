@@ -72,7 +72,7 @@ class CorpusServiceTest {
     }
 
     private void givenSavedCorpusTokens(Long... tokenNumbers) {
-        when(examples.findSelectedTokenNumbers(review.getId(), Corpus.LVK2022))
+        when(examples.findSelectedTokenNumbersByReviewAndCorpus(review.getId(), Corpus.LVK2022))
                 .thenAnswer(call -> new HashSet<>(List.of(tokenNumbers)));
     }
 
@@ -291,7 +291,7 @@ class CorpusServiceTest {
     void marksSavedOccurrencesInSearchResults() {
         UUID savedId = UUID.randomUUID();
         doReturn(createCorpusPage(1)).when(service).searchExamples("vārds", Corpus.LVK2022, 1, true, Corpus.LVK2022.apiUrl);
-        when(examples.findSavedCorpusExamples(review.getId(), Corpus.LVK2022, List.of(1L, 2L)))
+        when(examples.findSavedCorpusExamplesForCurrentEntry(review.getId(), Corpus.LVK2022, List.of(1L, 2L)))
                 .thenReturn(Map.of(2L, new CorpusSearchResponse.Saved(savedId, true)));
 
         var result = service.searchExamples(review.getId(), "vārds", Corpus.LVK2022, 1, true);

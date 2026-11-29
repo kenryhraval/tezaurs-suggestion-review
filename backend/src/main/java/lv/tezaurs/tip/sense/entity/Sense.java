@@ -51,6 +51,22 @@ public class Sense {
     @Setter
     private String gloss;
 
+    @Column(name = "generated_definition", columnDefinition = "text")
+    @Setter
+    private String generatedDefinition;
+
+    @Column(name = "model_reason", columnDefinition = "text")
+    @Setter
+    private String modelReason;
+
+    @Column(name = "model_sense_type", columnDefinition = "text")
+    @Setter
+    private String modelSenseType;
+
+    @Column(name = "model_confidence")
+    @Setter
+    private Double modelConfidence;
+
     @Column(name = "order_no", nullable = false)
     @Setter
     private int orderNo;

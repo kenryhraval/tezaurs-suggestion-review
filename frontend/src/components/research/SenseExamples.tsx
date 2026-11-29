@@ -1,12 +1,13 @@
 import { useEffect, useRef, useState } from 'react'
 import * as examplesApi from '../../api/examples'
 import * as sensesApi from '../../api/senses'
-import type { Example, SavedExamplePage } from '../../api/types'
+import type { Example, SavedExamplePage, Sense } from '../../api/types'
 import { EditButton } from '../shared/EditButton'
 import { Pagination } from '../shared/Pagination'
 import { UsageSourceLink } from '../usage/UsageSourceLink'
 import { SideToggle } from '../shared/SideToggle'
 import { ExampleText } from '../shared/ExampleText'
+import { ExampleEditDialog } from './ExampleEditDialog'
 
 type Props = {
   reviewId: string
@@ -15,15 +16,16 @@ type Props = {
   active: boolean
   busy: boolean
   editable: boolean
-  canApprove: boolean
-  onApprovalChange: (example: Example, approved: boolean) => void
-  onEdit: (example: Example) => void
+  senses: Sense[]
+  onApprovalChange?: (example: Example, approved: boolean) => void
+  onUpdateExample: (exampleId: string, senseId: string | null, approved: boolean) => Promise<void>
 }
 
 const PAGE_SIZE = 10
 
 export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy,
-  editable, canApprove, onApprovalChange, onEdit }: Props) {
+  editable, senses, onApprovalChange, onUpdateExample }: Props) {
+  const [editingExample, setEditingExample] = useState<Example | null>(null)
   const [requestedPage, setRequestedPage] = useState(0)
   const [approvedOnly, setApprovedOnly] = useState(false)
   const [loadedPage, setLoadedPage] = useState<{
@@ -40,6 +42,7 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
   const loading = active && (currentPage?.version !== examplesVersion || currentPage.requestedPage !== requestedPage)
   const error = currentPage?.error
   const disabled = busy || loading
+  const canApprove = Boolean(senseId && onApprovalChange)
 
   useEffect(() => {
     if (!active) return
@@ -68,6 +71,12 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
   function handlePageChange(nextPage: number) {
     setRequestedPage(nextPage)
     listRef.current?.scrollTo({ top: 0 })
+  }
+
+  async function handleSaveExample(targetSenseId: string | null, approved: boolean) {
+    if (!editingExample) return
+    await onUpdateExample(editingExample.id, targetSenseId, approved)
+    setEditingExample(null)
   }
 
   return <>
@@ -100,10 +109,13 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
           color="green"
           selected={example.approved}
           disabled={disabled || !editable}
-          label={example.approved ? 'Atcelt piemēra apstiprinājumu' : 'Apstiprināt piemēru melnrakstam'}
-          onToggle={() => onApprovalChange(example, !example.approved)}
+          label={example.approved ? 'Atcelt piemēra apstiprinājumu' : 'Apstiprināt piemēru'}
+          onToggle={() => onApprovalChange?.(example, !example.approved)}
         />}
         <p><ExampleText example={example} /></p>
+        {example.modelNoiseCode && <p className="muted">
+          MI neatrada atbilstošu nozīmi ({example.modelNoiseReason || example.modelNoiseCode}).
+        </p>}
         <div className="sense-example-actions">
           <UsageSourceLink
             label={example.sourceLabel}
@@ -113,7 +125,7 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
           <EditButton
             label="Pārvietot piemēru"
             disabled={disabled || !editable}
-            onClick={() => onEdit(example)}
+            onClick={() => setEditingExample(example)}
           />
         </div>
       </article>)}
@@ -125,5 +137,11 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
       label="Nozīmes piemēru lapošana"
       onPageChange={handlePageChange}
     />
+    {editingExample && <ExampleEditDialog
+      example={editingExample}
+      senses={senses}
+      onSave={handleSaveExample}
+      onClose={() => setEditingExample(null)}
+    />}
   </>
 }

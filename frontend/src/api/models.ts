@@ -1,12 +1,12 @@
 import { request } from './request'
-import type { ModelOperation, SenseModelOption } from './types'
+import type { ModelOptionResponse } from './types'
 
-export async function getSenseModelOptions(signal?: AbortSignal): Promise<SenseModelOption[]> {
-  const response = await request('/api/sense-models', { signal })
+export async function getClusteringModels(signal?: AbortSignal): Promise<ModelOptionResponse[]> {
+  const response = await request('/api/models/cluster', { signal })
   return response.json()
 }
 
-export async function getModelPrompt(operation: ModelOperation, signal?: AbortSignal): Promise<string> {
-  const response = await request(`/api/sense-models/prompts/${operation}`, { signal })
-  return response.text()
+export async function getDefinitionModels(signal?: AbortSignal): Promise<ModelOptionResponse[]> {
+  const response = await request('/api/models/define', { signal })
+  return response.json()
 }

@@ -2,17 +2,11 @@ package lv.tezaurs.tip.sense.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
@@ -20,243 +14,177 @@ import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.model.dto.ClusteringResponseFromModel;
+import lv.tezaurs.tip.model.dto.SenseRequestForModel.SenseContext;
+import lv.tezaurs.tip.model.dto.SenseRequestForModel;
+import lv.tezaurs.tip.model.service.CommercialModelService;
+import lv.tezaurs.tip.model.service.TezaursModelService;
+import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewStatus;
+import lv.tezaurs.tip.review.entity.ReviewType;
+import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.sense.dto.ClusterSensesRequest;
+import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
+import lv.tezaurs.tip.sense.dto.UnassignedExamples;
 import lv.tezaurs.tip.sense.entity.Sense;
-import lv.tezaurs.tip.model.service.ModelService;
-import lv.tezaurs.tip.sense.dto.ClusteredSenses;
-import lv.tezaurs.tip.sense.dto.SenseGroup;
+import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class SenseClusteringServiceTest {
+    private static final ClusterSensesRequest COMMERCIAL_REQUEST = new ClusterSensesRequest(null);
+
     private final ReviewRepository reviews = mock(ReviewRepository.class);
-    private final ExampleRepository exampleRepository = mock(ExampleRepository.class);
-    private final ModelService model = mock(ModelService.class);
-    private final SenseService senseService = mock(SenseService.class);
-    private final SenseClusteringService clustering = new SenseClusteringService(reviews, exampleRepository, model, senseService);
-    private Review review;
-    private Example first;
-    private Example second;
-    private final UUID senseId = UUID.randomUUID();
-    private final UUID dictionaryReferenceId = UUID.randomUUID();
+    private final ExampleRepository examples = mock(ExampleRepository.class);
+    private final CommercialModelService commercialModel = mock(CommercialModelService.class);
+    private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
+    private final SenseRepository senseRepository = mock(SenseRepository.class);
+    private final SenseService senses = mock(SenseService.class);
+    private final SenseClusteringService service =
+            new SenseClusteringService(reviews, examples, commercialModel, tezaursModel, senseRepository, senses);
+
+    private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "case01");
+    private final Sense existingSense = new Sense(UUID.randomUUID(), review.getId(), 100, "Esošā nozīme", 7, 1);
 
     @BeforeEach
-    void setUpClusteringData() {
-        review = new Review("vārds", "editor", "case01");
-        review.setStatus(ReviewStatus.IN_PROGRESS);
-        review.setLastStatusChangedBy("editor");
+    void prepareReview() {
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
-        first = createExternalExample("Pirmais piemērs");
-        second = createExternalExample("Otrais piemērs");
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(List.of(first, second));
-        when(senseService.addGroupedSenses(eq(review.getId()), any(), anyList())).thenAnswer(call -> {
-            List<SenseGroup> groups = call.getArgument(2);
-            return groups.stream().map(group -> {
-                if (group.senseId() != null) {
-                    return senseService.findAllForReview(review.getId()).stream()
-                            .filter(sense -> sense.id().equals(group.senseId())).findFirst().orElseThrow();
-                }
-                return createSenseResponse(UUID.randomUUID(), group.description(), null);
-            }).toList();
-        });
-        when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(senseId, "Saved meaning", null),
-                createSenseResponse(dictionaryReferenceId, "Esošā nozīme", 7)));
+        when(senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 100))
+                .thenReturn(List.of(existingSense));
     }
 
     @Test
-    void passesValidatedGroupsToSenseService() {
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class))).thenReturn(new ClusteredSenses(List.of(
-                new ClusteredSenses.Group("Jauna nozīme", null, List.of(1), List.of()),
-                new ClusteredSenses.Group("Esošā nozīme", 2, List.of(2), List.of()))));
+    void mapsAssignmentsAndExplicitNoiseToSavedExamples() {
+        var existingMatch = example("Vārds tekstā.");
+        var newMatch = example("Vārds citā tekstā.");
+        var noise = example("Nepietiek konteksta.");
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100))
+                .thenReturn(List.of(existingMatch, newMatch, noise, example("Izlaists piemērs.")));
+        when(commercialModel.cluster(any(), any())).thenReturn(new ClusteringResponseFromModel(
+                List.of(senseCluster("S1", "existing", null, 1),
+                        new ClusteringResponseFromModel.SenseCluster("J1", "new", "Jauna nozīme", List.of(2), "Cits lietojums", "pārnesta", 0.8)),
+                List.of(new ClusteringResponseFromModel.NoiseCluster("UNK", "Nepietiek konteksta", List.of(3, 3, 1)))));
+        var assignments = List.of(
+                new SenseCluster("Esošā nozīme", existingSense.getId(), List.of(existingMatch.getId())),
+                new SenseCluster("Jauna nozīme", null, List.of(newMatch.getId()), "Cits lietojums", "pārnesta", 0.8));
+        var unassigned = List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(noise.getId())));
+        var updatedSenses = List.of(SenseResponse.from(existingSense));
+        when(senses.applyClusteringResults(review.getId(), 100, assignments, unassigned)).thenReturn(updatedSenses);
 
-        when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(UUID.randomUUID(), "Iespējama nozīme", null),
-                createSenseResponse(dictionaryReferenceId, "Esošā nozīme", 7)));
-        var groups = clustering.regroupSenses(review.getId(), createClusteringRequest());
+        assertThat(service.clusterExamples(review.getId(), COMMERCIAL_REQUEST)).isEqualTo(updatedSenses);
 
-        assertThat(groups).hasSize(2);
-        assertThat(groups.getFirst().id()).isNotNull();
-        assertThat(groups.getLast().existingSenseId()).isEqualTo(7);
-        assertThat(first.getSense()).isNull();
-        verify(exampleRepository, never()).save(any());
-        verify(reviews, never()).save(any());
-        verify(model).requestStructuredResponse(eq("clustering"), isNull(), any(), argThat(input -> {
-            var suppliedSenses = ((Map<?, ?>) input).get("senses");
-            return suppliedSenses.toString().contains("Iespējama nozīme")
-                    && input.toString().contains("id=1") && input.toString().contains("id=2")
-                    && input.toString().contains(first.getCitation()) && input.toString().contains(second.getCitation())
-                    && !input.toString().contains(first.getId().toString()) && !input.toString().contains(second.getId().toString());
-        }), eq(ClusteredSenses.class));
-        verify(senseService).addGroupedSenses(eq(review.getId()), eq(100), anyList());
+        verify(commercialModel).cluster(null, new SenseRequestForModel("vārds",
+                List.of("«Vārds» tekstā.", "«Vārds» citā tekstā.", "Nepietiek konteksta.", "Izlaists piemērs."),
+                List.of(new SenseContext("Esošā nozīme", null, List.of()))));
     }
 
     @Test
-    void mapsModelSenseNumbersToSavedIds() {
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class)))
-                .thenReturn(new ClusteredSenses(List.of(new ClusteredSenses.Group(null, 1, List.of(1), List.of()))));
+    void skipsUnmarkedExamplesBeforeNumberingTezaursUsages() {
+        var usable = example("Šis vārds ir dzirdams raidījumā «Rīts».");
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(example("Bez meklētā termina."), usable));
+        when(tezaursModel.hasModel("tezaurs-eager")).thenReturn(true);
+        when(tezaursModel.cluster(eq("tezaurs-eager"), any()))
+                .thenReturn(clustering(senseCluster("S1", "existing", null, 1)));
 
-        clustering.regroupSenses(review.getId(), new ClusterSensesRequest(null, "Atšķir pārnesto nozīmi."));
+        service.clusterExamples(review.getId(), new ClusterSensesRequest("tezaurs-eager"));
 
-        verify(senseService).addGroupedSenses(eq(review.getId()), eq(100), eq(List.of(
-                new SenseGroup("Saved meaning", senseId, List.of(first.getId()), List.of()))));
-        verify(model).requestStructuredResponse(eq("clustering"), isNull(), eq("Atšķir pārnesto nozīmi."),
-                any(), eq(ClusteredSenses.class));
+        verify(tezaursModel).cluster(eq("tezaurs-eager"),
+                argThat(input -> input.usages().equals(List.of("Šis «vārds» ir dzirdams raidījumā “Rīts”."))));
+        verify(senses).applyClusteringResults(review.getId(), 100,
+                List.of(new SenseCluster("Esošā nozīme", existingSense.getId(), List.of(usable.getId()))), List.of());
     }
 
     @Test
-    void rejectsUnknownIdsAndInvalidDescriptions() {
-        for (var proposal : List.of(
-                new ClusteredSenses.Group("Apraksts", null, List.of(999), List.of()),
-                new ClusteredSenses.Group("Apraksts", 999, List.of(1), List.of()),
-                new ClusteredSenses.Group(" ", null, List.of(1), List.of()))) {
-            when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class))).thenReturn(new ClusteredSenses(List.of(proposal)));
-            assertThatThrownBy(() -> clustering.regroupSenses(review.getId(), createClusteringRequest())).isInstanceOf(SenseModelException.class);
+    void prioritizesUnassignedExamplesAndSkipsApprovedOnes() {
+        var assignedExample = example("Vārds ar nozīmi.");
+        assignedExample.reassignTo(existingSense);
+        var noiseExample = example("Vārds bez konteksta.");
+        noiseExample.setModelNoise("UNK", "Nepietiek konteksta.");
+        var unassignedExample = example("Vārds teikumā.");
+        var approvedExample = example("Apstiprināts vārds teikumā.");
+        approvedExample.reassignTo(existingSense);
+        approvedExample.setApproved(true);
+
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100))
+                .thenReturn(List.of(assignedExample, noiseExample, approvedExample, unassignedExample));
+        when(commercialModel.cluster(any(), any())).thenReturn(clustering());
+
+        service.clusterExamples(review.getId(), COMMERCIAL_REQUEST);
+
+        var input = ArgumentCaptor.forClass(SenseRequestForModel.class);
+        verify(commercialModel).cluster(isNull(), input.capture());
+        assertThat(input.getValue().usages()).containsExactly(
+                "«Vārds» teikumā.", "«Vārds» ar nozīmi.", "«Vārds» bez konteksta.");
+    }
+
+    @Test
+    void keepsTheFirstAssignmentForDuplicateExampleNumbers() {
+        var first = example("Pirmais piemērs.");
+        var second = example("Otrais piemērs.");
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(first, second));
+        when(commercialModel.cluster(any(), any())).thenReturn(clustering(
+                senseCluster("J1", "new", "Pirmā nozīme", 1, 1),
+                senseCluster("J2", "new", "Otra nozīme", 1, 2)));
+
+        service.clusterExamples(review.getId(), COMMERCIAL_REQUEST);
+
+        verify(senses).applyClusteringResults(review.getId(), 100, List.of(
+                new SenseCluster("Pirmā nozīme", null, List.of(first.getId())),
+                new SenseCluster("Otra nozīme", null, List.of(second.getId()))), List.of());
+    }
+
+    @Test
+    void rejectsInvalidLabelsAndUsageNumbersBeforeSaving() {
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(example("Piemērs.")));
+
+        for (var invalidCluster : List.of(
+                senseCluster("J1", "new", "Nozīme", 2),
+                senseCluster("S2", "existing", null, 1))) {
+            when(commercialModel.cluster(any(), any())).thenReturn(clustering(invalidCluster));
+
+            assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST))
+                    .isInstanceOf(SenseModelException.class);
         }
-        verify(senseService, never()).addGroupedSenses(any(), any(), anyList());
+        verify(senses, never()).applyClusteringResults(any(), any(), anyList(), anyList());
     }
 
     @Test
-    void assignsEachExampleOnlyOnce() {
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class))).thenReturn(new ClusteredSenses(List.of(
-                new ClusteredSenses.Group("First", null, List.of(1, 1), List.of()),
-                new ClusteredSenses.Group("Duplicate only", null, List.of(1), List.of()),
-                new ClusteredSenses.Group("Second", null, List.of(1, 2), List.of()))));
-
-        clustering.regroupSenses(review.getId(), createClusteringRequest());
-
-        verify(senseService).addGroupedSenses(eq(review.getId()), eq(100), eq(List.of(
-                new SenseGroup("First", null, List.of(first.getId()), List.of()),
-                new SenseGroup("Duplicate only", null, List.of(), List.of()),
-                new SenseGroup("Second", null, List.of(second.getId()), List.of()))));
-    }
-
-    @Test
-    void allowsPartialGrouping() {
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class))).thenReturn(new ClusteredSenses(List.of()));
-        assertThat(clustering.regroupSenses(review.getId(), createClusteringRequest())).isEmpty();
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class))).thenReturn(new ClusteredSenses(List.of(
-                new ClusteredSenses.Group("Apraksts", null, List.of(1), List.of()))));
-        assertThat(clustering.regroupSenses(review.getId(), createClusteringRequest())).hasSize(1);
-    }
-
-    @Test
-    void groupsExamplesUnderSubsenses() {
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class)))
-                .thenReturn(new ClusteredSenses(List.of(
-                        new ClusteredSenses.Group("Parent", null, List.of(), List.of(
-                                new ClusteredSenses.Subsense("Child", null, List.of(2)))),
-                        new ClusteredSenses.Group("Empty meaning", null, null, null))));
-
-        clustering.regroupSenses(review.getId(), createClusteringRequest());
-
-        verify(senseService).addGroupedSenses(eq(review.getId()), eq(100), eq(List.of(
-                new SenseGroup("Parent", null, List.of(), List.of(
-                        new SenseGroup.Subsense("Child", null, List.of(second.getId())))),
-                new SenseGroup("Empty meaning", null, List.of(), List.of()))));
-    }
-
-    @Test
-    void rejectsUnknownExampleNumbersInsideSubsensesBeforeSaving() {
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class)))
-                .thenReturn(new ClusteredSenses(List.of(new ClusteredSenses.Group("Parent", null, List.of(),
-                        List.of(new ClusteredSenses.Subsense("Child", null, List.of(999)))))));
-
-        assertThatThrownBy(() -> clustering.regroupSenses(review.getId(), createClusteringRequest()))
-                .isInstanceOf(SenseModelException.class);
-        verify(senseService, never()).addGroupedSenses(any(), any(), anyList());
-    }
-
-    @Test
-    void includesUnapprovedExamplesFromApprovedSenses() {
-        Sense approved = new Sense(review.getId(), 100);
-        approved.setApproved(true);
-        first.reassignTo(approved);
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class))).thenReturn(new ClusteredSenses(List.of(
-                new ClusteredSenses.Group("Apraksts", null, List.of(2), List.of()))));
-        clustering.regroupSenses(review.getId(), createClusteringRequest());
-        verify(model).requestStructuredResponse(eq("clustering"), isNull(), any(), argThat(input ->
-                input.toString().contains(second.getCitation()) && input.toString().contains(first.getCitation())), eq(ClusteredSenses.class));
-    }
-
-    @Test
-    void excludesApprovedExamples() {
-        Sense sense = new Sense(review.getId(), 100);
-        first.reassignTo(sense);
-        first.setApproved(true);
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class)))
-                .thenReturn(new ClusteredSenses(List.of(new ClusteredSenses.Group("Meaning", null, List.of(1), List.of()))));
-
-        clustering.regroupSenses(review.getId(), createClusteringRequest());
-
-        verify(model).requestStructuredResponse(eq("clustering"), isNull(), any(), argThat(input ->
-                input.toString().contains(second.getCitation()) && !input.toString().contains(first.getCitation())), eq(ClusteredSenses.class));
-    }
-
-    @Test
-    void groupsExamplesForNewEntries() {
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(List.of(second));
-        review.setType(ReviewType.ENTRY);
-        review.setMatchedEntryId(null);
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class))).thenReturn(new ClusteredSenses(List.of(
-                new ClusteredSenses.Group("Apraksts", null, List.of(1), List.of()))));
-        assertThat(clustering.regroupSenses(review.getId(), new ClusterSensesRequest(null, null))).hasSize(1);
-    }
-
-    @Test
-    void requiresSelectedExamples() {
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(List.of());
-
-        assertThatThrownBy(() -> clustering.regroupSenses(review.getId(), createClusteringRequest()))
+    void requiresAnExampleToCluster() {
+        assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(model);
-        verify(senseService, never()).addGroupedSenses(any(), any(), anyList());
-    }
-
-    @Test
-    void groupsLargeExampleSets() {
-        List<Example> examples = java.util.stream.IntStream.range(0, 625)
-                .mapToObj(index -> createExternalExample("Piemērs " + index)).toList();
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(examples);
-        when(model.requestStructuredResponse(eq("clustering"), any(), any(), any(), eq(ClusteredSenses.class)))
-                .thenReturn(new ClusteredSenses(List.of(new ClusteredSenses.Group("Apraksts", null,
-                        java.util.stream.IntStream.rangeClosed(1, 625).boxed().toList(), List.of()))));
-
-        clustering.regroupSenses(review.getId(), createClusteringRequest());
-
-        verify(senseService).addGroupedSenses(eq(review.getId()), any(), argThat(groups ->
-                groups.size() == 1 && groups.getFirst().exampleIds().size() == 625));
+        verifyNoInteractions(commercialModel);
     }
 
     @Test
     void requiresAnEditableReview() {
-        assertThatThrownBy(() -> clustering.regroupSenses(UUID.randomUUID(), createClusteringRequest()))
+        assertThatThrownBy(() -> service.clusterExamples(UUID.randomUUID(), COMMERCIAL_REQUEST))
                 .isInstanceOf(NotFoundException.class);
+
         review.setType(ReviewType.UNKNOWN);
-        review.setMatchedEntryId(null);
-        assertThatThrownBy(() -> clustering.regroupSenses(review.getId(), createClusteringRequest()))
+        assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST))
                 .isInstanceOf(ConflictException.class);
+
         review.setType(ReviewType.SENSE);
-        review.setMatchedEntryId(100);
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
-        assertThatThrownBy(() -> clustering.regroupSenses(review.getId(), createClusteringRequest()))
+        assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(model);
+        verifyNoInteractions(commercialModel);
     }
 
-    private Example createExternalExample(String citation) {
+    private Example example(String citation) {
         return new Example(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
                 "vārds", citation, "https://example.com", null, null, null, null), "editor");
     }
 
-    private ClusterSensesRequest createClusteringRequest() {
-        return new ClusterSensesRequest(null, null);
+    private static ClusteringResponseFromModel.SenseCluster senseCluster(String id, String kind, String definition, Integer... usages) {
+        return new ClusteringResponseFromModel.SenseCluster(id, kind, definition, List.of(usages), null, null, null);
     }
 
-    private static SenseResponse createSenseResponse(UUID id, String gloss, Integer existingId) {
-        return new SenseResponse(id, gloss, false, existingId, null, 1, Map.of());
+    private static ClusteringResponseFromModel clustering(ClusteringResponseFromModel.SenseCluster... clusters) {
+        return new ClusteringResponseFromModel(List.of(clusters), List.of());
     }
 }

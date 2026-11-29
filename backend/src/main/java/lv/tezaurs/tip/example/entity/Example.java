@@ -54,6 +54,10 @@ public class Example {
     private Integer matchStart;
     @Column(name = "match_end")
     private Integer matchEnd;
+    @Column(name = "model_noise_code", columnDefinition = "text")
+    private String modelNoiseCode;
+    @Column(name = "model_noise_reason", columnDefinition = "text")
+    private String modelNoiseReason;
     @Column(nullable = false, columnDefinition = "text")
     private String url;
     @Column(columnDefinition = "text")
@@ -86,6 +90,7 @@ public class Example {
         if (targetSense != null && !reviewId.equals(targetSense.getReviewId())) {
             throw new ConflictException("Piemēram un nozīmei jāpieder vienam perēklim.");
         }
+        setModelNoise(null, null);
         if (sense == targetSense) {
             return;
         }
@@ -98,6 +103,11 @@ public class Example {
         if (targetSense != null && !targetSense.getExamples().contains(this)) {
             targetSense.getExamples().add(this);
         }
+    }
+
+    public void setModelNoise(String code, String reason) {
+        modelNoiseCode = code;
+        modelNoiseReason = reason;
     }
 
 }

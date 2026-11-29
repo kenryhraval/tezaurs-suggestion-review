@@ -1,8 +1,8 @@
 import { useId, useRef, useState } from 'react'
-import type { SenseModelOption } from '../../api/types'
+import type { ModelOptionResponse } from '../../api/types'
 
 type Props = {
-  models: SenseModelOption[]
+  models: ModelOptionResponse[]
   value: string
   disabled: boolean
   onChange: (modelId: string) => void

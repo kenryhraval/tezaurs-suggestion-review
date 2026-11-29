@@ -2,17 +2,13 @@ package lv.tezaurs.tip.sense.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
-import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.*;
 
+import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
+import java.util.stream.IntStream;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
@@ -20,153 +16,137 @@ import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
-import lv.tezaurs.tip.sense.dto.GenerateDefinitionsRequest;
-import lv.tezaurs.tip.sense.dto.SenseResponse;
-import lv.tezaurs.tip.model.service.ModelService;
-import lv.tezaurs.tip.sense.dto.SenseDefinitions;
-import lv.tezaurs.tip.sense.dto.GeneratedDefinition;
+import lv.tezaurs.tip.model.dto.DefinitionRequestForModel;
+import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
+import lv.tezaurs.tip.model.dto.SenseRequestForModel.SenseContext;
+import lv.tezaurs.tip.model.dto.SenseRequestForModel;
+import lv.tezaurs.tip.model.service.CommercialModelService;
+import lv.tezaurs.tip.model.service.TezaursModelService;
+import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewStatus;
+import lv.tezaurs.tip.review.entity.ReviewType;
+import lv.tezaurs.tip.review.repository.ReviewRepository;
+import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.entity.Sense;
+import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.mockito.ArgumentCaptor;
 
 class SenseDefinitionServiceTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
-    private final ExampleRepository exampleRepository = mock(ExampleRepository.class);
-    private final ModelService model = mock(ModelService.class);
-    private final SenseService senseService = mock(SenseService.class);
-    private final SenseDefinitionService definitions = new SenseDefinitionService(reviews, exampleRepository, model, senseService);
-    private Review review;
-    private Example first;
-    private Example second;
-    private final UUID senseId = UUID.randomUUID();
-    private final UUID dictionaryReferenceId = UUID.randomUUID();
+    private final ExampleRepository examples = mock(ExampleRepository.class);
+    private final CommercialModelService model = mock(CommercialModelService.class);
+    private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
+    private final SenseRepository senseRepository = mock(SenseRepository.class);
+    private final SenseService senses = mock(SenseService.class);
+    private final SenseDefinitionService definitions = new SenseDefinitionService(reviews, examples, model, tezaursModel, senseRepository, senses);
+    private final Review review = new Review("vārds", "editor", "case01");
+    private final Sense target = createSense("Jauna nozīme", null);
+    private final Sense other = createSense("Cita nozīme", null);
+    private final Sense dictionarySense = createSense("Esošā nozīme", 7);
+    private final GenerateDefinitionRequest request = new GenerateDefinitionRequest(null);
 
     @BeforeEach
-    void setUpDefinitionData() {
-        review = new Review("vārds", "editor", "case01");
+    void setUpReview() {
         review.setStatus(ReviewStatus.IN_PROGRESS);
-        review.setLastStatusChangedBy("editor");
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
-        first = createExternalExample("Pirmais piemērs");
-        second = createExternalExample("Otrais piemērs");
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(List.of(first, second));
-        when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(senseId, "Saved meaning", null, List.of(second)),
-                createSenseResponse(dictionaryReferenceId, "Esošā nozīme", 7, List.of())));
-        when(senseService.saveGeneratedDefinitions(eq(review.getId()), any(), anyList())).thenAnswer(call -> {
-            List<GeneratedDefinition> generated = call.getArgument(2);
-            return generated.stream().map(definition -> createSenseResponse(definition.senseId(), definition.definition(), null, List.of())).toList();
-        });
+        when(senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 100))
+                .thenReturn(List.of(target, other, dictionarySense));
     }
 
     @Test
-    void definesSensesUsingApprovedExamples() {
-        UUID otherSenseId = UUID.randomUUID();
-        Example otherExample = createExternalExample("Otra jaunā nozīme");
-        Example dictionaryExample = createExternalExample("Konteksta piemērs");
-        when(exampleRepository.findForReview(eq(review.getId()), any()))
-                .thenReturn(List.of(first, second, otherExample, dictionaryExample));
-        when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(senseId, "First meaning", null, List.of(first, second)),
-                createSenseResponse(otherSenseId, "Other meaning", null, List.of(otherExample)),
-                createSenseResponse(UUID.randomUUID(), "No approved examples", null, List.of()),
-                createSenseResponse(dictionaryReferenceId, "Dictionary meaning", 7, List.of(dictionaryExample))));
-        second.setApproved(true);
-        otherExample.setApproved(true);
-        when(model.requestStructuredResponse(eq("definitions"), any(), any(), any(), eq(SenseDefinitions.class)))
-                .thenReturn(new SenseDefinitions(List.of(new SenseDefinitions.Definition(2, "Other definition"),
-                        new SenseDefinitions.Definition(1, " First definition "))));
+    void definesOnlyTheRequestedSenseUsingItsApprovedExamples() {
+        Example selected = createExample(target, "Šo vārdu lieto tekstā.", true);
+        Example unapproved = createExample(target, "Vārds ir neapstiprinātā piemērā.", false);
+        Example dictionaryExample = createExample(dictionarySense, "Vārds ir lietots citā nozīmē.", true);
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(selected, unapproved, dictionaryExample));
+        when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel(" Jaunais skaidrojums "));
 
-        var generated = definitions.generateSenseDefinitions(review.getId(), createDefinitionsRequest());
+        definitions.generateSenseDefinition(review.getId(), target.getId(), request);
 
-        assertThat(generated).extracting(SenseResponse::gloss).containsExactly("Other definition", "First definition");
-        verify(model, times(1)).requestStructuredResponse(eq("definitions"), isNull(), any(), argThat(input -> {
-            Map<?, ?> payload = (Map<?, ?>) input;
-            String groups = payload.get("groups").toString();
-            String context = payload.get("existingSenses").toString();
-            assertThat(payload.toString()).doesNotContain(senseId.toString(), otherSenseId.toString(),
-                    dictionaryReferenceId.toString(), second.getId().toString(), otherExample.getId().toString(), dictionaryExample.getId().toString());
-            assertThat(groups).contains("id=1", "id=2", "id=3");
-            assertThat(context).contains("id=4");
-            return ((List<?>) payload.get("groups")).size() == 2
-                    && groups.contains(second.getCitation()) && groups.contains(otherExample.getCitation())
-                    && !groups.contains(first.getCitation()) && !groups.contains("No approved examples")
-                    && context.contains("Dictionary meaning") && context.contains(dictionaryExample.getCitation());
-        }), eq(SenseDefinitions.class));
-        verify(senseService).saveGeneratedDefinitions(eq(review.getId()), eq(100), eq(List.of(
-                new GeneratedDefinition(otherSenseId, "Other definition"), new GeneratedDefinition(senseId, "First definition"))));
+        var targetInput = new DefinitionRequestForModel.Sense(target.getGloss(), List.of(selected.getCitation()));
+        var context = List.of(
+                new DefinitionRequestForModel.Sense(other.getGloss(), List.of()),
+                new DefinitionRequestForModel.Sense(dictionarySense.getGloss(), List.of("«Vārds» ir lietots citā nozīmē.")));
+        verify(model).define(null, new DefinitionRequestForModel("vārds", targetInput, context));
+        verify(senses).saveGeneratedDefinition(review.getId(), 100, target.getId(), "Jaunais skaidrojums");
     }
 
     @Test
-    void rejectsInvalidDefinitions() {
-        second.setApproved(true);
-        for (var result : List.of(
-                new SenseDefinitions(List.of()),
-                new SenseDefinitions(List.of(new SenseDefinitions.Definition(999, "Skaidrojums"))),
-                new SenseDefinitions(List.of(new SenseDefinitions.Definition(0, "Skaidrojums"))),
-                new SenseDefinitions(List.of(new SenseDefinitions.Definition(null, "Skaidrojums"))),
-                new SenseDefinitions(List.of(new SenseDefinitions.Definition(2, "Esošā nozīme nav jāmaina"))),
-                new SenseDefinitions(List.of(new SenseDefinitions.Definition(1, " "))),
-                new SenseDefinitions(List.of(new SenseDefinitions.Definition(1, "Pirmais"),
-                        new SenseDefinitions.Definition(1, "Otrais"))))) {
-            when(model.requestStructuredResponse(eq("definitions"), any(), any(), any(), eq(SenseDefinitions.class))).thenReturn(result);
-            assertThatThrownBy(() -> definitions.generateSenseDefinitions(review.getId(), createDefinitionsRequest())).isInstanceOf(SenseModelException.class);
+    void sendsOnlyOneTezaursRequestWithAtMostTenExamplesFromTheTarget() {
+        var savedExamples = new ArrayList<>(IntStream.range(0, 12)
+                .mapToObj(index -> createExample(target, "Vārds teikumā " + index, true)).toList());
+        savedExamples.add(createExample(other, "Šis vārds ir citā nozīmē.", true));
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(savedExamples);
+        String modelId = "tezaurs-gpt-6-luna";
+        when(tezaursModel.hasModel(modelId)).thenReturn(true);
+        when(tezaursModel.define(eq(modelId), any())).thenReturn(new DefinitionResponseFromModel("Skaidrojums"));
+
+        definitions.generateSenseDefinition(review.getId(), target.getId(),
+                new GenerateDefinitionRequest(modelId));
+
+        var input = ArgumentCaptor.forClass(SenseRequestForModel.class);
+        verify(tezaursModel).define(eq(modelId), input.capture());
+        assertThat(input.getValue().usages()).hasSize(10).allMatch(text -> text.startsWith("«Vārds» teikumā "));
+        assertThat(input.getValue().senses()).extracting(SenseContext::gloss)
+                .containsExactly(other.getGloss(), dictionarySense.getGloss());
+    }
+
+    @Test
+    void rejectsBlankOrOversizedDefinitions() {
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(createExample(target, "Vārds tekstā.", true)));
+        when(model.define(any(), any()))
+                .thenReturn(new DefinitionResponseFromModel(" "), new DefinitionResponseFromModel("a".repeat(10001)));
+
+        for (int attempt = 0; attempt < 2; attempt++) {
+            assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
+                    .isInstanceOf(SenseModelException.class);
         }
-        verify(senseService, never()).saveGeneratedDefinitions(any(), any(), anyList());
+        verify(senses, never()).saveGeneratedDefinition(any(), any(), any(), any());
     }
 
     @Test
-    void requiresApprovedExamples() {
-        assertThatThrownBy(() -> definitions.generateSenseDefinitions(review.getId(), createDefinitionsRequest()))
+    void requiresAnApprovedExampleOfTheRequestedSense() {
+        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(createExample(other, "Vārds tekstā.", true)));
+
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(model);
-        verify(senseService, never()).saveGeneratedDefinitions(any(), any(), anyList());
+        verifyNoInteractions(model, tezaursModel);
     }
 
     @Test
-    void definesLargeExampleSets() {
-        List<Example> examples = java.util.stream.IntStream.range(0, 625)
-                .mapToObj(index -> createExternalExample("Piemērs " + index)).toList();
-        when(exampleRepository.findForReview(eq(review.getId()), any())).thenReturn(examples);
-        when(senseService.findAllForReview(review.getId())).thenReturn(List.of(
-                createSenseResponse(senseId, "Saved meaning", null, examples)));
-        examples.forEach(example -> example.setApproved(true));
-        when(model.requestStructuredResponse(eq("definitions"), any(), any(), any(), eq(SenseDefinitions.class)))
-                .thenReturn(new SenseDefinitions(List.of(new SenseDefinitions.Definition(1, "Skaidrojums"))));
-
-        assertThat(definitions.generateSenseDefinitions(review.getId(), createDefinitionsRequest())).hasSize(1);
+    void rejectsAnUnknownSenseBeforeCallingAModel() {
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), UUID.randomUUID(), request))
+                .isInstanceOf(NotFoundException.class);
+        verifyNoInteractions(examples, model, tezaursModel);
     }
 
     @Test
     void requiresAnEditableReview() {
-        assertThatThrownBy(() -> definitions.generateSenseDefinitions(UUID.randomUUID(), createDefinitionsRequest()))
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(UUID.randomUUID(), target.getId(), request))
                 .isInstanceOf(NotFoundException.class);
         review.setType(ReviewType.UNKNOWN);
-        review.setMatchedEntryId(null);
-        assertThatThrownBy(() -> definitions.generateSenseDefinitions(review.getId(), createDefinitionsRequest()))
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
                 .isInstanceOf(ConflictException.class);
         review.setType(ReviewType.SENSE);
-        review.setMatchedEntryId(100);
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
-        assertThatThrownBy(() -> definitions.generateSenseDefinitions(review.getId(), createDefinitionsRequest()))
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(model);
+        verifyNoInteractions(model, tezaursModel);
     }
 
-    private Example createExternalExample(String citation) {
-        return new Example(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
+    private Sense createSense(String gloss, Integer existingId) {
+        return new Sense(UUID.randomUUID(), review.getId(), 100, gloss, existingId, 1);
+    }
+
+    private Example createExample(Sense sense, String citation, boolean approved) {
+        Example example = new Example(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
                 "vārds", citation, "https://example.com", null, null, null, null), "editor");
-    }
-
-    private GenerateDefinitionsRequest createDefinitionsRequest() {
-        return new GenerateDefinitionsRequest(null, null);
-    }
-
-    private SenseResponse createSenseResponse(UUID id, String gloss, Integer existingId, List<Example> examples) {
-        Sense sense = new Sense(id, review.getId(), 100, gloss, existingId, 1);
-        examples.forEach(example -> example.reassignTo(sense));
-        return SenseResponse.from(sense);
+        example.reassignTo(sense);
+        example.setApproved(approved);
+        return example;
     }
 }

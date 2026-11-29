@@ -148,6 +148,10 @@ export type Sense = {
   existingSenseId: number | null
   id: string
   gloss: string
+  generatedDefinition: string | null
+  modelReason: string | null
+  modelSenseType: string | null
+  modelConfidence: number | null
   parentSenseId: string | null
   orderNo: number
   flags: FlagMap
@@ -209,6 +213,8 @@ export type SaveExample = {
 
 export type Example = SaveExample & {
   senseId: string | null
+  modelNoiseCode: string | null
+  modelNoiseReason: string | null
   approved: boolean
   corpusLabel: string | null
   sourceLabel: string
@@ -273,10 +279,7 @@ export type SavedExamplePage = {
   approvedTotal: number
 }
 
-export type SenseModelOption = {
+export type ModelOptionResponse = {
   id: string
   label: string
-  defaultModel: boolean
 }
-
-export type ModelOperation = 'clustering' | 'definitions'

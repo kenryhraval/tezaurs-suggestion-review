@@ -1,28 +1,28 @@
 package lv.tezaurs.tip.sense.service;
 
-import java.util.ArrayList;
-import java.util.HashMap;
-import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
+import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import lv.tezaurs.tip.common.error.ConflictException;
+import lv.tezaurs.tip.common.error.NotFoundException;
+import lv.tezaurs.tip.common.error.SenseModelException;
+import lv.tezaurs.tip.example.entity.Example;
+import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.model.dto.DefinitionRequestForModel;
+import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
+import lv.tezaurs.tip.model.dto.SenseRequestForModel;
+import lv.tezaurs.tip.model.service.CommercialModelService;
+import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
-import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.common.error.NotFoundException;
-import lv.tezaurs.tip.common.error.SenseModelException;
-import lv.tezaurs.tip.common.util.CorpusTextFormatter;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
-import lv.tezaurs.tip.sense.dto.GenerateDefinitionsRequest;
-import lv.tezaurs.tip.sense.dto.GeneratedDefinition;
+import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
-import lv.tezaurs.tip.model.service.ModelService;
-import lv.tezaurs.tip.sense.dto.SenseDefinitions;
+import lv.tezaurs.tip.sense.entity.Sense;
+import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.springframework.stereotype.Service;
 
 @Service
@@ -31,84 +31,89 @@ import org.springframework.stereotype.Service;
 public class SenseDefinitionService {
     private final ReviewRepository reviewRepository;
     private final ExampleRepository exampleRepository;
-    private final ModelService modelService;
+    private final CommercialModelService commercialModelService;
+    private final TezaursModelService tezaursModelService;
+    private final SenseRepository senseRepository;
     private final SenseService senseService;
 
-    private record NumberedExample(int id, String citation) {}
-    private record NumberedSense(int id, String description, List<NumberedExample> examples) {}
-
-    public List<SenseResponse> generateSenseDefinitions(UUID reviewId, GenerateDefinitionsRequest request) {
+    public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request) {
         Review review = requireEditableReview(reviewId);
-        List<SenseResponse> savedSenses = senseService.findAllForReview(reviewId);
-        var examples = exampleRepository.findForReview(reviewId, review.getMatchedEntryId());
-        Map<UUID, Integer> exampleNumbersById = new HashMap<>();
-        for (int index = 0; index < examples.size(); index++) {
-            exampleNumbersById.put(examples.get(index).getId(), index + 1);
+        List<Sense> savedSenses = senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(
+                reviewId, review.getMatchedEntryId());
+        Sense targetSense = savedSenses.stream()
+                .filter(sense -> sense.getId().equals(senseId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
+
+        List<Example> reviewExamples = exampleRepository.findForReviewAndCurrentEntry(reviewId, review.getMatchedEntryId());
+        List<Example> targetSenseExamples = reviewExamples.stream()
+                .filter(example -> belongsToSense(example, senseId))
+                .filter(Example::isApproved)
+                .toList();
+
+        if (targetSenseExamples.isEmpty()) {
+            throw new ConflictException("Vispirms apstipriniet vismaz vienu šīs nozīmes piemēru.");
         }
 
-        Map<Integer, UUID> senseIdsByNumber = new HashMap<>();
-        List<NumberedSense> groups = new ArrayList<>();
-        List<NumberedSense> existingSenses = new ArrayList<>();
+        List<Sense> otherSenses = savedSenses.stream()
+                .filter(sense -> !sense.getId().equals(senseId))
+                .toList();
+        String lemma = review.getReviewedTerm();
+        DefinitionResponseFromModel modelResponse = tezaursModelService.hasModel(request.modelId())
+                ? defineWithTezaurs(request.modelId(), lemma, targetSenseExamples, otherSenses)
+                : defineWithCommercialModel(request.modelId(), lemma, targetSense, targetSenseExamples, otherSenses, reviewExamples);
 
-        for (int index = 0; index < savedSenses.size(); index++) {
-            SenseResponse sense = savedSenses.get(index);
-            int senseNumber = index + 1;
-            var senseExamples = examples.stream()
-                    .filter(example -> example.getSense() != null && example.getSense().getId().equals(sense.id()))
-                    .filter(example -> sense.existingSenseId() != null || example.isApproved())
-                    .map(example -> new NumberedExample(exampleNumbersById.get(example.getId()),
-                            CorpusTextFormatter.format(example.getCitation())))
-                    .toList();
-            var input = new NumberedSense(senseNumber, sense.gloss(), senseExamples);
-            if (sense.existingSenseId() != null) {
-                existingSenses.add(input);
-            } else if (!senseExamples.isEmpty()) {
-                groups.add(input);
-                senseIdsByNumber.put(senseNumber, sense.id());
-            }
-        }
-        if (groups.isEmpty()) {
-            throw new ConflictException("Vispirms piesaistiet piemērus jaunajām nozīmēm un apstipriniet tos.");
+        String definition = modelResponse == null ? null : modelResponse.definition();
+        if (definition == null || definition.isBlank() || definition.length() > 10000) {
+            log.warn("AI definition rejected: reviewId={}, senseId={}, modelId={}", reviewId, senseId, request.modelId());
+            throw new SenseModelException(new IllegalArgumentException("Definition is blank or exceeds 10000 characters"));
         }
 
-        var modelResponse = modelService.requestStructuredResponse("definitions", request.modelId(), request.additionalInstructions(),
-                Map.of("term", review.getReviewedTerm(), "groups", groups, "existingSenses", existingSenses), SenseDefinitions.class);
-        List<GeneratedDefinition> definitions = validateAndResolveDefinitions(reviewId, request.modelId(), modelResponse, senseIdsByNumber);
-
-        return senseService.saveGeneratedDefinitions(reviewId, review.getMatchedEntryId(), definitions);
+        return senseService.saveGeneratedDefinition(reviewId, review.getMatchedEntryId(), senseId, definition.trim());
     }
 
-    private List<GeneratedDefinition> validateAndResolveDefinitions(UUID reviewId, String modelId,
-            SenseDefinitions modelResponse, Map<Integer, UUID> senseIdsByNumber) {
-        if (modelResponse == null || modelResponse.definitions() == null) {
-            throw rejectedModelResponse(reviewId, modelId, "definitions", "Missing definitions list");
+    private DefinitionResponseFromModel defineWithCommercialModel(String modelId, String lemma,
+            Sense targetSense,
+            List<Example> targetSenseExamples, List<Sense> otherSenses, List<Example> reviewExamples) {
+        List<String> targetExamples = targetSenseExamples.stream()
+                .map(example -> ModelSenseInputFormatter.formatUsage(example, lemma))
+                .toList();
+        var target = new DefinitionRequestForModel.Sense(targetSense.getGloss(), targetExamples);
+
+        List<DefinitionRequestForModel.Sense> context = otherSenses.stream()
+                .map(sense -> {
+                    List<String> examples = reviewExamples.stream()
+                            .filter(example -> belongsToSense(example, sense.getId()))
+                            .filter(Example::isApproved)
+                            .map(example -> ModelSenseInputFormatter.formatUsage(example, lemma))
+                            .toList();
+
+                    return new DefinitionRequestForModel.Sense(sense.getGloss(), examples);
+                })
+                .toList();
+
+        return commercialModelService.define(modelId, new DefinitionRequestForModel(lemma, target, context));
+    }
+
+    private DefinitionResponseFromModel defineWithTezaurs(String modelId, String lemma, List<Example> targetSenseExamples,
+            List<Sense> otherSenses) {
+        List<String> usages = targetSenseExamples.stream()
+                .map(example -> ModelSenseInputFormatter.markedUsage(example, lemma))
+                .filter(Objects::nonNull)
+                .limit(TezaursModelService.MAX_DEFINITION_USAGES)
+                .toList();
+
+        if (usages.isEmpty()) {
+            throw new ConflictException("Šīs nozīmes piemēros nevarēja atzīmēt meklēto vārdu.");
         }
 
-        Set<Integer> returnedSenseNumbers = new HashSet<>();
-        List<GeneratedDefinition> definitions = new ArrayList<>();
-        for (var definition : modelResponse.definitions()) {
-            if (definition == null) {
-                throw rejectedModelResponse(reviewId, modelId, "definitions", "Null definition");
-            }
-            if (!senseIdsByNumber.containsKey(definition.senseId())) {
-                throw rejectedModelResponse(reviewId, modelId, "definitions", "Definition refers to an unknown group");
-            }
-            if (!returnedSenseNumbers.add(definition.senseId())) {
-                throw rejectedModelResponse(reviewId, modelId, "definitions", "Group has more than one definition");
-            }
-            if (!hasNonBlankTextWithinLimit(definition.definition(), 10000)) {
-                throw rejectedModelResponse(reviewId, modelId, "definitions", "Definition is blank or exceeds 10000 characters");
-            }
-            UUID senseId = senseIdsByNumber.get(definition.senseId());
-            definitions.add(new GeneratedDefinition(senseId, definition.definition().trim()));
-        }
+        var context = ModelSenseInputFormatter.context(otherSenses, List.of(), lemma);
 
-        if (!returnedSenseNumbers.equals(senseIdsByNumber.keySet())) {
-            throw rejectedModelResponse(reviewId, modelId, "definitions",
-                    "Not all requested groups received a definition: expected " + senseIdsByNumber.size() + ", received " + returnedSenseNumbers.size());
-        }
+        return tezaursModelService.define(modelId, new SenseRequestForModel(lemma, usages, context));
+    }
 
-        return definitions;
+    private static boolean belongsToSense(Example example, UUID senseId) {
+        return example.getSense() != null && example.getSense().getId().equals(senseId);
     }
 
     private Review requireEditableReview(UUID reviewId) {
@@ -122,16 +127,5 @@ public class SenseDefinitionService {
         }
 
         return review;
-    }
-
-    private static boolean hasNonBlankTextWithinLimit(String text, int maxLength) {
-        return text != null && !text.isBlank() && text.length() <= maxLength;
-    }
-
-    private static SenseModelException rejectedModelResponse(UUID reviewId, String modelId, String operation, String reason) {
-        log.warn("AI response rejected: reviewId={}, modelId={}, operation={}, reason={}",
-                reviewId, modelId == null || modelId.isBlank() ? "(default)" : modelId, operation, reason);
-
-        return new SenseModelException(new IllegalArgumentException(reason));
     }
 }

@@ -1,47 +1,78 @@
-import { useId, useState, type KeyboardEvent } from 'react'
-import type { Example, Sense } from '../../api/types'
+import { useEffect, useId, useState, type KeyboardEvent } from 'react'
+import * as modelsApi from '../../api/models'
+import * as senseResearchApi from '../../api/senseResearch'
+import type { Example, ModelOptionResponse, Sense } from '../../api/types'
 import { Dialog } from '../shared/Dialog'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
+import { ModelSelector } from '../shared/ModelSelector'
+import { SenseFields } from './SenseFields'
 import { SenseExamples } from './SenseExamples'
-import { ExampleEditDialog } from './ExampleEditDialog'
+
+type DefinitionCatalog = {
+  models: ModelOptionResponse[]
+  error?: string
+}
 
 type Props = {
   reviewId: string
   examplesVersion: number
   exampleCount: number | null
-  sense: Sense | null
-  initialTab: 'sense' | 'examples'
+  sense: Sense
   senses: Sense[]
+  initialModelId: string
   loading: boolean
   editable: boolean
   onSave: (gloss: string, approved: boolean, parentSenseId: string | null) => Promise<void>
   onDelete: () => Promise<void>
   onMerge: (targetSenseId: string) => Promise<void>
   onUpdateExample: (exampleId: string, senseId: string | null, approved: boolean) => Promise<void>
+  onDefinitionGenerated: (sense: Sense) => void
   onClose: () => void
 }
 
-export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, senses, initialTab, loading, editable,
-  onSave, onDelete, onMerge, onUpdateExample, onClose }: Props) {
-  const [tab, setTab] = useState(initialTab)
+export function SenseDialog({
+  reviewId, examplesVersion, exampleCount, sense, senses, initialModelId, loading, editable: reviewEditable,
+  onSave, onDelete, onMerge, onUpdateExample, onDefinitionGenerated, onClose,
+}: Props) {
+  const [tab, setTab] = useState<'sense' | 'examples'>('sense')
   const tabsId = useId()
-  const [editingExample, setEditingExample] = useState<Example | null>(null)
-  const showingUnassignedExamples = sense === null && initialTab === 'examples'
-  const [gloss, setGloss] = useState(sense?.gloss ?? '')
-  const [parentSenseId, setParentSenseId] = useState(sense?.parentSenseId ?? '')
+  const [gloss, setGloss] = useState(sense.gloss)
+  const generatedDefinition = sense.generatedDefinition
+  const [parentSenseId, setParentSenseId] = useState(sense.parentSenseId ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [confirmingDeletion, setConfirmingDeletion] = useState(false)
+  const [confirmingDefinition, setConfirmingDefinition] = useState(false)
+  const [definitionCatalog, setDefinitionCatalog] = useState<DefinitionCatalog | null>(null)
+  const [definitionModelId, setDefinitionModelId] = useState('')
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null)
-  const existing = sense !== null && sense.existingSenseId !== null
+  const existing = sense.existingSenseId !== null
+  const definitionModels = definitionCatalog?.models
+  const selectedModel = definitionModels?.find((model) => model.id === (definitionModelId || initialModelId))
+    ?? definitionModels?.[0]
   const busy = saving || loading
-  const mergeTargets = senses.filter((item) => item.id !== sense?.id)
+  const mergeTargets = senses.filter((item) => item.id !== sense.id)
   const mergeTarget = mergeTargets.find((item) => item.id === mergeTargetId)
-  const parentOptions = senses.filter((item) => item.id !== sense?.id
+  const parentOptions = senses.filter((item) => item.id !== sense.id
     && item.parentSenseId === null)
-  let title = 'Nozīme'
-  if (!sense) title = showingUnassignedExamples ? 'Nepiesaistītie piemēri' : 'Pievienot nozīmi'
-  if (existing) title = 'Esoša nozīme Tēzaurā'
+  const title = existing ? 'Esoša nozīme Tēzaurā' : 'Nozīme'
+
+  useEffect(() => {
+    if (!reviewEditable) return
+
+    const controller = new AbortController()
+    modelsApi.getDefinitionModels(controller.signal).then((models) => {
+      if (!controller.signal.aborted) setDefinitionCatalog({ models })
+    }).catch((cause) => {
+      if (controller.signal.aborted) return
+      setDefinitionCatalog({
+        models: [],
+        error: cause instanceof Error ? cause.message : 'Neizdevās ielādēt MI modeļus.',
+      })
+    })
+
+    return () => controller.abort()
+  }, [reviewEditable])
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     let nextTab: 'sense' | 'examples'
@@ -75,7 +106,7 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
       setError('Norādiet skaidrojumu.')
       return
     }
-    await onSave(gloss.trim(), sense?.approved ?? false, parentSenseId || null)
+    await onSave(gloss.trim(), sense.approved, parentSenseId || null)
     setGloss(gloss.trim())
   }
 
@@ -98,19 +129,28 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
     })
   }
 
-  async function handleSaveExample(senseId: string | null, approved: boolean) {
-    if (!editingExample) return
-    await onUpdateExample(editingExample.id, senseId, approved)
-    setEditingExample(null)
+  function handleGenerateDefinition() {
+    if (!selectedModel) return
+
+    return runAction(async () => {
+      const updated = await senseResearchApi.generateSenseDefinition(reviewId, sense.id, selectedModel.id)
+      onDefinitionGenerated(updated)
+      setConfirmingDefinition(false)
+    })
+  }
+
+  function openDefinitionConfirmation() {
+    setError('')
+    setConfirmingDefinition(true)
   }
 
   return <Dialog
     title={title}
     busy={busy}
-    size={sense !== null || showingUnassignedExamples ? 'wide' : undefined}
+    size="wide"
     onCancel={onClose}
   >
-    {sense && <div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
+    <div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
       <button
         type="button"
         role="tab"
@@ -133,47 +173,74 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
         onClick={() => setTab('examples')}
         onKeyDown={handleTabKeyDown}
       >Piemēri ({exampleCount ?? '…'})</button>
-    </div>}
-    {!showingUnassignedExamples && <div
+    </div>
+    <div
       id={`${tabsId}-sense-panel`}
-      role={sense ? 'tabpanel' : undefined}
-      aria-labelledby={sense ? `${tabsId}-sense` : undefined}
+      role="tabpanel"
+      aria-labelledby={`${tabsId}-sense`}
       hidden={tab !== 'sense'}
     >
-      <label className="sense-dialog-gloss">
-        Skaidrojums
-        <textarea
-          className="form-control form-control-sm"
-          rows={4}
-          maxLength={10000}
-          autoFocus={initialTab === 'sense'}
-          readOnly={existing || !editable}
-          disabled={busy}
-          value={gloss}
-          onChange={(event) => setGloss(event.target.value)}
+      <SenseFields
+        gloss={gloss}
+        parentSenseId={parentSenseId}
+        parentOptions={parentOptions}
+        busy={busy}
+        editable={reviewEditable}
+        glossReadOnly={existing}
+        onGlossChange={setGloss}
+        onParentChange={setParentSenseId}
+      />
+      {(sense.modelReason || sense.modelSenseType || sense.modelConfidence !== null) && (
+        <div className="muted">
+          {sense.modelReason && <p>MI pamatojums: {sense.modelReason}</p>}
+          {sense.modelSenseType && <p>MI ieteiktais nozīmes veids: {sense.modelSenseType}</p>}
+          {sense.modelConfidence !== null && <p>MI pārliecība: {Math.round(sense.modelConfidence * 100)} %</p>}
+        </div>
+      )}
+      {reviewEditable && <div className="sense-research-actions">
+        <ModelSelector
+          models={definitionModels ?? []}
+          value={selectedModel?.id ?? ''}
+          disabled={busy || !selectedModel}
+          onChange={setDefinitionModelId}
         />
-      </label>
-      {!existing && (parentOptions.length > 0 || parentSenseId) && <label>
-        Virsnozīme
-        <select
-          className="custom-select custom-select-sm"
-          value={parentSenseId}
-          disabled={busy || !editable}
-          onChange={(event) => setParentSenseId(event.target.value)}
-        >
-          <option value="">Nav – patstāvīga nozīme</option>
-          {parentOptions.map((parent) => <option key={parent.id} value={parent.id}>
-            {parent.existingSenseId !== null ? 'Tēzaurā: ' : ''}{parent.gloss}
-          </option>)}
-        </select>
-      </label>}
-      {sense && !existing && <div className="sense-additional-fields">
+        {definitionCatalog?.error && <span className="error" role="alert">{definitionCatalog.error}</span>}
+        <div className="sense-model-actions">
+          <button
+            className="btn btn-sm btn-outline-secondary"
+            type="button"
+            disabled={busy || !selectedModel}
+            aria-haspopup="dialog"
+            onClick={openDefinitionConfirmation}
+          >Piedāvāt skaidrojumu</button>
+        </div>
+      </div>}
+      {generatedDefinition && (
+        <div className="sense-generated-definition">
+          <label>
+            MI ieteiktais skaidrojums
+            <textarea
+              className="form-control form-control-sm"
+              rows={4}
+              readOnly
+              value={generatedDefinition}
+            />
+          </label>
+          {reviewEditable && !existing && <button
+            type="button"
+            className="sense-text-action"
+            disabled={busy}
+            onClick={() => setGloss(generatedDefinition)}
+          >Ievietot skaidrojuma laukā</button>}
+        </div>
+      )}
+      {!existing && <div className="sense-additional-fields">
         <label>
           Apvienot ar citu nozīmi
           <select
             className="custom-select custom-select-sm"
             value={mergeTargetId ?? ''}
-            disabled={busy || !editable || mergeTargets.length === 0}
+            disabled={busy || !reviewEditable || mergeTargets.length === 0}
             onChange={(event) => { setError(''); setMergeTargetId(event.target.value) }}
           >
             <option value="" disabled>Izvēlieties nozīmi</option>
@@ -183,38 +250,38 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
           </select>
         </label>
       </div>}
-    </div>}
-    {(sense || showingUnassignedExamples) && <div
+    </div>
+    <div
       id={`${tabsId}-examples-panel`}
-      role={sense ? 'tabpanel' : undefined}
-      aria-labelledby={sense ? `${tabsId}-examples` : undefined}
+      role="tabpanel"
+      aria-labelledby={`${tabsId}-examples`}
       hidden={tab !== 'examples'}
     >
       <SenseExamples
         reviewId={reviewId}
         examplesVersion={examplesVersion}
-        senseId={sense?.id}
+        senseId={sense.id}
         active={tab === 'examples'}
         busy={busy}
-        editable={editable}
-        canApprove={sense !== null && !existing}
+        editable={reviewEditable}
+        senses={senses}
         onApprovalChange={handleApprovalChange}
-        onEdit={setEditingExample}
+        onUpdateExample={onUpdateExample}
       />
-    </div>}
-    {error && !confirmingDeletion && !mergeTarget && <p className="error" role="alert">{error}</p>}
+    </div>
+    {error && !confirmingDeletion && !confirmingDefinition && !mergeTarget && <p className="error" role="alert">{error}</p>}
     <div className="modal-footer">
-      {tab === 'sense' && sense && !existing && <button
+      {tab === 'sense' && !existing && <button
         className="btn btn-sm dialog-destructive-action"
         type="button"
-        disabled={busy || !editable}
+        disabled={busy || !reviewEditable}
         onClick={() => { setError(''); setConfirmingDeletion(true) }}
       >Dzēst</button>}
       <button type="button" className="btn btn-sm btn-light border" disabled={busy} onClick={onClose}>Aizvērt</button>
-      {tab === 'sense' && !existing && !showingUnassignedExamples && <button
+      {tab === 'sense' && !existing && <button
         type="button"
         className="btn btn-sm dialog-primary-action"
-        disabled={busy || !editable}
+        disabled={busy || !reviewEditable}
         onClick={() => runAction(saveSense)}
       >Saglabāt</button>}
     </div>
@@ -225,6 +292,14 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
       onConfirm={handleDelete}
       onCancel={() => { setConfirmingDeletion(false); setError('') }}
     />}
+    {confirmingDefinition && selectedModel && <ConfirmationDialog
+      title="Piedāvāt skaidrojumu"
+      message="MI izmantos šīs nozīmes apstiprinātos piemērus. Ieteiktais skaidrojums tiks saglabāts atsevišķi."
+      busy={saving}
+      error={error}
+      onConfirm={handleGenerateDefinition}
+      onCancel={() => { setConfirmingDefinition(false); setError('') }}
+    />}
     {mergeTarget && <ConfirmationDialog
       title="Apvienot nozīmes"
       busy={saving}
@@ -232,12 +307,6 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
       message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri un apakšnozīmes tiks pārvietoti; pārvietotie piemēri būs jāapstiprina no jauna. Mērķa skaidrojums, pazīmes un apstiprinājums paliks nemainīti.`}
       onConfirm={handleMerge}
       onCancel={() => { setMergeTargetId(null); setError('') }}
-    />}
-    {editingExample && <ExampleEditDialog
-      example={editingExample}
-      senses={senses}
-      onSave={handleSaveExample}
-      onClose={() => setEditingExample(null)}
     />}
   </Dialog>
 }

@@ -1,6 +1,8 @@
 package lv.tezaurs.tip.sense.service;
 
 import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
@@ -9,161 +11,195 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import lv.tezaurs.tip.common.error.ConflictException;
+import lv.tezaurs.tip.common.error.NotFoundException;
+import lv.tezaurs.tip.common.error.SenseModelException;
+import lv.tezaurs.tip.example.entity.Example;
+import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.model.dto.ClusteringResponseFromModel;
+import lv.tezaurs.tip.model.dto.SenseRequestForModel;
+import lv.tezaurs.tip.model.service.CommercialModelService;
+import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
-import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.common.error.NotFoundException;
-import lv.tezaurs.tip.common.error.SenseModelException;
-import lv.tezaurs.tip.common.util.CorpusTextFormatter;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.sense.dto.ClusterSensesRequest;
+import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
-import lv.tezaurs.tip.model.service.ModelService;
-import lv.tezaurs.tip.sense.dto.ClusteredSenses;
-import lv.tezaurs.tip.sense.dto.SenseGroup;
+import lv.tezaurs.tip.sense.dto.UnassignedExamples;
+import lv.tezaurs.tip.sense.entity.Sense;
+import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.springframework.stereotype.Service;
 
 @Service
 @RequiredArgsConstructor
 @Slf4j
 public class SenseClusteringService {
+    private static final Set<String> NOISE_CODES = Set.of("NE", "ERR", "MWE", "UNK", "?");
+
     private final ReviewRepository reviewRepository;
     private final ExampleRepository exampleRepository;
-    private final ModelService modelService;
+    private final CommercialModelService commercialModelService;
+    private final TezaursModelService tezaursModelService;
+    private final SenseRepository senseRepository;
     private final SenseService senseService;
 
-    private record ModelExample(UUID id, String citation) {}
-    private record NumberedExample(int id, String citation) {}
-    private record NumberedSense(int id, String description, Integer parentId, boolean inDictionary) {}
+    private record ModelExample(UUID exampleId, String formattedCitation) {
+    }
 
-    public List<SenseResponse> regroupSenses(UUID reviewId, ClusterSensesRequest request) {
+    public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request) {
         Review review = requireEditableReview(reviewId);
-        List<ModelExample> examples = loadExamplesForClustering(review);
-        if (examples.isEmpty()) {
-            throw new ConflictException("Atlasiet vismaz vienu neapstiprinātu piemēru, ko grupēt.");
+        boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
+
+        List<Example> savedExamples = exampleRepository.findForReviewAndCurrentEntry(reviewId, review.getMatchedEntryId());
+        List<ModelExample> submittedExamples = prepareExamplesForClustering(review, savedExamples, usesTezaursModel);
+        if (submittedExamples.isEmpty()) {
+            throw new ConflictException("Atlasiet vismaz vienu neapstiprinātu piemēru ar meklēto vārdu.");
         }
 
-        List<NumberedExample> numberedExamples = new ArrayList<>();
-        for (int index = 0; index < examples.size(); index++) {
-            numberedExamples.add(new NumberedExample(index + 1, examples.get(index).citation()));
+        List<Sense> savedSenses = senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(
+                reviewId, review.getMatchedEntryId());
+        String lemma = review.getReviewedTerm();
+        var context = ModelSenseInputFormatter.context(savedSenses, savedExamples, lemma);
+        List<String> usages = submittedExamples.stream().map(ModelExample::formattedCitation).toList();
+        var modelRequest = new SenseRequestForModel(lemma, usages, context);
+
+        ClusteringResponseFromModel modelResponse = usesTezaursModel
+                ? tezaursModelService.cluster(request.modelId(), modelRequest)
+                : commercialModelService.cluster(request.modelId(), modelRequest);
+        List<SenseCluster> senseClusters = resolveSenseClusters(
+                reviewId, request.modelId(), modelResponse, submittedExamples, savedSenses);
+
+        // If an example is listed as both a sense member and noise, keep its sense assignment.
+        Set<UUID> reportedExampleIds = new HashSet<>();
+        senseClusters.forEach(cluster -> reportedExampleIds.addAll(cluster.exampleIds()));
+        List<UnassignedExamples> unassignedExamples = resolveUnassignedExamples(
+                modelResponse.noise(), submittedExamples, reportedExampleIds);
+
+        return senseService.applyClusteringResults(
+                reviewId, review.getMatchedEntryId(), senseClusters, unassignedExamples);
+    }
+
+    private List<UnassignedExamples> resolveUnassignedExamples(List<ClusteringResponseFromModel.NoiseCluster> noiseClusters,
+            List<ModelExample> submittedExamples, Set<UUID> reportedExampleIds) {
+        if (noiseClusters == null) {
+            return List.of();
         }
 
-        List<SenseResponse> savedSenses = senseService.findAllForReview(reviewId);
-        List<NumberedSense> numberedSenses = new ArrayList<>();
-        for (int index = 0; index < savedSenses.size(); index++) {
-            SenseResponse sense = savedSenses.get(index);
-            Integer parentNumber = null;
-            for (int parentIndex = 0; parentIndex < savedSenses.size(); parentIndex++) {
-                if (isChildOf(sense, savedSenses.get(parentIndex))) {
-                    parentNumber = parentIndex + 1;
-                    break;
+        List<UnassignedExamples> unassigned = new ArrayList<>();
+        for (var noiseCluster : noiseClusters) {
+            if (noiseCluster == null || noiseCluster.usages() == null || noiseCluster.id() == null || !NOISE_CODES.contains(noiseCluster.id())) {
+                continue;
+            }
+
+            List<UUID> exampleIds = new ArrayList<>();
+            for (Integer usageNumber : noiseCluster.usages()) {
+                if (usageNumber == null || usageNumber < 1 || usageNumber > submittedExamples.size()) {
+                    continue;
+                }
+
+                UUID exampleId = submittedExamples.get(usageNumber - 1).exampleId();
+                if (reportedExampleIds.add(exampleId)) {
+                    exampleIds.add(exampleId);
                 }
             }
-            numberedSenses.add(new NumberedSense(index + 1, sense.gloss(), parentNumber, sense.existingSenseId() != null));
-        }
 
-        var modelResponse = modelService.requestStructuredResponse("clustering", request.modelId(), request.additionalInstructions(),
-                Map.of("term", review.getReviewedTerm(), "examples", numberedExamples, "senses", numberedSenses), ClusteredSenses.class);
-        List<SenseGroup> validatedGroups = validateGroups(reviewId, request, modelResponse, examples, savedSenses);
-
-        return senseService.addGroupedSenses(reviewId, review.getMatchedEntryId(), validatedGroups);
-    }
-
-    private List<SenseGroup> validateGroups(UUID reviewId, ClusterSensesRequest request,
-            ClusteredSenses modelResponse, List<ModelExample> examples, List<SenseResponse> savedSenses) {
-        if (modelResponse == null || modelResponse.groups() == null) {
-            throw rejectedModelResponse(reviewId, request.modelId(), "clustering", "Missing groups list");
-        }
-
-        Set<Integer> groupedExampleNumbers = new HashSet<>();
-        List<SenseGroup> groups = new ArrayList<>();
-
-        for (var proposedGroup : modelResponse.groups()) {
-            if (proposedGroup == null) {
-                throw rejectedModelResponse(reviewId, request.modelId(), "clustering", "Null group");
+            if (!exampleIds.isEmpty()) {
+                unassigned.add(new UnassignedExamples(noiseCluster.id(), noiseCluster.meaning(), exampleIds));
             }
-            SenseResponse target = resolveSenseNumber(reviewId, request.modelId(), proposedGroup.senseId(), savedSenses);
-            if (target == null) validateDescription(reviewId, request.modelId(), proposedGroup.description());
-            List<UUID> exampleIds = resolveExampleNumbers(reviewId, request.modelId(), proposedGroup.exampleIds(),
-                    examples, groupedExampleNumbers);
-            List<SenseGroup.Subsense> subsenses = new ArrayList<>();
-            if (proposedGroup.subsenses() != null) {
-                for (var subsense : proposedGroup.subsenses()) {
-                    if (subsense == null) {
-                        throw rejectedModelResponse(reviewId, request.modelId(), "clustering", "Null subsense");
-                    }
-                    List<UUID> subsenseExamples = resolveExampleNumbers(reviewId, request.modelId(), subsense.exampleIds(),
-                            examples, groupedExampleNumbers);
-                    SenseResponse child = resolveSenseNumber(reviewId, request.modelId(), subsense.senseId(), savedSenses);
-                    if (child == null) validateDescription(reviewId, request.modelId(), subsense.description());
-                    if (child != null && (target == null || !isChildOf(child, target))) {
-                        throw rejectedModelResponse(reviewId, request.modelId(), "clustering", "Existing sense hierarchy cannot be changed");
-                    }
-                    subsenses.add(new SenseGroup.Subsense(child == null ? subsense.description().trim() : child.gloss(),
-                            child == null ? null : child.id(), subsenseExamples));
-                }
-            }
-            if (!subsenses.isEmpty() && target != null
-                    && target.parentSenseId() != null) {
-                throw rejectedModelResponse(reviewId, request.modelId(), "clustering", "A subsense cannot have subsenses");
-            }
-            groups.add(new SenseGroup(target == null ? proposedGroup.description().trim() : target.gloss(), target == null ? null : target.id(),
-                    exampleIds, List.copyOf(subsenses)));
         }
 
-        return groups;
+        return unassigned;
     }
 
-    private SenseResponse resolveSenseNumber(UUID reviewId, String modelId, Integer number, List<SenseResponse> senses) {
-        if (number == null) return null;
-        if (number < 1 || number > senses.size()) {
-            throw rejectedModelResponse(reviewId, modelId, "clustering", "Group refers to an unknown existing sense");
+    private List<SenseCluster> resolveSenseClusters(UUID reviewId, String modelId,
+            ClusteringResponseFromModel modelResponse, List<ModelExample> submittedExamples, List<Sense> submittedSenses) {
+        if (modelResponse == null || modelResponse.senses() == null) {
+            throw rejectedModelResponse(reviewId, modelId, "Missing senses list");
         }
-        return senses.get(number - 1);
+
+        // S1, S2, ... match the positions of the senses sent to the model.
+        Map<String, Sense> sensesByLabel = new HashMap<>();
+        for (int index = 0; index < submittedSenses.size(); index++) {
+            sensesByLabel.put("S" + (index + 1), submittedSenses.get(index));
+        }
+
+        Set<Integer> assignedUsageNumbers = new HashSet<>();
+        List<SenseCluster> senseClusters = new ArrayList<>();
+        for (var cluster : modelResponse.senses()) {
+            if (cluster == null || cluster.id() == null || cluster.usages() == null) {
+                throw rejectedModelResponse(reviewId, modelId, "Invalid sense cluster");
+            }
+
+            Sense existingSense = sensesByLabel.get(cluster.id());
+            boolean knownSense = "existing".equals(cluster.kind()) && existingSense != null;
+            boolean newSense = "new".equals(cluster.kind()) && cluster.id().matches("J[1-9][0-9]*");
+            if (!knownSense && !newSense) {
+                throw rejectedModelResponse(reviewId, modelId, "Unknown sense cluster");
+            }
+
+            String definition = Objects.toString(cluster.definition(), "");
+            if (newSense && definition.isBlank()) {
+                continue;
+            }
+
+            List<UUID> exampleIds = resolveAssignedExampleIds(
+                    reviewId, modelId, cluster.usages(), submittedExamples, assignedUsageNumbers);
+            if (newSense) {
+                senseClusters.add(new SenseCluster(definition.trim(), null, exampleIds,
+                        cluster.why(), cluster.type(), cluster.confidence()));
+            } else if (!exampleIds.isEmpty()) {
+                senseClusters.add(new SenseCluster(existingSense.getGloss(), existingSense.getId(), exampleIds));
+            }
+        }
+
+        return senseClusters;
     }
 
-    private boolean isChildOf(SenseResponse child, SenseResponse parent) {
-        return parent.id().equals(child.parentSenseId());
-    }
-
-    private List<UUID> resolveExampleNumbers(UUID reviewId, String modelId, List<Integer> numbers,
-            List<ModelExample> examples, Set<Integer> groupedNumbers) {
-        if (numbers == null) return List.of();
-
+    private List<UUID> resolveAssignedExampleIds(UUID reviewId, String modelId, List<Integer> usageNumbers,
+            List<ModelExample> submittedExamples, Set<Integer> assignedUsageNumbers) {
         List<UUID> exampleIds = new ArrayList<>();
         int duplicates = 0;
-        for (Integer number : numbers) {
-            if (number == null || number < 1 || number > examples.size()) {
-                throw rejectedModelResponse(reviewId, modelId, "clustering",
-                        "Group contains example numbers not supplied in the request");
+        for (Integer usageNumber : usageNumbers) {
+            if (usageNumber == null || usageNumber < 1 || usageNumber > submittedExamples.size()) {
+                throw rejectedModelResponse(reviewId, modelId,
+                        "Cluster contains example numbers not supplied in the request");
             }
-            if (groupedNumbers.add(number)) {
-                exampleIds.add(examples.get(number - 1).id());
+            if (assignedUsageNumbers.add(usageNumber)) {
+                exampleIds.add(submittedExamples.get(usageNumber - 1).exampleId());
             } else {
                 duplicates++;
             }
         }
+
         if (duplicates > 0) {
             log.warn("AI clustering contained duplicate example assignments: reviewId={}, modelId={}, duplicates={}; kept first assignment",
                     reviewId, modelId, duplicates);
         }
+
         return List.copyOf(exampleIds);
     }
 
-    private void validateDescription(UUID reviewId, String modelId, String description) {
-        if (!hasNonBlankTextWithinLimit(description, 10000)) {
-            throw rejectedModelResponse(reviewId, modelId, "clustering", "Group description is blank or exceeds 10000 characters");
-        }
-    }
+    private List<ModelExample> prepareExamplesForClustering(Review review, List<Example> savedExamples,
+            boolean usesTezaursModel) {
+        String lemma = review.getReviewedTerm();
 
-    private List<ModelExample> loadExamplesForClustering(Review review) {
-        return exampleRepository.findForReview(review.getId(), review.getMatchedEntryId()).stream()
+        return savedExamples.stream()
                 .filter(example -> !example.isApproved())
                 .filter(example -> example.getSense() == null || Objects.equals(
                         example.getSense().getTargetEntryId(), review.getMatchedEntryId()))
-                .map(example -> new ModelExample(example.getId(), CorpusTextFormatter.format(example.getCitation()))).toList();
+                .sorted(Comparator.comparing(SenseClusteringService::hasSenseOrNoiseLabel))
+                .map(example -> new ModelExample(example.getId(), usesTezaursModel
+                        ? ModelSenseInputFormatter.markedUsage(example, lemma)
+                        : ModelSenseInputFormatter.formatUsage(example, lemma)))
+                .filter(example -> example.formattedCitation() != null)
+                .limit(TezaursModelService.MAX_CLUSTERING_USAGES)
+                .toList();
+    }
+
+    private static boolean hasSenseOrNoiseLabel(Example example) {
+        return example.getSense() != null || example.getModelNoiseCode() != null;
     }
 
     private Review requireEditableReview(UUID reviewId) {
@@ -179,13 +215,9 @@ public class SenseClusteringService {
         return review;
     }
 
-    private static boolean hasNonBlankTextWithinLimit(String text, int maxLength) {
-        return text != null && !text.isBlank() && text.length() <= maxLength;
-    }
-
-    private static SenseModelException rejectedModelResponse(UUID reviewId, String modelId, String operation, String reason) {
-        log.warn("AI response rejected: reviewId={}, modelId={}, operation={}, reason={}",
-                reviewId, modelId == null || modelId.isBlank() ? "(default)" : modelId, operation, reason);
+    private static SenseModelException rejectedModelResponse(UUID reviewId, String modelId, String reason) {
+        log.warn("AI response rejected: reviewId={}, modelId={}, operation=clustering, reason={}",
+                reviewId, modelId == null || modelId.isBlank() ? "(default)" : modelId, reason);
 
         return new SenseModelException(new IllegalArgumentException(reason));
     }

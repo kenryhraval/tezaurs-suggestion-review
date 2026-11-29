@@ -26,94 +26,88 @@ Feature: Drafting senses
       | id                                   | case_id                              | source   | search_query | citation                    | url                |
       | 00000000-0000-0000-0000-000000000401 | 00000000-0000-0000-0000-000000000001 | EXTERNAL | lemt         | Viņš lēma par mūsu likteni. | https://example.lv |
 
-  Scenario Outline: The configured two-example limit applies across sources
-    When I POST "/api/reviews/<reviewId>/examples" with:
-      """
-      {"source": "CORPUS", "corpus": "<corpus>", "tokenNumber": <tokenNumber>, "query": "<lemma>", "citation": "<corpusCitation>", "url": "https://korpuss.lv"}
-      """
-    Then the response status is 200
-    When I POST "/api/reviews/<reviewId>/examples" with:
-      """
-      {"source": "EXTERNAL", "query": "<lemma>", "citation": "<externalCitation>", "url": "https://example.lv"}
-      """
-    Then the response status is 409
-    When I GET "/api/reviews/<reviewId>/examples?page=0&size=1"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"page":0,"totalPages":2,"total":2,"items":[{"source":"EXTERNAL"}]}
-      """
-    When I GET "/api/reviews/<reviewId>/examples?page=1&size=1"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"page":1,"totalPages":2,"total":2,"items":[{"source":"CORPUS","tokenNumber":<tokenNumber>}]}
-      """
-
-    Examples:
-      | reviewId                             | corpus  | tokenNumber | lemma | corpusCitation | externalCitation |
-      | 00000000-0000-0000-0000-000000000001 | LVK2022 | 200         | lemt  | Viņš lemj.     | Viņi lemj.       |
-
-  Scenario Outline: Saved source counts match the filtered examples
-    When I POST "/api/reviews/<reviewId>/examples" with:
+  Scenario Outline: Saved examples from different sources can be paginated
+    Given I POST "/api/reviews/<reviewId>/examples" with:
       """
       {"source": "CORPUS", "corpus": "LVK2022", "tokenNumber": 200, "query": "lemt", "citation": "Viņš lemj.", "url": "https://korpuss.lv"}
       """
+    And I POST "/api/reviews/<reviewId>/examples" with:
+      """
+      {"source": "EXTERNAL", "query": "lemt", "citation": "Viņi lemj.", "url": "https://example.lv"}
+      """
+    When I GET "/api/reviews/<reviewId>/examples?page=<page>&size=1"
     Then the response status is 200
+    And the response contains:
+      """
+      {"page": <page>, "totalPages": 3, "total": 3, "items": [<example>]}
+      """
+
+    Examples:
+      | reviewId                             | page | example                                    |
+      | 00000000-0000-0000-0000-000000000001 | 0    | {"source": "EXTERNAL"}                     |
+      | 00000000-0000-0000-0000-000000000001 | 1    | {"source": "CORPUS", "tokenNumber": 200}   |
+
+  Scenario Outline: Saved example counts reflect the search query
+    Given the table "review.examples" contains:
+      | id                                   | case_id    | source | corpus  | token_number | search_query | citation   | url                |
+      | 00000000-0000-0000-0000-000000000402 | <reviewId> | CORPUS | LVK2022 | 200          | lemt         | Viņš lemj. | https://korpuss.lv |
     When I GET "/api/reviews/<reviewId>/examples/stats?query=<query>"
     Then the response status is 200
     And the response contains:
       """
       <counts>
       """
-    When I GET "/api/reviews/<reviewId>/examples?corpus=LVK2022&query=<query>"
+
+    Examples:
+      | reviewId                             | query | counts                                                                           |
+      | 00000000-0000-0000-0000-000000000001 |       | [{"id": "LVK2022", "total": 1}, {"id": null, "total": 1, "label": "Citi avoti"}] |
+      | 00000000-0000-0000-0000-000000000001 | LEMT  | [{"id": "LVK2022", "total": 1}]                                                  |
+      | 00000000-0000-0000-0000-000000000001 | lemj  | [{"id": "LVK2022", "total": 1}]                                                  |
+      | 00000000-0000-0000-0000-000000000001 | viņš  | [{"id": "LVK2022", "total": 1}, {"id": null, "total": 1}]                        |
+
+  Scenario Outline: Saved examples can be filtered by source and text
+    Given the table "review.examples" contains:
+      | id                                   | case_id    | source | corpus  | token_number | search_query | citation   | url               |
+      | 00000000-0000-0000-0000-000000000402 | <reviewId> | CORPUS | LVK2022 | 200          | lemt         | Viņš lemj. | https://korpuss.lv |
+    When I GET "/api/reviews/<reviewId>/examples?<source>&query=<query>"
     Then the response status is 200
     And the response contains:
       """
-      {"total":1,"items":[{"corpus":"LVK2022","tokenNumber":200,"citation":"Viņš lemj."}]}
-      """
-    When I GET "/api/reviews/<reviewId>/examples?source=EXTERNAL&query=<query>"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"items":<externalExamples>}
+      {"total": <total>, "items": <items>}
       """
 
     Examples:
-      | reviewId                             | query | counts                                                                 | externalExamples        |
-      | 00000000-0000-0000-0000-000000000001 |       | [{"id":"LVK2022","total":1},{"id":null,"total":1,"label":"Citi avoti"}]  | [{"source":"EXTERNAL"}] |
-      | 00000000-0000-0000-0000-000000000001 | LEMT  | [{"id":"LVK2022","total":1}]                                           | []                      |
-      | 00000000-0000-0000-0000-000000000001 | lemj  | [{"id":"LVK2022","total":1}]                                           | []                      |
-      | 00000000-0000-0000-0000-000000000001 | viņš  | [{"id":"LVK2022","total":1},{"id":null,"total":1}]                       | [{"source":"EXTERNAL"}] |
+      | reviewId                             | source          | query | total | items                                                                  |
+      | 00000000-0000-0000-0000-000000000001 | corpus=LVK2022  | LEMT  | 1     | [{"corpus": "LVK2022", "tokenNumber": 200, "citation": "Viņš lemj."}]      |
+      | 00000000-0000-0000-0000-000000000001 | corpus=LVK2022  | lemj  | 1     | [{"corpus": "LVK2022", "tokenNumber": 200}]                             |
+      | 00000000-0000-0000-0000-000000000001 | source=EXTERNAL | viņš  | 1     | [{"source": "EXTERNAL"}]                                               |
+      | 00000000-0000-0000-0000-000000000001 | source=EXTERNAL | LEMT  | 0     | []                                                                     |
+      | 00000000-0000-0000-0000-000000000001 | source=EXTERNAL | lemj  | 0     | []                                                                     |
 
-  Scenario Outline: Bulk removal requires one source and preserves examples from other sources
-    When I POST "/api/reviews/<reviewId>/examples" with:
-      """
-      {"source":"CORPUS","corpus":"<corpus>","tokenNumber":200,"query":"lemt","citation":"Viņš lemj.","url":"https://korpuss.lv"}
-      """
-    Then the response status is 200
-    When I DELETE "/api/reviews/<reviewId>/examples"
+  Scenario Outline: Bulk removal requires a single source
+    When I DELETE "/api/reviews/<reviewId>/examples<sourceSelection>"
     Then the response status is 400
-    When I DELETE "/api/reviews/<reviewId>/examples?corpus=<corpus>&source=EXTERNAL"
-    Then the response status is 400
+
+    Examples:
+      | reviewId                             | sourceSelection                 |
+      | 00000000-0000-0000-0000-000000000001 |                                 |
+      | 00000000-0000-0000-0000-000000000001 | ?corpus=LVK2022&source=EXTERNAL |
+
+  Scenario Outline: Bulk removal preserves examples from other sources
+    Given the table "review.examples" contains:
+      | id                                   | case_id    | source | corpus  | token_number | search_query | citation   | url                |
+      | 00000000-0000-0000-0000-000000000402 | <reviewId> | CORPUS | LVK2022 | 200          | lemt         | Viņš lemj. | https://korpuss.lv |
+    And I DELETE "/api/reviews/<reviewId>/examples?source=EXTERNAL"
     When I GET "/api/reviews/<reviewId>/examples"
     Then the response status is 200
     And the response contains:
       """
-      {"total":2}
-      """
-    When I DELETE "/api/reviews/<reviewId>/examples?source=EXTERNAL"
-    Then the response status is 204
-    When I GET "/api/reviews/<reviewId>/examples"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"total":1,"items":[{"source":"CORPUS","corpus":"<corpus>"}]}
+      {"total": 1, "items": [{"source": "CORPUS", "corpus": "LVK2022"}]}
       """
 
     Examples:
-      | reviewId                             | corpus  |
-      | 00000000-0000-0000-0000-000000000001 | LVK2022 |
+      | reviewId                             |
+      | 00000000-0000-0000-0000-000000000001 |
 
   Scenario Outline: Senses have at most two levels
     When I POST "/api/reviews/<reviewId>/senses" with:
@@ -138,18 +132,6 @@ Feature: Drafting senses
       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | Cits skaidrojums. |
 
   Scenario Outline: An example is approved for the sense it illustrates
-    When I GET "/api/reviews/<reviewId>/senses/examples/stats"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"total": 1, "unassigned": 1, "bySense": {}}
-      """
-    When I GET "/api/reviews/<reviewId>/examples?unassigned=true"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"total":1,"items":[{"id":"<exampleId>","senseId":null}]}
-      """
     When I PUT "/api/reviews/<reviewId>/examples/<exampleId>" with:
       """
       {"senseId": "<newSenseId>", "approved": true}
@@ -159,29 +141,41 @@ Feature: Drafting senses
       """
       {"id": "<exampleId>", "senseId": "<newSenseId>", "approved": true}
       """
-    When I GET "/api/reviews/<reviewId>/senses/examples/stats"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"total": 1, "unassigned": 0, "bySense": {"<newSenseId>": 1}}
-      """
-    When I GET "/api/reviews/<reviewId>/senses/<newSenseId>/examples?approvedOnly=true"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"total":1,"approvedTotal":1,"items":[{"id":"<exampleId>","senseId":"<newSenseId>"}]}
-      """
-    When I GET "/api/reviews/<reviewId>/examples?unassigned=true"
-    Then the response status is 200
-    And the response contains:
-      """
-      {"total":0,"items":[]}
-      """
 
     Examples:
       | reviewId                             | newSenseId                           | exampleId                            |
       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 |
 
+  Scenario Outline: An example is listed as unassigned before it is approved
+    When I GET "/api/reviews/<reviewId>/<path>"
+    Then the response status is 200
+    And the response contains:
+      """
+      <expected>
+      """
+
+    Examples:
+      | reviewId                             | path                     | expected                                                                                       |
+      | 00000000-0000-0000-0000-000000000001 | senses/examples/stats    | {"total": 1, "unassigned": 1, "bySense": {}}                                                   |
+      | 00000000-0000-0000-0000-000000000001 | examples?unassigned=true | {"total": 1, "items": [{"id": "00000000-0000-0000-0000-000000000401", "senseId": null}]}       |
+
+  Scenario Outline: Assigning an example changes its sense and unassigned lists
+    Given I PUT "/api/reviews/<reviewId>/examples/<exampleId>" with:
+      """
+      {"senseId": "<newSenseId>", "approved": true}
+      """
+    When I GET "/api/reviews/<reviewId>/<path>"
+    Then the response status is 200
+    And the response contains:
+      """
+      <expected>
+      """
+
+    Examples:
+      | reviewId                             | newSenseId                           | exampleId                            | path                                                                   | expected                                                                                                            |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/examples/stats                                                  | {"total": 1, "unassigned": 0, "bySense": {"00000000-0000-0000-0000-000000000303": 1}}                               |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/00000000-0000-0000-0000-000000000303/examples?approvedOnly=true | {"total": 1, "approvedTotal": 1, "items": [{"id": "00000000-0000-0000-0000-000000000401", "approved": true}]}       |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | examples?unassigned=true                                               | {"total": 0, "items": []}                                                                                           |
 
   Scenario Outline: A review cannot be completed without an approved new sense
     When I POST "/api/reviews/<reviewId>/status" with:
