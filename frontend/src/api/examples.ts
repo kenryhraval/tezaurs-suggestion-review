@@ -1,0 +1,65 @@
+import { request } from './request'
+import type {
+  CorpusSearchResult,
+  Example,
+  ExampleSourceCount,
+  SaveExample,
+  SavedExamplePage,
+  SelectCorpusExamples,
+} from './types'
+
+export async function getExamplesPage(reviewId: string, page: number, size: number,
+  filters: { source?: Example['source']; corpus?: string; query?: string; unassigned?: boolean },
+  signal?: AbortSignal,
+): Promise<SavedExamplePage> {
+  const parameters = new URLSearchParams({ page: String(page), size: String(size) })
+  if (filters.source) parameters.set('source', filters.source)
+  if (filters.corpus) parameters.set('corpus', filters.corpus)
+  if (filters.query) parameters.set('query', filters.query)
+  if (filters.unassigned) parameters.set('unassigned', 'true')
+  const response = await request(`/api/reviews/${reviewId}/examples?${parameters}`, { signal })
+  return response.json()
+}
+
+export async function searchCorpus(
+  reviewId: string, query: string, corpus: string, page: number, exactOnly: boolean, signal?: AbortSignal,
+): Promise<CorpusSearchResult> {
+  const parameters = new URLSearchParams({ corpus, query, page: String(page), exactOnly: String(exactOnly) })
+  const response = await request(`/api/reviews/${reviewId}/examples/search?${parameters}`, { signal })
+  return response.json()
+}
+
+export async function getExampleCountsBySource(reviewId: string, query: string, signal?: AbortSignal): Promise<ExampleSourceCount[]> {
+  const parameters = new URLSearchParams({ query })
+  const response = await request(`/api/reviews/${reviewId}/examples/stats?${parameters}`, { signal })
+  return response.json()
+}
+
+export async function saveExample(reviewId: string, example: SaveExample): Promise<Example> {
+  const response = await request(`/api/reviews/${reviewId}/examples`, {
+    method: 'POST', body: JSON.stringify(example),
+  })
+  return response.json()
+}
+
+export async function updateExample(reviewId: string, exampleId: string, senseId: string | null, approved: boolean): Promise<Example> {
+  const response = await request(`/api/reviews/${reviewId}/examples/${exampleId}`, {
+    method: 'PUT', body: JSON.stringify({ senseId, approved }),
+  })
+  return response.json()
+}
+
+export async function deleteExample(reviewId: string, exampleId: string): Promise<void> {
+  await request(`/api/reviews/${reviewId}/examples/${exampleId}`, { method: 'DELETE' })
+}
+
+export async function deleteExamplesBySource(reviewId: string, corpus: string | null): Promise<void> {
+  const parameters = new URLSearchParams(corpus === null ? { source: 'EXTERNAL' } : { corpus })
+  await request(`/api/reviews/${reviewId}/examples?${parameters}`, { method: 'DELETE' })
+}
+
+export async function saveCorpusExamples(reviewId: string, selection: SelectCorpusExamples): Promise<void> {
+  await request(`/api/reviews/${reviewId}/examples/select`, {
+    method: 'POST', body: JSON.stringify(selection),
+  })
+}

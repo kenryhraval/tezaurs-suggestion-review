@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { getModelPrompt } from '../../api/client'
+import * as modelsApi from '../../api/models'
 import type { ModelOperation } from '../../api/types'
 
 type Props = {
@@ -14,17 +14,17 @@ export function ModelPromptEditor({ operation, additionalInstructions, disabled,
   const [error, setError] = useState('')
 
   useEffect(() => {
-    let requestIsOutdated = false
+    const controller = new AbortController()
     async function loadPrompt() {
       try {
-        const loaded = await getModelPrompt(operation)
-        if (!requestIsOutdated) setPrompt(loaded)
+        const loaded = await modelsApi.getModelPrompt(operation, controller.signal)
+        if (!controller.signal.aborted) setPrompt(loaded)
       } catch (cause) {
-        if (!requestIsOutdated) setError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt uzvedni.')
+        if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt uzvedni.')
       }
     }
     loadPrompt()
-    return () => { requestIsOutdated = true }
+    return () => controller.abort()
   }, [operation])
 
   return <div className="model-prompt-editor">
@@ -36,8 +36,14 @@ export function ModelPromptEditor({ operation, additionalInstructions, disabled,
     </details>
     <label>
       Papildu norādījumi
-      <textarea className="form-control form-control-sm" rows={3} maxLength={4000} value={additionalInstructions}
-        disabled={disabled} onChange={(event) => onChange(event.target.value)} />
+      <textarea
+        className="form-control form-control-sm"
+        rows={3}
+        maxLength={4000}
+        value={additionalInstructions}
+        disabled={disabled}
+        onChange={(event) => onChange(event.target.value)}
+      />
     </label>
   </div>
 }

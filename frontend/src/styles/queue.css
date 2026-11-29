@@ -1,0 +1,80 @@
+.suggestion-filters { margin-bottom: 16px; }
+.review-type-filters {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  font-size: .875rem;
+}
+
+.review-type-filters label {
+  gap: 4px;
+  margin: 0;
+}
+
+.review-type-filters input { accent-color: var(--theme-color-dark); }
+.suggestion-group {
+  border: 1px solid #d7adc5;
+  border-radius: 2px;
+  overflow: hidden;
+}
+
+.suggestion-group > p { margin: 6px; }
+.suggestion-count {
+  margin: 0 0 6px;
+  color: #666;
+  font-size: .8em;
+}
+
+.suggestion-list {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+}
+
+.suggestion-list li:nth-child(even) { background: #f0f0f0; }
+.suggestion-select.selected {
+  background: #d9d9d9;
+  font-weight: 600;
+}
+
+.suggestion-select:hover, .suggestion-select:focus-visible {
+  color: #212121;
+  background: var(--theme-color-lite);
+  text-decoration: none;
+}
+
+.suggestion-select:focus-visible {
+  outline: 2px solid var(--theme-color-dark);
+  outline-offset: -2px;
+}
+
+.suggestion-select {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  min-width: 0;
+  padding: 3px 6px;
+  color: #424242;
+  text-align: left;
+}
+
+.suggestion-select > span {
+  min-width: 0;
+  overflow-wrap: anywhere;
+}
+
+.suggestion-select small {
+  flex-shrink: 0;
+  font-size: .75em;
+}
+
+.layout > aside > .page-navigation { margin-top: 12px; }
+.layout > aside .page-link {
+  min-width: 22px;
+  padding: .25rem .125rem;
+  font-size: .75rem;
+}

@@ -1,6 +1,8 @@
 import { useState } from 'react'
 import type { ReviewSource } from '../../api/types'
+import unlinkIcon from '../../assets/icons/unlink.svg'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
+import { Icon } from '../shared/Icon'
 
 type Props = {
   sources: ReviewSource[]
@@ -27,7 +29,7 @@ export function SuggestionSourcesTable({ sources, onDetach }: Props) {
   const [error, setError] = useState('')
   const canDetach = sources.length > 1 && onDetach !== undefined
 
-  async function confirmDetach() {
+  async function handleDetach() {
     if (!detaching || !onDetach || saving) {
       return
     }
@@ -66,13 +68,15 @@ export function SuggestionSourcesTable({ sources, onDetach }: Props) {
                     {source.usageExample && <blockquote>{source.usageExample}</blockquote>}
                     <AdditionalInformation source={source} />
                   </div>
-                  {canDetach && <button type="button" className="icon-button" disabled={saving}
-                    title="Atdalīt ieteikumu" aria-label={`Atdalīt ieteikumu “${source.submittedTerm}”`}
-                    onClick={() => { setError(''); setDetaching(source) }}>
-                    <svg width="18" height="18" viewBox="0 0 24 24" fill="none"
-                      stroke="currentColor" strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                      <path d="M9 7H7a5 5 0 0 0 0 10h2M15 7h2a5 5 0 0 1 0 10h-2M8 12h2m4 0h2M13 3l-2 4m2 10-2 4" />
-                    </svg>
+                  {canDetach && <button
+                    type="button"
+                    className="icon-button"
+                    disabled={saving}
+                    title="Atdalīt ieteikumu"
+                    aria-label={`Atdalīt ieteikumu “${source.submittedTerm}”`}
+                    onClick={() => { setError(''); setDetaching(source) }}
+                  >
+                    <Icon src={unlinkIcon} large />
                   </button>}
                 </div>
               </td>
@@ -85,7 +89,7 @@ export function SuggestionSourcesTable({ sources, onDetach }: Props) {
           message={`Ieteikums “${detaching.submittedTerm}” tiks atdalīts un atgriezts sarakstā “Jauns”. Šī perēkļa stāvoklis un melnraksti paliks nemainīti un netiks kopēti līdzi.`}
           busy={saving}
           error={error}
-          onConfirm={() => confirmDetach()}
+          onConfirm={() => handleDetach()}
           onCancel={() => setDetaching(null)}
         />
       )}

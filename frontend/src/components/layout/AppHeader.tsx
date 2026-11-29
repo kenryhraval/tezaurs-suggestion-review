@@ -1,6 +1,6 @@
 import { useEffect, useState, type MouseEvent } from 'react'
 import { Link } from 'react-router'
-import { getSuggestionCounts } from '../../api/client'
+import * as suggestionsApi from '../../api/suggestions'
 import headerImage from '../../assets/tip-header.svg'
 import { HeaderSearch } from './HeaderSearch'
 
@@ -16,12 +16,12 @@ export function AppHeader({ reloadCount, query, onSearch, onHome }: Props) {
   const [counts, setCounts] = useState<{ suggestions: number; cases: number } | null>(null)
 
   useEffect(() => {
-    let requestIsOutdated = false
+    const controller = new AbortController()
 
-    async function loadCounts() {
+    async function loadSuggestionCounts() {
       try {
-        const result = await getSuggestionCounts()
-        if (!requestIsOutdated) {
+        const result = await suggestionsApi.getSuggestionCounts(controller.signal)
+        if (!controller.signal.aborted) {
           setCounts(result)
         }
       } catch {
@@ -29,11 +29,11 @@ export function AppHeader({ reloadCount, query, onSearch, onHome }: Props) {
       }
     }
 
-    loadCounts()
-    return () => { requestIsOutdated = true }
+    loadSuggestionCounts()
+    return () => controller.abort()
   }, [reloadCount])
 
-  function openHome(event: MouseEvent<HTMLAnchorElement>) {
+  function handleHomeClick(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
       return
     }
@@ -42,7 +42,7 @@ export function AppHeader({ reloadCount, query, onSearch, onHome }: Props) {
   }
 
   return <header className="app-header">
-    <Link className="app-brand" to="/" onClick={openHome} aria-label="TIP sākumlapa">
+    <Link className="app-brand" to="/" onClick={handleHomeClick} aria-label="TIP sākumlapa">
       <img src={headerImage} width="290" height="55" alt="TIP" />
     </Link>
     <HeaderSearch key={searchResetCount} query={query} onSearch={onSearch} />

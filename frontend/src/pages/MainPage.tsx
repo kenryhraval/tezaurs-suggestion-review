@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { Navigate, Outlet, useLocation, useRouteLoaderData, useNavigation } from 'react-router'
-import { getReviews } from '../api/client'
+import * as reviewsApi from '../api/reviews'
 import type { ReviewPageContext } from './ReviewPage'
 import { ReviewLoading } from '../components/review/ReviewLoading'
 import { SuggestionList } from '../components/review/SuggestionList'
@@ -31,29 +31,35 @@ export function MainPage() {
   const selectedReview = useRouteLoaderData<Review>('review')
   const location = useLocation()
   const navigation = useNavigation()
+
   const [queueFilters, setQueueFilters] = useState<QueueFilters>(DEFAULT_FILTERS)
   const [queue, setQueue] = useState<QueueResult>({ data: EMPTY_QUEUE, filters: null, error: '' })
   const [reloadCount, setReloadCount] = useState(0)
 
   const { status, types, sort, query, page } = queueFilters
+
   // Each response keeps the filter state that started its request.
   const loading = queue.filters !== queueFilters
   const { items, totalPages, totalItems } = queue.data
 
   useEffect(() => {
-    let requestIsOutdated = false
+    const controller = new AbortController()
     const { status, types, sort, query, page } = queueFilters
+
     async function loadQueue() {
       try {
-        const result = await getReviews(status, query, page, PAGE_SIZE, sort, types)
-        if (requestIsOutdated) return
+        const result = await reviewsApi.listReviews(status, query, page, PAGE_SIZE, sort, types, controller.signal)
+        if (controller.signal.aborted) return
+
+        // Queue updates can leave the current page beyond the last page.
         if (result.totalPages > 0 && page >= result.totalPages) {
           setQueueFilters({ ...queueFilters, page: result.totalPages - 1 })
           return
         }
+
         setQueue({ data: result, filters: queueFilters, error: '' })
       } catch (cause) {
-        if (!requestIsOutdated) {
+        if (!controller.signal.aborted) {
           setQueue({
             data: EMPTY_QUEUE,
             filters: queueFilters,
@@ -62,33 +68,36 @@ export function MainPage() {
         }
       }
     }
+
     loadQueue()
-    return () => { requestIsOutdated = true }
+    return () => controller.abort()
   }, [queueFilters, reloadCount])
 
-  function changeFilterStatus(status: ReviewStatus | null) {
+  function handleStatusFilterChange(status: ReviewStatus | null) {
     setQueueFilters((current) => {
       let sort = current.sort
+
       if (status === 'NEW' && sort === 'MOST_SUGGESTIONS') {
         sort = 'NEWEST'
       }
+
       return { ...current, status, sort, page: 0 }
     })
   }
 
-  function changeSort(sort: ReviewSort) {
+  function handleSortChange(sort: ReviewSort) {
     setQueueFilters((current) => ({ ...current, sort, page: 0 }))
   }
 
-  function changeTypes(types: ReviewType[]) {
+  function handleTypeFilterChange(types: ReviewType[]) {
     setQueueFilters((current) => ({ ...current, types, page: 0 }))
   }
 
-  function changePage(page: number) {
+  function handlePageChange(page: number) {
     setQueueFilters((current) => ({ ...current, page }))
   }
 
-  const searchQueue = useCallback((searchText: string) => {
+  const handleSearch = useCallback((searchText: string) => {
     setQueueFilters((current) => ({ ...current, query: searchText, page: 0 }))
   }, [])
 
@@ -117,6 +126,7 @@ export function MainPage() {
     }
 
     const firstItem = items[0]
+
     if (firstItem) {
       return <Navigate to={reviewPath(firstItem.publicId)} replace />
     }
@@ -126,14 +136,26 @@ export function MainPage() {
 
   return (
     <main className="app-shell">
-      <AppHeader reloadCount={reloadCount} query={query} onSearch={searchQueue} onHome={resetQueue} />
+      <AppHeader reloadCount={reloadCount} query={query} onSearch={handleSearch} onHome={resetQueue} />
+
       {queue.error && <p className="error">{queue.error}</p>}
+
       <div className="layout">
-        <SuggestionList items={items} status={status} types={types} sort={sort}
-          selectedKey={selectedReview?.id ?? null} loading={loading}
-          page={page} totalPages={totalPages} totalItems={totalItems}
-          onFilterStatusChange={changeFilterStatus} onTypesChange={changeTypes}
-          onSortChange={changeSort} onPageChange={changePage} />
+        <SuggestionList
+          items={items}
+          status={status}
+          types={types}
+          sort={sort}
+          selectedKey={selectedReview?.id ?? null}
+          loading={loading}
+          page={page}
+          totalPages={totalPages}
+          totalItems={totalItems}
+          onFilterStatusChange={handleStatusFilterChange}
+          onTypesChange={handleTypeFilterChange}
+          onSortChange={handleSortChange}
+          onPageChange={handlePageChange}
+        />
 
         {renderReviewContent()}
       </div>

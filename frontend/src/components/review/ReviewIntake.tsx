@@ -31,7 +31,7 @@ export function ReviewIntake({ status, onStatusChange, review, onDuplicate,
   const canCollapse = readOnly || complete || status === 'GARBAGE'
   const expanded = expandedByUser || !canCollapse
 
-  function choose(nextStatus: ReviewStatus) {
+  function handleStatusSelection(nextStatus: ReviewStatus) {
     if (nextStatus === selectedStatus) {
       return
     }
@@ -39,11 +39,11 @@ export function ReviewIntake({ status, onStatusChange, review, onDuplicate,
     if (nextStatus === 'GARBAGE') {
       setConfirmingTrash(true)
     } else {
-      saveStatus(nextStatus)
+      saveReviewStatus(nextStatus)
     }
   }
 
-  async function saveStatus(nextStatus: ReviewStatus) {
+  async function saveReviewStatus(nextStatus: ReviewStatus) {
     if (saving) {
       return
     }
@@ -61,19 +61,27 @@ export function ReviewIntake({ status, onStatusChange, review, onDuplicate,
   return (
     <section className={`initial-review review-section${expanded ? ' is-open' : ''}`}>
       <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
-        <summary className={(complete || status === 'GARBAGE') && !expanded ? 'section-title confirmed' : 'section-title'}
-          aria-disabled={!canCollapse} onClick={(event) => {
+        <summary
+          className={(complete || status === 'GARBAGE') && !expanded ? 'section-title confirmed' : 'section-title'}
+          aria-disabled={!canCollapse}
+          onClick={(event) => {
             if (!canCollapse) event.preventDefault()
-          }}>
+          }}
+        >
           1. Ieteikuma pirmapstrāde
         </summary>
         <p className="muted">Vai ieteikums ir skatāms vai atkritums?</p>
         <fieldset className="review-controls" disabled={readOnly}>
           <div className="tezaurs-answer-actions">
             {intakeChoices.map((value) => (
-              <button className="btn btn-sm btn-outline-secondary" key={value} type="button" aria-pressed={selectedStatus === value}
+              <button
+                className="btn btn-sm btn-outline-secondary"
+                key={value}
+                type="button"
+                aria-pressed={selectedStatus === value}
                 disabled={saving || (value !== selectedStatus && !reviewStatusTransitions[status].includes(value))}
-                onClick={() => choose(value)}>
+                onClick={() => handleStatusSelection(value)}
+              >
                 {reviewStatusLabels[value]}
               </button>
             ))}
@@ -93,8 +101,9 @@ export function ReviewIntake({ status, onStatusChange, review, onDuplicate,
       {confirmingTrash && (
         <ConfirmationDialog
           message="Ieteikums tiks atzīmēts kā “Atkritums”"
-          busy={saving} error={error}
-          onConfirm={() => saveStatus('GARBAGE')}
+          busy={saving}
+          error={error}
+          onConfirm={() => saveReviewStatus('GARBAGE')}
           onCancel={() => setConfirmingTrash(false)}
         />
       )}

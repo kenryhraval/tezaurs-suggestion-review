@@ -14,7 +14,7 @@ export function ExampleEditDialog({ example, senses, onSave, onClose }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
-  async function save() {
+  async function handleSave() {
     setSaving(true)
     setError('')
     try {
@@ -29,12 +29,22 @@ export function ExampleEditDialog({ example, senses, onSave, onClose }: Props) {
     }
   }
 
-  return <EditDialog title="Piemēra nozīme" busy={saving} error={error} wide={false}
-    onSubmit={save} onCancel={onClose}>
+  return <EditDialog
+    title="Piemēra nozīme"
+    busy={saving}
+    error={error}
+    wide={false}
+    onSubmit={handleSave}
+    onCancel={onClose}
+  >
     <label>
       Nozīme
-      <select className="custom-select custom-select-sm" value={senseId} disabled={saving}
-        onChange={(event) => setSenseId(event.target.value)}>
+      <select
+        className="custom-select custom-select-sm"
+        value={senseId}
+        disabled={saving}
+        onChange={(event) => setSenseId(event.target.value)}
+      >
         <option value="">Nav piesaistīts</option>
         {senses.map((sense) => <option key={sense.id} value={sense.id}>
           {sense.existingSenseId !== null ? 'Tēzaurā: ' : ''}{sense.gloss}

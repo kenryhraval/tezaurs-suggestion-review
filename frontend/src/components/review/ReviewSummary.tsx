@@ -30,7 +30,7 @@ export function ReviewSummary({
 
   const canGiveUpReview = reviewInProgress && username !== null && review.lastStatusChangedBy === username
 
-  async function changeAssignment(nextStatus: 'IN_PROGRESS' | 'READY_FOR_REVIEW') {
+  async function handleAssignmentChange(nextStatus: 'IN_PROGRESS' | 'READY_FOR_REVIEW') {
     if (changingAssignment) {
       return
     }
@@ -42,7 +42,7 @@ export function ReviewSummary({
     }
   }
 
-  async function handleTermCorrection() {
+  async function handleSaveTitle() {
     if (savingTitle) {
       return
     }
@@ -95,15 +95,25 @@ export function ReviewSummary({
         <div className="review-assignment">
           <div>{statusInfo}</div>
           {canGiveUpReview ? (
-            <button className="review-assignment-action" type="button" disabled={changingAssignment}
-              title="Atteikties no apstrādes" aria-label="Atteikties no apstrādes"
-              onClick={() => changeAssignment('READY_FOR_REVIEW')}>
+            <button
+              className="review-assignment-action"
+              type="button"
+              disabled={changingAssignment}
+              title="Atteikties no apstrādes"
+              aria-label="Atteikties no apstrādes"
+              onClick={() => handleAssignmentChange('READY_FOR_REVIEW')}
+            >
               (Atteikties)
             </button>
           ) : canTakeForReview && (
-            <button className="review-assignment-action" type="button" disabled={changingAssignment}
-              title="Paņemt apstrādē" aria-label="Paņemt apstrādē"
-              onClick={() => changeAssignment('IN_PROGRESS')}>
+            <button
+              className="review-assignment-action"
+              type="button"
+              disabled={changingAssignment}
+              title="Paņemt apstrādē"
+              aria-label="Paņemt apstrādē"
+              onClick={() => handleAssignmentChange('IN_PROGRESS')}
+            >
               (Paņemt)
             </button>
           )}
@@ -122,12 +132,13 @@ export function ReviewSummary({
           message="Mainīsies tikai perēkļa nosaukums."
           busy={savingTitle}
           error={titleError}
-          onConfirm={() => handleTermCorrection()}
+          onConfirm={() => handleSaveTitle()}
           onCancel={() => setEditingTitle(false)}
         >
           <label>
             Nosaukums
-            <input className="form-control form-control-sm"
+            <input
+              className="form-control form-control-sm"
               value={editedTitle}
               onChange={(event) => setEditedTitle(event.target.value)}
               disabled={savingTitle}

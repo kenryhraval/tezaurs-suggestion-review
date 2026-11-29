@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
-import { getExampleCountsBySense, getSenses, getTezaursEntry, getTezaursFormOptions } from '../api/client'
+import * as sensesApi from '../api/senses'
+import * as tezaursApi from '../api/tezaurs'
 import type { Review, SavedExampleCounts, Sense, TezaursEntryCandidate, TezaursFormOptions } from '../api/types'
 
 type SavedData = {
@@ -10,32 +11,44 @@ type SavedData = {
 }
 
 export function useReviewData(review: Review, showExampleCounts: boolean) {
+  // The matched entry can change while the same review stays open.
   const selection = `${review.id}:${review.type}:${review.matchedEntryId}`
   const knownType = review.type !== 'UNKNOWN'
+
   const [saved, setSaved] = useState<SavedData | null>(null)
   const [formOptions, setFormOptions] = useState<TezaursFormOptions | null>(null)
   const [optionsError, setOptionsError] = useState('')
-  const current = saved?.selection === selection ? saved : null
+
   const [examplesVersion, setExamplesVersion] = useState(0)
-  const [loadedCounts, setLoadedCounts] = useState<{ selection: string; counts: SavedExampleCounts | null; error: string } | null>(null)
+  const [loadedCounts, setLoadedCounts] = useState<{
+    selection: string
+    counts: SavedExampleCounts | null
+    error: string
+  } | null>(null)
+
+  const current = saved?.selection === selection ? saved : null
   const exampleCounts = loadedCounts?.selection === selection ? loadedCounts : null
 
-  function examplesChanged() {
+  // Example edits can affect counts and open pages in more than one section.
+  function handleExamplesChanged() {
     setExamplesVersion((version) => version + 1)
   }
 
   useEffect(() => {
     if (!knownType || !showExampleCounts) return
+
     const controller = new AbortController()
 
     async function loadExampleCounts() {
       let counts: SavedExampleCounts | null = null
       let error = ''
+
       try {
-        counts = await getExampleCountsBySense(review.id, controller.signal)
+        counts = await sensesApi.getExampleCountsBySense(review.id, controller.signal)
       } catch (cause) {
         error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt piemēru skaitu.'
       }
+
       if (!controller.signal.aborted) setLoadedCounts({ selection, counts, error })
     }
 
@@ -45,39 +58,54 @@ export function useReviewData(review: Review, showExampleCounts: boolean) {
 
   useEffect(() => {
     if (!knownType) return
-    let outdated = false
-    async function loadSavedData() {
+
+    const controller = new AbortController()
+
+    async function loadReviewData() {
       try {
         const [senses, matchedEntry] = await Promise.all([
-          getSenses(review.id),
-          review.matchedEntryId === null ? Promise.resolve(null) : getTezaursEntry(review.matchedEntryId),
+          sensesApi.listSenses(review.id, controller.signal),
+          review.matchedEntryId === null ? Promise.resolve(null) : tezaursApi.getEntry(review.matchedEntryId, controller.signal),
         ])
-        if (!outdated) setSaved({ selection, senses, matchedEntry, error: '' })
+        if (!controller.signal.aborted) setSaved({ selection, senses, matchedEntry, error: '' })
       } catch (cause) {
-        if (!outdated) setSaved({ selection, senses: [], matchedEntry: null,
-          error: cause instanceof Error ? cause.message : 'Neizdevās ielādēt perēkļa datus.' })
+        if (!controller.signal.aborted) {
+          setSaved({
+            selection,
+            senses: [],
+            matchedEntry: null,
+            error: cause instanceof Error ? cause.message : 'Neizdevās ielādēt perēkļa datus.',
+          })
+        }
       }
     }
-    loadSavedData()
-    return () => { outdated = true }
+
+    loadReviewData()
+    return () => controller.abort()
   }, [review.id, review.matchedEntryId, knownType, selection])
 
   useEffect(() => {
     if (!knownType) return
-    let outdated = false
+
+    const controller = new AbortController()
+
     async function loadFormOptions() {
       try {
-        const options = await getTezaursFormOptions()
-        if (!outdated) { setFormOptions(options); setOptionsError('') }
+        const options = await tezaursApi.getFormOptions(controller.signal)
+        if (!controller.signal.aborted) {
+          setFormOptions(options)
+          setOptionsError('')
+        }
       } catch (cause) {
-        if (!outdated) setOptionsError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt formas izvēlnes.')
+        if (!controller.signal.aborted) setOptionsError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt formas izvēlnes.')
       }
     }
+
     loadFormOptions()
-    return () => { outdated = true }
+    return () => controller.abort()
   }, [knownType])
 
-  function saveSense(sense: Sense) {
+  function handleSenseSaved(sense: Sense) {
     setSaved((data) => data?.selection === selection ? { ...data,
       senses: data.senses.some((item) => item.id === sense.id)
         ? data.senses.map((item) => item.id === sense.id ? sense : item) : [...data.senses, sense],
@@ -88,15 +116,26 @@ export function useReviewData(review: Review, showExampleCounts: boolean) {
     setSaved((data) => data?.selection === selection ? { ...data, senses } : data)
   }
 
-  function removeSense(senseId: string) {
+  function handleSenseRemoved(senseId: string) {
     setSaved((data) => data?.selection === selection ? { ...data,
       senses: data.senses.filter((sense) => sense.id !== senseId),
     } : data)
-    examplesChanged()
+    handleExamplesChanged()
   }
 
-  return { senses: current?.senses ?? [], examplesVersion, examplesChanged, matchedEntry: current?.matchedEntry ?? null,
-    loading: knownType && current === null, error: current?.error ?? '',
-    exampleCounts: exampleCounts?.counts ?? null, exampleCountsError: exampleCounts?.error ?? '', formOptions, optionsError,
-    saveSense, replaceSenses, removeSense }
+  return {
+    senses: current?.senses ?? [],
+    examplesVersion,
+    handleExamplesChanged,
+    matchedEntry: current?.matchedEntry ?? null,
+    loading: knownType && current === null,
+    error: current?.error ?? '',
+    exampleCounts: exampleCounts?.counts ?? null,
+    exampleCountsError: exampleCounts?.error ?? '',
+    formOptions,
+    optionsError,
+    handleSenseSaved,
+    replaceSenses,
+    handleSenseRemoved,
+  }
 }

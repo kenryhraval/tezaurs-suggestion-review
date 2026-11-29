@@ -1,0 +1,103 @@
+.usage-example {
+  margin: 10px 0;
+  padding: 10px;
+  border: 1px solid #ddd;
+  background: white;
+}
+
+.usage-example p { margin: 6px 0; }
+
+.example-scroll {
+  --example-scrollbar-width: 12px;
+  max-height: min(50vh, 480px);
+  overflow-y: auto;
+  scrollbar-gutter: stable;
+  scrollbar-color: #999 #e6e6e6;
+}
+.example-scroll:focus-visible {
+  outline: 2px solid var(--theme-color-dark);
+  outline-offset: 2px;
+}
+
+.example-scroll::-webkit-scrollbar { width: var(--example-scrollbar-width); }
+.example-scroll::-webkit-scrollbar-track { background: #e6e6e6; }
+.example-scroll::-webkit-scrollbar-thumb {
+  border: 3px solid #e6e6e6;
+  border-radius: 6px;
+  background: #999;
+}
+
+.example-scroll { margin: 10px 0; }
+
+.marked-examples {
+  border-color: #e7c69c;
+  background: #fff6e9;
+}
+
+.example-text {
+  display: flex;
+  align-items: flex-start;
+  gap: 8px;
+}
+
+.example-text p {
+  flex: 1;
+  min-width: 0;
+}
+
+.example-text > .icon-button {
+  flex-shrink: 0;
+  width: 24px;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+}
+
+.remove-example {
+  flex-shrink: 0;
+  color: #a32838;
+}
+
+.usage-source { overflow-wrap: anywhere; }
+.usage-source a { color: #666; }
+.usage-source .icon-button { vertical-align: middle; }
+
+.tall-dialog .example-scroll {
+  min-height: 0;
+  max-height: min(75dvh, 780px);
+  margin-bottom: 0;
+}
+
+.example-scroll .usage-example {
+  border: 0;
+  border-bottom: 1px solid #ddd;
+  margin: 0;
+  padding: 10px 8px;
+}
+
+.side-toggle {
+  --toggle-color: #b67495;
+  --toggle-hover-color: #84516b;
+  position: absolute;
+  top: 8px;
+  bottom: 8px;
+  left: 0;
+  width: var(--example-scrollbar-width);
+  padding: 0;
+  border: 0;
+  background-color: #d9d9d9;
+  cursor: pointer;
+}
+.side-toggle-green {
+  --toggle-color: #769264;
+  --toggle-hover-color: #496438;
+}
+
+.side-toggle[aria-pressed="true"] { background-color: var(--toggle-color); }
+.side-toggle:hover:not(:disabled) { background-color: var(--toggle-hover-color); }
+.side-toggle:focus-visible {
+  outline: 2px solid var(--toggle-color);
+  outline-offset: 2px;
+}
+
+.side-toggle:disabled { cursor: default; }

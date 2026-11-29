@@ -37,32 +37,53 @@ function EntityActions({ kind, label, onEdit, items, readOnly = false }: Actions
   }, [open])
 
   return (
-    <span className="btn-group btn-group-sm entity-actions" ref={container}
+    <span
+      className="btn-group btn-group-sm entity-actions"
+      ref={container}
       onBlur={(event) => {
         if (!event.currentTarget.contains(event.relatedTarget)) {
           setOpen(false)
         }
-      }} onKeyDown={(event) => {
+      }}
+      onKeyDown={(event) => {
         if (event.key === 'Escape') {
           event.stopPropagation()
           setOpen(false)
           toggle.current?.focus()
         }
-      }}>
-      <EditButton className={buttonClassName} icon={readOnly ? 'info' : 'edit'}
-        label={`${readOnly ? 'Skatīt' : 'Rediģēt'} ${label}`} disabled={!onEdit} onClick={() => onEdit?.()} />
-      {hasMenuItems && <button className={`${buttonClassName} dropdown-toggle`} type="button" ref={toggle}
-        title="Papildu darbības" aria-label={`Papildu darbības: ${label}`}
-        aria-expanded={open} aria-controls={menuId} onClick={() => setOpen(!open)} />}
+      }}
+    >
+      <EditButton
+        className={buttonClassName}
+        icon={readOnly ? 'info' : 'edit'}
+        label={`${readOnly ? 'Skatīt' : 'Rediģēt'} ${label}`}
+        disabled={!onEdit}
+        onClick={() => onEdit?.()}
+      />
+      {hasMenuItems && <button
+        className={`${buttonClassName} dropdown-toggle`}
+        type="button"
+        ref={toggle}
+        title="Papildu darbības"
+        aria-label={`Papildu darbības: ${label}`}
+        aria-expanded={open}
+        aria-controls={menuId}
+        onClick={() => setOpen(!open)}
+      />}
       {open && hasMenuItems && (
         <span className="dropdown-menu show entity-action-menu" id={menuId}>
           {items.map((item) => (
-            <button key={item.label} className="dropdown-item" type="button" disabled={!item.onClick}
+            <button
+              key={item.label}
+              className="dropdown-item"
+              type="button"
+              disabled={!item.onClick}
               onClick={() => {
                 setOpen(false)
                 toggle.current?.focus()
                 item.onClick?.()
-              }}>{item.label}</button>
+              }}
+            >{item.label}</button>
           ))}
         </span>
       )}
@@ -77,9 +98,15 @@ type EntryProps = {
 }
 
 export function EntryActions({ onEdit, onAddLexeme, readOnly }: EntryProps) {
-  return <EntityActions kind="entry" label="šķirkli" onEdit={onEdit} readOnly={readOnly} items={[
+  return <EntityActions
+    kind="entry"
+    label="šķirkli"
+    onEdit={onEdit}
+    readOnly={readOnly}
+    items={[
     { label: 'Pievienot leksēmu', onClick: onAddLexeme },
-  ]} />
+  ]}
+  />
 }
 
 type LexemeProps = {
@@ -89,7 +116,13 @@ type LexemeProps = {
 }
 
 export function LexemeActions({ onEdit, onDelete, readOnly }: LexemeProps) {
-  return <EntityActions kind="lexeme" label="leksēmu" onEdit={onEdit} readOnly={readOnly} items={[
+  return <EntityActions
+    kind="lexeme"
+    label="leksēmu"
+    onEdit={onEdit}
+    readOnly={readOnly}
+    items={[
     { label: 'Dzēst leksēmu', onClick: onDelete },
-  ]} />
+  ]}
+  />
 }

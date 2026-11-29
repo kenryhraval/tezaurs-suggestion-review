@@ -1,10 +1,10 @@
 import { useState } from 'react'
-import { saveSense } from '../../api/client'
+import * as sensesApi from '../../api/senses'
 import type { Sense, TezaursFormOptions } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
 import { EditButton } from '../shared/EditButton'
 import { SenseFields } from './SenseFields'
-import { parseFlags } from './formValues'
+import { normalizeFlagValues } from './formValues'
 
 type Props = {
   reviewId: string
@@ -23,12 +23,12 @@ export function SenseDraftForm({ reviewId, senses, loading, options, editable, o
   const existingRoots = senses.filter((sense) => sense.existingSenseId !== null && sense.parentSenseId === null)
   const newRoots = drafts.filter((sense) => sense.parentSenseId === null)
 
-  async function saveEditedSense() {
+  async function handleSave() {
     if (!editingSense || !options) return
     setSaving(true)
     setError('')
     try {
-      const saved = await saveSense(reviewId, { ...editingSense, flags: parseFlags(editingSense.flags, options.flags) })
+      const saved = await sensesApi.saveSense(reviewId, { ...editingSense, flags: normalizeFlagValues(editingSense.flags, options.flags) })
       onSenseSaved(saved)
       setEditingSense(null)
     } catch (cause) {
@@ -41,9 +41,13 @@ export function SenseDraftForm({ reviewId, senses, loading, options, editable, o
   function renderSense(sense: Sense, number: string) {
     return <>
       <span className="entity-actions">
-        <EditButton className={editable ? 'btn btn-sm btn-success' : 'btn btn-sm btn-secondary'}
-          icon={editable ? 'edit' : 'info'} label={editable ? 'Labot nozīmi un pazīmes' : 'Skatīt nozīmes datus'}
-          disabled={saving || !options} onClick={() => { setError(''); setEditingSense(sense) }} />
+        <EditButton
+          className={editable ? 'btn btn-sm btn-success' : 'btn btn-sm btn-secondary'}
+          icon={editable ? 'edit' : 'info'}
+          label={editable ? 'Labot nozīmi un pazīmes' : 'Skatīt nozīmes datus'}
+          disabled={saving || !options}
+          onClick={() => { setError(''); setEditingSense(sense) }}
+        />
       </span>
       <strong>{number}.</strong>{' '}{sense.gloss}
     </>
@@ -69,11 +73,19 @@ export function SenseDraftForm({ reviewId, senses, loading, options, editable, o
       </div>
     })}
     {!loading && drafts.length === 0 && <p className="muted">Nav apstiprinātu jaunu nozīmju.</p>}
-    {editingSense && options && <EditDialog title={editable ? 'Labot nozīmi un pazīmes' : 'Nozīmes dati'}
-      busy={saving} readOnly={!editable} error={error} onSubmit={saveEditedSense}
-      onCancel={() => { setEditingSense(null); setError('') }}>
-      <SenseFields sense={editingSense} options={options}
-        onChange={(updated) => setEditingSense({ ...editingSense, ...updated })} />
+    {editingSense && options && <EditDialog
+      title={editable ? 'Labot nozīmi un pazīmes' : 'Nozīmes dati'}
+      busy={saving}
+      readOnly={!editable}
+      error={error}
+      onSubmit={handleSave}
+      onCancel={() => { setEditingSense(null); setError('') }}
+    >
+      <SenseFields
+        sense={editingSense}
+        options={options}
+        onChange={(updated) => setEditingSense({ ...editingSense, ...updated })}
+      />
     </EditDialog>}
   </section>
 }

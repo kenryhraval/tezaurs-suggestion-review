@@ -59,7 +59,9 @@ export function SuggestionList({
   return (
     <aside aria-label="Ieteikumu saraksts">
       <div className="suggestion-filters">
-        <select className="custom-select custom-select-sm" aria-label="Stāvoklis"
+        <select
+          className="custom-select custom-select-sm"
+          aria-label="Stāvoklis"
           onChange={(event) => onFilterStatusChange(event.target.value === '' ? null : event.target.value as ReviewStatus)}
           value={status ?? ''}
         >
@@ -68,7 +70,9 @@ export function SuggestionList({
             <option key={value} value={value}>{reviewStatusLabels[value]}</option>
           ))}
         </select>
-        <select className="custom-select custom-select-sm" aria-label="Kārtot"
+        <select
+          className="custom-select custom-select-sm"
+          aria-label="Kārtot"
           onChange={(event) => onSortChange(event.target.value as ReviewSort)}
           value={sort}
         >
@@ -82,8 +86,11 @@ export function SuggestionList({
           <legend className="sr-only">Perēkļa tips</legend>
           {reviewTypes.map((type) => (
             <label className="checkbox-label" key={type}>
-              <input type="checkbox" checked={types.includes(type)}
-                onChange={(event) => toggleType(type, event.target.checked)} />
+              <input
+                type="checkbox"
+                checked={types.includes(type)}
+                onChange={(event) => toggleType(type, event.target.checked)}
+              />
               {reviewTypeLabels[type]}
             </label>
           ))}
@@ -94,7 +101,11 @@ export function SuggestionList({
         {loading ? 'Ielādē...' : `${totalItems} atbilstoši ieraksti`}
       </p>
 
-      <section className="suggestion-group" aria-label={status === null ? 'Visi' : reviewStatusLabels[status]} aria-busy={loading}>
+      <section
+        className="suggestion-group"
+        aria-label={status === null ? 'Visi' : reviewStatusLabels[status]}
+        aria-busy={loading}
+      >
         {!loading && items.length === 0 && <p className="empty-group">Nav ieteikumu.</p>}
 
         {items.length > 0 && (
@@ -120,8 +131,13 @@ export function SuggestionList({
         )}
       </section>
 
-      <Pagination page={page} totalPages={totalPages} disabled={loading}
-        label="Ieteikumu saraksta lapošana" onPageChange={onPageChange} />
+      <Pagination
+        page={page}
+        totalPages={totalPages}
+        disabled={loading}
+        label="Ieteikumu saraksta lapošana"
+        onPageChange={onPageChange}
+      />
     </aside>
   )
 }

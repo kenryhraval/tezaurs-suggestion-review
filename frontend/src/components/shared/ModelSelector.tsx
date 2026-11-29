@@ -20,26 +20,42 @@ export function ModelSelector({ models, value, disabled, onChange }: Props) {
     toggleRef.current?.focus()
   }
 
-  return <div className="tezaurs-dropdown sense-model-select" onBlur={(event) => {
+  return <div
+    className="tezaurs-dropdown sense-model-select"
+    onBlur={(event) => {
     if (!event.currentTarget.contains(event.relatedTarget)) setOpen(false)
-  }} onKeyDown={(event) => {
+  }}
+    onKeyDown={(event) => {
     if (event.key === 'Escape') {
       event.stopPropagation()
       setOpen(false)
       toggleRef.current?.focus()
     }
-  }}>
+  }}
+  >
     <div className="tezaurs-dropdown-control">
-      <button className="tezaurs-dropdown-toggle" ref={toggleRef} type="button" disabled={disabled}
-        aria-label="MI modelis" aria-expanded={open && !disabled} aria-controls={menuId} onClick={() => setOpen(!open)}>
+      <button
+        className="tezaurs-dropdown-toggle"
+        ref={toggleRef}
+        type="button"
+        disabled={disabled}
+        aria-label="MI modelis"
+        aria-expanded={open && !disabled}
+        aria-controls={menuId}
+        onClick={() => setOpen(!open)}
+      >
         <span className="tezaurs-option-label">{selected?.label ?? 'MI modeļi nav pieejami'}</span>
         <span aria-hidden="true">▾</span>
       </button>
     </div>
     {open && !disabled && <div className="tezaurs-dropdown-menu" id={menuId}>
       <div className="tezaurs-dropdown-options">
-        {models.map((model) => <button type="button" key={model.id}
-          aria-current={model.id === value ? 'true' : undefined} onClick={() => chooseModel(model.id)}>
+        {models.map((model) => <button
+          type="button"
+          key={model.id}
+          aria-current={model.id === value ? 'true' : undefined}
+          onClick={() => chooseModel(model.id)}
+        >
           {model.label}
         </button>)}
       </div>

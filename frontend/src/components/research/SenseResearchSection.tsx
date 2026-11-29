@@ -1,16 +1,13 @@
 import { useEffect, useState } from 'react'
-import {
-  updateExample,
-  deleteSense,
-  mergeSenses,
-  generateSenseDefinitions,
-  getSenseModelOptions,
-  getSenses,
-  regroupSenses,
-  saveSense,
-} from '../../api/client'
+import * as examplesApi from '../../api/examples'
+import * as modelsApi from '../../api/models'
+import * as senseResearchApi from '../../api/senseResearch'
+import * as sensesApi from '../../api/senses'
 import type { Review, SavedExampleCounts, Sense, SenseModelOption, ModelOperation } from '../../api/types'
+import eyeIcon from '../../assets/icons/eye.svg'
+import eyeOffIcon from '../../assets/icons/eye-off.svg'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
+import { Icon } from '../shared/Icon'
 import { SenseDialog } from './SenseDialog'
 import { ModelPromptEditor } from '../shared/ModelPromptEditor'
 import { ModelSelector } from '../shared/ModelSelector'
@@ -50,15 +47,15 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
   const [expanded, setExpanded] = useState(defaultOpen)
 
   useEffect(() => {
-    let requestIsOutdated = false
-    getSenseModelOptions().then((loaded) => {
-      if (requestIsOutdated) return
+    const controller = new AbortController()
+    modelsApi.getSenseModelOptions(controller.signal).then((loaded) => {
+      if (controller.signal.aborted) return
       setModels(loaded)
       setModelId(loaded.find((model) => model.defaultModel)?.id ?? loaded[0]?.id ?? '')
     }).catch((cause) => {
-      if (!requestIsOutdated) setError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt MI modeļus.')
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt MI modeļus.')
     })
-    return () => { requestIsOutdated = true }
+    return () => controller.abort()
   }, [])
 
   const selectedSense = senses.find((sense) => sense.id === dialog?.senseId) ?? null
@@ -71,8 +68,8 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
     return sense ? exampleCounts.bySense[sense.id] ?? 0 : exampleCounts.unassigned
   }
 
-  async function saveSelectedSense(gloss: string, approved: boolean, parentSenseId: string | null) {
-    const saved = await saveSense(review.id, {
+  async function handleSaveSense(gloss: string, approved: boolean, parentSenseId: string | null) {
+    const saved = await sensesApi.saveSense(review.id, {
       id: selectedSense?.id,
       gloss,
       approved,
@@ -82,11 +79,11 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
     onSenseSaved(saved)
   }
 
-  async function toggleSenseApproval(sense: Sense) {
+  async function handleToggleSenseApproval(sense: Sense) {
     setSavingApproval(true)
     setError('')
     try {
-      const response = await saveSense(review.id, { ...sense, approved: !sense.approved })
+      const response = await sensesApi.saveSense(review.id, { ...sense, approved: !sense.approved })
       onSenseSaved(response)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Neizdevās mainīt nozīmes apstiprinājumu.')
@@ -95,32 +92,32 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
     }
   }
 
-  async function deleteSelectedSense() {
+  async function handleDeleteSense() {
     if (!selectedSense) return
-    await deleteSense(review.id, selectedSense.id)
+    await sensesApi.deleteSense(review.id, selectedSense.id)
     onSenseRemoved(selectedSense.id)
   }
 
-  async function mergeSelectedSense(targetSenseId: string) {
+  async function handleMergeSenses(targetSenseId: string) {
     if (!selectedSense) return
-    await mergeSenses(review.id, selectedSense.id, targetSenseId)
-    onSensesReplaced(await getSenses(review.id))
+    await sensesApi.mergeSenses(review.id, selectedSense.id, targetSenseId)
+    onSensesReplaced(await sensesApi.listSenses(review.id))
     onExamplesChanged()
   }
 
-  async function saveExampleChanges(exampleId: string, senseId: string | null, approved: boolean) {
-    await updateExample(review.id, exampleId, senseId, approved)
+  async function handleUpdateExample(exampleId: string, senseId: string | null, approved: boolean) {
+    await examplesApi.updateExample(review.id, exampleId, senseId, approved)
     onExamplesChanged()
   }
 
-  async function runModel() {
+  async function handleRunModel() {
     if (!modelOperation) return
     setModelRunning(true)
     setError('')
     try {
       const updatedSenses = modelOperation === 'clustering'
-        ? await regroupSenses(review.id, modelId, clusteringInstructions)
-        : await generateSenseDefinitions(review.id, modelId, definitionInstructions)
+        ? await senseResearchApi.regroupSenses(review.id, modelId, clusteringInstructions)
+        : await senseResearchApi.generateSenseDefinitions(review.id, modelId, definitionInstructions)
       onSensesReplaced(updatedSenses)
       if (modelOperation === 'clustering') onExamplesChanged()
       setModelOperation(null)
@@ -136,19 +133,24 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
   function renderSenseRow(sense: Sense, number: string) {
     const stateClass = sense.existingSenseId !== null ? ' sense-row-existing' : ''
     return <div key={sense.id} className={`sense-row${stateClass}`}>
-      {sense.existingSenseId === null && <button type="button" className="sense-visibility icon-button" aria-pressed={sense.approved}
+      {sense.existingSenseId === null && <button
+        type="button"
+        className="sense-visibility icon-button"
+        aria-pressed={sense.approved}
         disabled={!editable || loading || modelRunning || savingApproval}
         title={sense.approved ? 'Paslēpt melnrakstā' : 'Rādīt melnrakstā'}
         aria-label={sense.approved ? 'Paslēpt melnrakstā' : 'Rādīt melnrakstā'}
-        onClick={() => toggleSenseApproval(sense)}>
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.5" aria-hidden="true">
-          <path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z" />
-          <circle cx="12" cy="12" r="3" />
-          {!sense.approved && <path d="m3 3 18 18" />}
-        </svg>
+        onClick={() => handleToggleSenseApproval(sense)}
+      >
+        <Icon src={sense.approved ? eyeIcon : eyeOffIcon} large />
       </button>}
-      <button type="button" className="sense-row-open" disabled={loading || modelRunning || savingApproval} aria-haspopup="dialog"
-        onClick={() => setDialog({ tab: 'sense', senseId: sense.id })}>
+      <button
+        type="button"
+        className="sense-row-open"
+        disabled={loading || modelRunning || savingApproval}
+        aria-haspopup="dialog"
+        onClick={() => setDialog({ tab: 'sense', senseId: sense.id })}
+      >
         {sense.approved && <span className="sr-only">Apstiprināta nozīme.</span>}
         {sense.existingSenseId !== null && <span className="sr-only">Esoša nozīme Tēzaurā.</span>}
         <span className="sense-row-number">{number}.</span>
@@ -176,22 +178,41 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
         })}
       </div>
       <div className="sense-workspace-actions">
-        <button type="button" className="sense-text-action" disabled={!editable || loading || modelRunning}
-          onClick={() => setDialog({ tab: 'sense', senseId: null })}>Pievienot nozīmi</button>
-        {((exampleCounts?.unassigned ?? 0) > 0 || exampleCountsError) && <button type="button" className="sense-text-action"
-          disabled={loading || modelRunning} onClick={() => setDialog({ tab: 'examples', senseId: null })}>
+        <button
+          type="button"
+          className="sense-text-action"
+          disabled={!editable || loading || modelRunning}
+          onClick={() => setDialog({ tab: 'sense', senseId: null })}
+        >Pievienot nozīmi</button>
+        {((exampleCounts?.unassigned ?? 0) > 0 || exampleCountsError) && <button
+          type="button"
+          className="sense-text-action"
+          disabled={loading || modelRunning}
+          onClick={() => setDialog({ tab: 'examples', senseId: null })}
+        >
           Nepiesaistītie piemēri
         </button>}
       </div>
       <div className="sense-research-actions">
-        <ModelSelector models={models} value={modelId} disabled={!editable || loading || modelRunning || models.length === 0}
-          onChange={setModelId} />
+        <ModelSelector
+          models={models}
+          value={modelId}
+          disabled={!editable || loading || modelRunning || models.length === 0}
+          onChange={setModelId}
+        />
         <div className="sense-model-actions">
-          <button className="btn btn-sm btn-outline-secondary" type="button"
+          <button
+            className="btn btn-sm btn-outline-secondary"
+            type="button"
             disabled={!editable || loading || modelRunning || !modelId}
-            onClick={() => { setError(''); setModelOperation('clustering') }}>Grupēt piemērus</button>
-          <button className="btn btn-sm btn-outline-secondary" type="button" disabled={!editable || loading || modelRunning || !modelId}
-            onClick={() => { setError(''); setModelOperation('definitions') }}>Piedāvāt skaidrojumus</button>
+            onClick={() => { setError(''); setModelOperation('clustering') }}
+          >Grupēt piemērus</button>
+          <button
+            className="btn btn-sm btn-outline-secondary"
+            type="button"
+            disabled={!editable || loading || modelRunning || !modelId}
+            onClick={() => { setError(''); setModelOperation('definitions') }}
+          >Piedāvāt skaidrojumus</button>
         </div>
       </div>
       {modelRunning && <p className="muted" role="status">
@@ -199,22 +220,39 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
       </p>}
       {error && !modelOperation && <p className="error" role="alert">{error}</p>}
     </details>
-    {dialog && <SenseDialog key={dialog.senseId ?? (dialog.tab === 'sense' ? 'new' : 'unassigned')}
-      reviewId={review.id} examplesVersion={examplesVersion}
-      initialTab={dialog.tab} sense={selectedSense} senses={orderedSenses}
+    {dialog && <SenseDialog
+      key={dialog.senseId ?? (dialog.tab === 'sense' ? 'new' : 'unassigned')}
+      reviewId={review.id}
+      examplesVersion={examplesVersion}
+      initialTab={dialog.tab}
+      sense={selectedSense}
+      senses={orderedSenses}
       exampleCount={countSenseExamples(selectedSense)}
-      loading={loading || modelRunning} editable={editable}
-      onSave={saveSelectedSense} onDelete={deleteSelectedSense} onMerge={mergeSelectedSense}
-      onUpdateExample={saveExampleChanges} onClose={() => setDialog(null)} />}
-    {modelOperation && <ConfirmationDialog busy={modelRunning} error={error}
+      loading={loading || modelRunning}
+      editable={editable}
+      onSave={handleSaveSense}
+      onDelete={handleDeleteSense}
+      onMerge={handleMergeSenses}
+      onUpdateExample={handleUpdateExample}
+      onClose={() => setDialog(null)}
+    />}
+    {modelOperation && <ConfirmationDialog
+      busy={modelRunning}
+      error={error}
       title={modelOperation === 'clustering' ? 'Grupēt piemērus' : 'Piedāvāt skaidrojumus'}
       message={modelOperation === 'clustering'
         ? 'MI piedāvās jaunas, neapstiprinātas nozīmes un apakšnozīmes un pārgrupēs neapstiprinātos piemērus. Apstiprinātie piemēri un esošās nozīmes saglabāsies.'
         : 'Vispirms grupējiet piemērus, pārbaudiet dalījumu pa nozīmēm un apstipriniet izvēlētos piemērus. MI vienā pieprasījumā izveidos skaidrojumus visām jaunajām nozīmēm ar apstiprinātiem piemēriem un aizstās to pašreizējos skaidrojumus. Nozīmes bez apstiprinātiem piemēriem netiks mainītas. Esošās Tēzaura nozīmes un tām piesaistītie piemēri tiks izmantoti kontekstam.'}
-      onConfirm={runModel} onCancel={() => { setModelOperation(null); setError('') }}>
-      <ModelPromptEditor key={modelOperation} operation={modelOperation}
+      onConfirm={handleRunModel}
+      onCancel={() => { setModelOperation(null); setError('') }}
+    >
+      <ModelPromptEditor
+        key={modelOperation}
+        operation={modelOperation}
         additionalInstructions={modelOperation === 'clustering' ? clusteringInstructions : definitionInstructions}
-        disabled={modelRunning} onChange={modelOperation === 'clustering' ? setClusteringInstructions : setDefinitionInstructions} />
+        disabled={modelRunning}
+        onChange={modelOperation === 'clustering' ? setClusteringInstructions : setDefinitionInstructions}
+      />
     </ConfirmationDialog>}
   </section>
 }

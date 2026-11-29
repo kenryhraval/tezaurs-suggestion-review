@@ -1,9 +1,9 @@
 import { replace, type LoaderFunctionArgs } from 'react-router'
-import { getReviewByPublicId } from '../api/client'
-import { reviewPath, parsePublicId } from './links'
+import * as reviewsApi from '../api/reviews'
+import { reviewPath, parseReviewPublicId } from './links'
 
 export async function loadReview({ request, params }: LoaderFunctionArgs) {
-  const publicId = parsePublicId(params.publicId)
+  const publicId = parseReviewPublicId(params.publicId)
   if (publicId === null) {
     throw new Response('Nederīga perēkļa saite.', { status: 400 })
   }
@@ -14,7 +14,7 @@ export async function loadReview({ request, params }: LoaderFunctionArgs) {
     return replace(canonicalPath)
   }
 
-  return getReviewByPublicId(publicId, request.signal)
+  return reviewsApi.getReviewByPublicId(publicId, request.signal)
 }
 
 export function rejectUnknownReviewPath() {

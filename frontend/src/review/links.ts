@@ -2,7 +2,7 @@ export function reviewPath(publicId: string) {
   return '/' + publicId
 }
 
-export function parsePublicId(value: string | undefined): string | null {
+export function parseReviewPublicId(value: string | undefined): string | null {
   if (value === undefined) {
     return null
   }

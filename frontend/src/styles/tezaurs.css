@@ -1,0 +1,91 @@
+.tezaurs-dropdown-control, .tezaurs-dropdown-menu {
+  border: 1px solid #aaa;
+  background: white;
+}
+
+.tezaurs-dropdown-toggle {
+  display: flex;
+  justify-content: space-between;
+  width: 100%;
+  border: 0;
+  background: white;
+  text-align: left;
+  padding: 6px;
+}
+
+.tezaurs-dropdown-menu {
+  position: static;
+  max-height: min(60vh, 500px);
+  overflow: auto;
+  scrollbar-gutter: stable;
+}
+
+.tezaurs-dropdown-options { display: grid; }
+.tezaurs-dropdown-special {
+  position: sticky;
+  bottom: 0;
+  z-index: 1;
+  width: 100%;
+  border: 0;
+  border-top: 1px solid #ccc;
+  background: white;
+  text-align: left;
+  padding: 6px;
+}
+
+.tezaurs-option, .tezaurs-check .tezaurs-dropdown-control {
+  display: flex;
+  align-items: center;
+}
+
+.tezaurs-option button, .tezaurs-check .tezaurs-dropdown-toggle {
+  flex: 1;
+  min-width: 0;
+}
+
+.tezaurs-option-label {
+  display: flex;
+  align-items: baseline;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+
+.tezaurs-sense-preview {
+  list-style: none;
+  margin: 0 6px 8px;
+  padding: 0;
+  font-size: .875rem;
+}
+
+.tezaurs-sense-preview .tezaurs-sense-preview {
+  margin: 0;
+  padding-left: 16px;
+}
+
+.tezaurs-entry-link {
+  flex-shrink: 0;
+  padding: 6px 10px;
+  text-decoration: none;
+}
+
+.tezaurs-entry-link:hover, .tezaurs-entry-link:focus { text-decoration: none; }
+
+.tezaurs-dropdown-options button {
+  border: 0;
+  background: white;
+  text-align: left;
+  padding: 6px;
+}
+
+.tezaurs-dropdown-options button:hover,
+.tezaurs-dropdown-options button:focus,
+.tezaurs-dropdown-special:hover,
+.tezaurs-dropdown-special:focus-visible { background: #eee; }
+
+.tezaurs-combobox-search, .tezaurs-dropdown-preview { padding: 8px; }
+
+.tezaurs-dropdown-toggle:disabled {
+  background: #f5f5f5;
+  color: #777;
+  cursor: default;
+}

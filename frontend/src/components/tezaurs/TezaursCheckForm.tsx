@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent, type SyntheticEvent } from 'react'
-import { getTezaursCandidates } from '../../api/client'
+import * as tezaursApi from '../../api/tezaurs'
 import type { TezaursEntryCandidate, ReviewType, ReviewStatus, SaveReviewType } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { TezaursEntryLink } from './TezaursEntryLink'
@@ -19,7 +19,7 @@ type Props = {
 
 const NOT_FOUND = 'not-found'
 
-function initialSelection(reviewType: ReviewType, matchedEntryId: number | null) {
+function getInitialEntrySelection(reviewType: ReviewType, matchedEntryId: number | null) {
   if (reviewType === 'ENTRY') {
     return NOT_FOUND
   }
@@ -40,7 +40,7 @@ export function TezaursCheckForm({
   const [candidates, setCandidates] = useState<TezaursEntryCandidate[]>([])
   const loading = entryLoading && matchedEntryId !== null
   const [serverError, setServerError] = useState('')
-  const [selection, setSelection] = useState(() => initialSelection(reviewType, matchedEntryId))
+  const [selection, setSelection] = useState(() => getInitialEntrySelection(reviewType, matchedEntryId))
   const [customSelection, setCustomSelection] = useState<TezaursEntryCandidate | null>(null)
   const [dropdownOpen, setDropdownOpen] = useState(false)
   const [query, setQuery] = useState(reviewedTerm)
@@ -80,21 +80,21 @@ export function TezaursCheckForm({
       return
     }
 
-    let requestIsOutdated = false
+    const controller = new AbortController()
     async function searchEntries() {
       try {
-        const loaded = await getTezaursCandidates(term)
-        if (!requestIsOutdated) {
+        const loaded = await tezaursApi.searchEntries(term, controller.signal)
+        if (!controller.signal.aborted) {
           setCandidates(loaded)
         }
       } catch (cause) {
-        if (!requestIsOutdated) {
+        if (!controller.signal.aborted) {
           setSearchError(cause instanceof Error
             ? cause.message
             : 'Neizdevās pārbaudīt Tēzauru.')
         }
       } finally {
-        if (!requestIsOutdated) {
+        if (!controller.signal.aborted) {
           setSearching(false)
         }
       }
@@ -104,8 +104,8 @@ export function TezaursCheckForm({
     const timeout = window.setTimeout(searchEntries, searchDelay)
 
     return () => {
-      requestIsOutdated = true
       window.clearTimeout(timeout)
+      controller.abort()
     }
   }, [dropdownOpen, query, reviewedTerm])
 
@@ -136,7 +136,7 @@ export function TezaursCheckForm({
     setSearching(false)
   }
 
-  function toggleDropdown() {
+  function handleDropdownToggle() {
     if (dropdownOpen) {
       closeDropdown()
     } else {
@@ -144,13 +144,13 @@ export function TezaursCheckForm({
     }
   }
 
-  function closeDropdownOnEscape(event: KeyboardEvent<HTMLDivElement>) {
+  function handleDropdownKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
       closeDropdown()
     }
   }
 
-  function toggleSection(event: SyntheticEvent<HTMLDetailsElement>) {
+  function handleSectionToggle(event: SyntheticEvent<HTMLDetailsElement>) {
     const isOpen = event.currentTarget.open
     setExpanded(isOpen)
     if (!isOpen) {
@@ -163,13 +163,13 @@ export function TezaursCheckForm({
     setServerError('')
   }
 
-  function closeDropdownOnBlur(event: FocusEvent<HTMLDivElement>) {
+  function handleDropdownBlur(event: FocusEvent<HTMLDivElement>) {
     if (event.relatedTarget && !event.currentTarget.contains(event.relatedTarget)) {
       closeDropdown()
     }
   }
 
-  function changeQuery(event: ChangeEvent<HTMLInputElement>) {
+  function handleQueryChange(event: ChangeEvent<HTMLInputElement>) {
     const value = event.target.value
     setQuery(value)
     setCandidates([])
@@ -177,7 +177,7 @@ export function TezaursCheckForm({
     setSearching(value.trim() !== '')
   }
 
-  function chooseCandidate(candidate: TezaursEntryCandidate) {
+  function selectEntryCandidate(candidate: TezaursEntryCandidate) {
     if (candidate.id !== selectedEntryId) {
       setSelectedMeaningExists(null)
     }
@@ -186,7 +186,7 @@ export function TezaursCheckForm({
     closeDropdown()
   }
 
-  function chooseNotFound() {
+  function selectNoMatchingEntry() {
     closeDropdown()
     if (reviewType === 'ENTRY' && selection === NOT_FOUND) {
       return
@@ -194,7 +194,7 @@ export function TezaursCheckForm({
     saveSelection({ type: 'ENTRY', matchedEntryId: null })
   }
 
-  function chooseMeaning(meaningExists: boolean) {
+  function selectMeaningMatch(meaningExists: boolean) {
     if (!meaningExists) {
       if (reviewType === 'SENSE' && selectedEntryId === matchedEntryId && savedMeaningExists === false) {
         return
@@ -228,7 +228,7 @@ export function TezaursCheckForm({
     }
   }
 
-  function confirmCheck() {
+  function handleConfirm() {
     saveSelection({ type: 'SENSE', matchedEntryId: selectedEntryId, meaningAlreadyExists: true })
   }
 
@@ -239,11 +239,14 @@ export function TezaursCheckForm({
 
   return (
     <section className={`tezaurs-check review-section${expanded ? ' is-open' : ''}`}>
-      <details open={expanded} onToggle={toggleSection}>
-        <summary className={!expanded && confirmed && (readOnly || !hasChanges) ? 'section-title confirmed' : 'section-title'}
-          aria-disabled={!canCollapse} onClick={(event) => {
+      <details open={expanded} onToggle={handleSectionToggle}>
+        <summary
+          className={!expanded && confirmed && (readOnly || !hasChanges) ? 'section-title confirmed' : 'section-title'}
+          aria-disabled={!canCollapse}
+          onClick={(event) => {
             if (!canCollapse) event.preventDefault()
-          }}>
+          }}
+        >
           2. Pārbaude Tēzaurā
         </summary>
 
@@ -255,8 +258,8 @@ export function TezaursCheckForm({
           <div
             className="tezaurs-dropdown"
             ref={dropdownRef}
-            onBlur={closeDropdownOnBlur}
-            onKeyDown={closeDropdownOnEscape}
+            onBlur={handleDropdownBlur}
+            onKeyDown={handleDropdownKeyDown}
           >
             <div className="tezaurs-dropdown-control">
               <button
@@ -264,7 +267,7 @@ export function TezaursCheckForm({
                 aria-label="Tēzaura šķirklis"
                 className="tezaurs-dropdown-toggle"
                 disabled={loading || saving}
-                onClick={toggleDropdown}
+                onClick={handleDropdownToggle}
                 type="button"
               >
                 <span className="tezaurs-option-label">
@@ -283,7 +286,13 @@ export function TezaursCheckForm({
                 <div className="tezaurs-combobox-search">
                   <label>
                     Meklēt šķirkli
-                    <input className="form-control form-control-sm" autoFocus onChange={changeQuery} type="search" value={query} />
+                    <input
+                      className="form-control form-control-sm"
+                      autoFocus
+                      onChange={handleQueryChange}
+                      type="search"
+                      value={query}
+                    />
                   </label>
 
                   {searching && <small>Meklē...</small>}
@@ -296,8 +305,12 @@ export function TezaursCheckForm({
                   {displayedCandidates.map((candidate) => (
                     <div key={candidate.id}>
                       <div className="tezaurs-option">
-                        <button aria-pressed={candidate.id === selectedEntryId} disabled={saving}
-                          onClick={() => chooseCandidate(candidate)} type="button">
+                        <button
+                          aria-pressed={candidate.id === selectedEntryId}
+                          disabled={saving}
+                          onClick={() => selectEntryCandidate(candidate)}
+                          type="button"
+                        >
                           <span className="tezaurs-option-label">
                             <strong>{candidate.heading}</strong>
                             <small>{candidate.humanKey}</small>
@@ -313,7 +326,7 @@ export function TezaursCheckForm({
                   aria-pressed={selection === NOT_FOUND}
                   className="tezaurs-dropdown-special"
                   disabled={saving}
-                  onClick={chooseNotFound}
+                  onClick={selectNoMatchingEntry}
                   type="button"
                 >
                   Šķirkļa nav Tēzaurā
@@ -328,12 +341,22 @@ export function TezaursCheckForm({
                 Vai iesniegtā nozīme jau ir šķirklī “{selectedCandidate.heading}”?
               </strong></p>
               <div className="tezaurs-answer-actions">
-                <button className="btn btn-sm btn-outline-secondary" aria-pressed={selectedMeaningExists === true} disabled={saving}
-                  onClick={() => chooseMeaning(true)} type="button">
+                <button
+                  className="btn btn-sm btn-outline-secondary"
+                  aria-pressed={selectedMeaningExists === true}
+                  disabled={saving}
+                  onClick={() => selectMeaningMatch(true)}
+                  type="button"
+                >
                   Jā, nozīme jau ir
                 </button>
-                <button className="btn btn-sm btn-outline-secondary" aria-pressed={selectedMeaningExists === false} disabled={saving}
-                  onClick={() => chooseMeaning(false)} type="button">
+                <button
+                  className="btn btn-sm btn-outline-secondary"
+                  aria-pressed={selectedMeaningExists === false}
+                  disabled={saving}
+                  onClick={() => selectMeaningMatch(false)}
+                  type="button"
+                >
                   Nē, tā ir jauna nozīme
                 </button>
               </div>
@@ -347,7 +370,7 @@ export function TezaursCheckForm({
           message=""
           busy={saving}
           error={serverError}
-          onConfirm={() => confirmCheck()}
+          onConfirm={() => handleConfirm()}
           onCancel={cancelConfirmation}
         >
           <p>{confirmationMessage}</p>

@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react'
-import { getSavedExamplePage, getSenseExamplesPage } from '../../api/client'
+import * as examplesApi from '../../api/examples'
+import * as sensesApi from '../../api/senses'
 import type { Example, SavedExamplePage } from '../../api/types'
 import { EditButton } from '../shared/EditButton'
 import { Pagination } from '../shared/Pagination'
@@ -50,8 +51,8 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
       let error = ''
       try {
         result = senseId
-          ? await getSenseExamplesPage(reviewId, senseId, requestedPage, PAGE_SIZE, approvedOnly, controller.signal)
-          : await getSavedExamplePage(reviewId, requestedPage, PAGE_SIZE, { unassigned: true }, controller.signal)
+          ? await sensesApi.getSenseExamplesPage(reviewId, senseId, requestedPage, PAGE_SIZE, approvedOnly, controller.signal)
+          : await examplesApi.getExamplesPage(reviewId, requestedPage, PAGE_SIZE, { unassigned: true }, controller.signal)
       } catch (cause) {
         error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt piemērus.'
       }
@@ -64,37 +65,65 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
     return () => controller.abort()
   }, [active, reviewId, senseId, approvedOnly, filterKey, examplesVersion, requestedPage])
 
-  function changePage(nextPage: number) {
+  function handlePageChange(nextPage: number) {
     setRequestedPage(nextPage)
     listRef.current?.scrollTo({ top: 0 })
   }
 
   return <>
     {canApprove && <label className="sense-examples-filter">
-      <input type="checkbox" checked={approvedOnly} disabled={busy}
-        onChange={(event) => { setApprovedOnly(event.target.checked); changePage(0) }} />
+      <input
+        type="checkbox"
+        checked={approvedOnly}
+        disabled={busy}
+        onChange={(event) => { setApprovedOnly(event.target.checked); handlePageChange(0) }}
+      />
         Apstiprinātie ({result?.approvedTotal ?? '…'})
     </label>}
-    <div className="example-scroll sense-dialog-examples" ref={listRef}
-      role="region" aria-label="Nozīmes piemēri" tabIndex={0}>
+    <div
+      className="example-scroll sense-dialog-examples"
+      ref={listRef}
+      role="region"
+      aria-label="Nozīmes piemēri"
+      tabIndex={0}
+    >
       {loading && <p className="muted">Ielādē piemērus...</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {!loading && !error && result?.items.length === 0 && <p className="muted">
         {approvedOnly ? 'Nav apstiprinātu piemēru.' : 'Piemēri nav piesaistīti.'}
       </p>}
-      {result?.items.map((example) => <article className={canApprove ? 'usage-example sense-example' : 'usage-example'} key={example.id}>
-        {canApprove && <SideToggle color="green" selected={example.approved} disabled={disabled || !editable}
+      {result?.items.map((example) => <article
+        className={canApprove ? 'usage-example sense-example' : 'usage-example'}
+        key={example.id}
+      >
+        {canApprove && <SideToggle
+          color="green"
+          selected={example.approved}
+          disabled={disabled || !editable}
           label={example.approved ? 'Atcelt piemēra apstiprinājumu' : 'Apstiprināt piemēru melnrakstam'}
-          onToggle={() => onApprovalChange(example, !example.approved)} />}
+          onToggle={() => onApprovalChange(example, !example.approved)}
+        />}
         <p><ExampleText example={example} /></p>
         <div className="sense-example-actions">
-          <UsageSourceLink label={example.sourceLabel} url={example.sourceUrl ?? example.url}
-            originalSource={example.sourceUrl !== null} />
-          <EditButton label="Pārvietot piemēru" disabled={disabled || !editable} onClick={() => onEdit(example)} />
+          <UsageSourceLink
+            label={example.sourceLabel}
+            url={example.sourceUrl ?? example.url}
+            originalSource={example.sourceUrl !== null}
+          />
+          <EditButton
+            label="Pārvietot piemēru"
+            disabled={disabled || !editable}
+            onClick={() => onEdit(example)}
+          />
         </div>
       </article>)}
     </div>
-    <Pagination page={result?.page ?? 0} totalPages={result?.totalPages ?? 0} disabled={disabled}
-      label="Nozīmes piemēru lapošana" onPageChange={changePage} />
+    <Pagination
+      page={result?.page ?? 0}
+      totalPages={result?.totalPages ?? 0}
+      disabled={disabled}
+      label="Nozīmes piemēru lapošana"
+      onPageChange={handlePageChange}
+    />
   </>
 }

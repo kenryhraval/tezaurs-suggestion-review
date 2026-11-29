@@ -1,4 +1,7 @@
 import { Fragment } from 'react'
+import chevronLeft from '../../assets/icons/chevron-left.svg'
+import chevronRight from '../../assets/icons/chevron-right.svg'
+import { Icon } from './Icon'
 
 type Props = {
   page: number
@@ -32,12 +35,15 @@ export function Pagination({ page, totalPages, disabled = false, label = 'Lapoš
     <nav className="page-navigation" aria-label={label}>
       <ul className="pagination pagination-sm">
         <li className={disabled || page === 0 ? 'page-item disabled' : 'page-item'}>
-          <button className="page-link" type="button" title="Iepriekšējā lapa" aria-label="Iepriekšējā lapa"
-            disabled={disabled || page === 0} onClick={() => onPageChange(page - 1)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m14 6-6 6 6 6" />
-            </svg>
+          <button
+            className="page-link"
+            type="button"
+            title="Iepriekšējā lapa"
+            aria-label="Iepriekšējā lapa"
+            disabled={disabled || page === 0}
+            onClick={() => onPageChange(page - 1)}
+          >
+            <Icon src={chevronLeft} large />
           </button>
         </li>
         {visiblePages.map((pageNumber, index) => (
@@ -46,21 +52,29 @@ export function Pagination({ page, totalPages, disabled = false, label = 'Lapoš
               <li className="page-item disabled" aria-hidden="true"><span className="page-link">…</span></li>
             )}
             <li className={pageNumber === page ? 'page-item active' : 'page-item'}>
-              <button className="page-link" type="button" aria-label={`${pageNumber + 1}. lapa`}
+              <button
+                className="page-link"
+                type="button"
+                aria-label={`${pageNumber + 1}. lapa`}
                 aria-current={pageNumber === page ? 'page' : undefined}
-                disabled={disabled || pageNumber === page} onClick={() => onPageChange(pageNumber)}>
+                disabled={disabled || pageNumber === page}
+                onClick={() => onPageChange(pageNumber)}
+              >
                 {pageNumber + 1}
               </button>
             </li>
           </Fragment>
         ))}
         <li className={disabled || page + 1 >= totalPages ? 'page-item disabled' : 'page-item'}>
-          <button className="page-link" type="button" title="Nākamā lapa" aria-label="Nākamā lapa"
-            disabled={disabled || page + 1 >= totalPages} onClick={() => onPageChange(page + 1)}>
-            <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-              strokeWidth="1.75" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-              <path d="m10 6 6 6-6 6" />
-            </svg>
+          <button
+            className="page-link"
+            type="button"
+            title="Nākamā lapa"
+            aria-label="Nākamā lapa"
+            disabled={disabled || page + 1 >= totalPages}
+            onClick={() => onPageChange(page + 1)}
+          >
+            <Icon src={chevronRight} large />
           </button>
         </li>
       </ul>

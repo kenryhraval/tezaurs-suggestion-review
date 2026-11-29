@@ -43,7 +43,7 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
   if (!sense) title = showingUnassignedExamples ? 'Nepiesaistītie piemēri' : 'Pievienot nozīmi'
   if (existing) title = 'Esoša nozīme Tēzaurā'
 
-  function changeTabWithKeyboard(event: KeyboardEvent<HTMLButtonElement>) {
+  function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     let nextTab: 'sense' | 'examples'
     if (event.key === 'ArrowLeft' || event.key === 'Home') {
       nextTab = 'sense'
@@ -57,7 +57,7 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
     document.getElementById(`${tabsId}-${nextTab}`)?.focus()
   }
 
-  async function saveChange(action: () => Promise<void>) {
+  async function runAction(action: () => Promise<void>) {
     if (busy) return
     setSaving(true)
     setError('')
@@ -70,7 +70,7 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
     }
   }
 
-  async function saveSenseDetails() {
+  async function saveSense() {
     if (!gloss.trim()) {
       setError('Norādiet skaidrojumu.')
       return
@@ -79,52 +79,88 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
     setGloss(gloss.trim())
   }
 
-  function saveExampleApproval(example: Example, approved: boolean) {
-    return saveChange(() => onUpdateExample(example.id, example.senseId, approved))
+  function handleApprovalChange(example: Example, approved: boolean) {
+    return runAction(() => onUpdateExample(example.id, example.senseId, approved))
   }
 
-  function deleteSense() {
-    return saveChange(async () => {
+  function handleDelete() {
+    return runAction(async () => {
       await onDelete()
       onClose()
     })
   }
 
-  function mergeSense() {
+  function handleMerge() {
     if (!mergeTarget) return
-    return saveChange(async () => {
+    return runAction(async () => {
       await onMerge(mergeTarget.id)
       onClose()
     })
   }
 
-  async function moveExample(senseId: string | null, approved: boolean) {
+  async function handleSaveExample(senseId: string | null, approved: boolean) {
     if (!editingExample) return
     await onUpdateExample(editingExample.id, senseId, approved)
     setEditingExample(null)
   }
 
-  return <Dialog title={title} busy={busy} size={sense !== null || showingUnassignedExamples ? 'wide' : undefined}
-    onCancel={onClose}>
+  return <Dialog
+    title={title}
+    busy={busy}
+    size={sense !== null || showingUnassignedExamples ? 'wide' : undefined}
+    onCancel={onClose}
+  >
     {sense && <div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
-      <button type="button" role="tab" id={`${tabsId}-sense`} aria-controls={`${tabsId}-sense-panel`}
-        aria-selected={tab === 'sense'} tabIndex={tab === 'sense' ? 0 : -1} disabled={busy}
-        onClick={() => setTab('sense')} onKeyDown={changeTabWithKeyboard}>Nozīme</button>
-      <button type="button" role="tab" id={`${tabsId}-examples`} aria-controls={`${tabsId}-examples-panel`}
-        aria-selected={tab === 'examples'} tabIndex={tab === 'examples' ? 0 : -1} disabled={busy}
-        onClick={() => setTab('examples')} onKeyDown={changeTabWithKeyboard}>Piemēri ({exampleCount ?? '…'})</button>
+      <button
+        type="button"
+        role="tab"
+        id={`${tabsId}-sense`}
+        aria-controls={`${tabsId}-sense-panel`}
+        aria-selected={tab === 'sense'}
+        tabIndex={tab === 'sense' ? 0 : -1}
+        disabled={busy}
+        onClick={() => setTab('sense')}
+        onKeyDown={handleTabKeyDown}
+      >Nozīme</button>
+      <button
+        type="button"
+        role="tab"
+        id={`${tabsId}-examples`}
+        aria-controls={`${tabsId}-examples-panel`}
+        aria-selected={tab === 'examples'}
+        tabIndex={tab === 'examples' ? 0 : -1}
+        disabled={busy}
+        onClick={() => setTab('examples')}
+        onKeyDown={handleTabKeyDown}
+      >Piemēri ({exampleCount ?? '…'})</button>
     </div>}
-    {!showingUnassignedExamples && <div id={`${tabsId}-sense-panel`} role={sense ? 'tabpanel' : undefined}
-      aria-labelledby={sense ? `${tabsId}-sense` : undefined} hidden={tab !== 'sense'}>
+    {!showingUnassignedExamples && <div
+      id={`${tabsId}-sense-panel`}
+      role={sense ? 'tabpanel' : undefined}
+      aria-labelledby={sense ? `${tabsId}-sense` : undefined}
+      hidden={tab !== 'sense'}
+    >
       <label className="sense-dialog-gloss">
         Skaidrojums
-        <textarea className="form-control form-control-sm" rows={4} maxLength={10000} autoFocus={initialTab === 'sense'}
-          readOnly={existing || !editable} disabled={busy} value={gloss} onChange={(event) => setGloss(event.target.value)} />
+        <textarea
+          className="form-control form-control-sm"
+          rows={4}
+          maxLength={10000}
+          autoFocus={initialTab === 'sense'}
+          readOnly={existing || !editable}
+          disabled={busy}
+          value={gloss}
+          onChange={(event) => setGloss(event.target.value)}
+        />
       </label>
       {!existing && (parentOptions.length > 0 || parentSenseId) && <label>
         Virsnozīme
-        <select className="custom-select custom-select-sm" value={parentSenseId} disabled={busy || !editable}
-          onChange={(event) => setParentSenseId(event.target.value)}>
+        <select
+          className="custom-select custom-select-sm"
+          value={parentSenseId}
+          disabled={busy || !editable}
+          onChange={(event) => setParentSenseId(event.target.value)}
+        >
           <option value="">Nav – patstāvīga nozīme</option>
           {parentOptions.map((parent) => <option key={parent.id} value={parent.id}>
             {parent.existingSenseId !== null ? 'Tēzaurā: ' : ''}{parent.gloss}
@@ -134,9 +170,12 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
       {sense && !existing && <div className="sense-additional-fields">
         <label>
           Apvienot ar citu nozīmi
-          <select className="custom-select custom-select-sm" value={mergeTargetId ?? ''}
+          <select
+            className="custom-select custom-select-sm"
+            value={mergeTargetId ?? ''}
             disabled={busy || !editable || mergeTargets.length === 0}
-            onChange={(event) => { setError(''); setMergeTargetId(event.target.value) }}>
+            onChange={(event) => { setError(''); setMergeTargetId(event.target.value) }}
+          >
             <option value="" disabled>Izvēlieties nozīmi</option>
             {mergeTargets.map((target) => <option key={target.id} value={target.id}>
               {target.existingSenseId !== null ? 'Tēzaurā: ' : ''}{target.gloss}
@@ -145,31 +184,60 @@ export function SenseDialog({ reviewId, examplesVersion, exampleCount, sense, se
         </label>
       </div>}
     </div>}
-    {(sense || showingUnassignedExamples) && <div id={`${tabsId}-examples-panel`} role={sense ? 'tabpanel' : undefined}
-      aria-labelledby={sense ? `${tabsId}-examples` : undefined} hidden={tab !== 'examples'}>
-      <SenseExamples reviewId={reviewId} examplesVersion={examplesVersion} senseId={sense?.id}
+    {(sense || showingUnassignedExamples) && <div
+      id={`${tabsId}-examples-panel`}
+      role={sense ? 'tabpanel' : undefined}
+      aria-labelledby={sense ? `${tabsId}-examples` : undefined}
+      hidden={tab !== 'examples'}
+    >
+      <SenseExamples
+        reviewId={reviewId}
+        examplesVersion={examplesVersion}
+        senseId={sense?.id}
         active={tab === 'examples'}
-        busy={busy} editable={editable} canApprove={sense !== null && !existing}
-        onApprovalChange={saveExampleApproval} onEdit={setEditingExample} />
+        busy={busy}
+        editable={editable}
+        canApprove={sense !== null && !existing}
+        onApprovalChange={handleApprovalChange}
+        onEdit={setEditingExample}
+      />
     </div>}
     {error && !confirmingDeletion && !mergeTarget && <p className="error" role="alert">{error}</p>}
     <div className="modal-footer">
-      {tab === 'sense' && sense && !existing && <button className="btn btn-sm dialog-destructive-action"
-        type="button" disabled={busy || !editable}
-        onClick={() => { setError(''); setConfirmingDeletion(true) }}>Dzēst</button>}
+      {tab === 'sense' && sense && !existing && <button
+        className="btn btn-sm dialog-destructive-action"
+        type="button"
+        disabled={busy || !editable}
+        onClick={() => { setError(''); setConfirmingDeletion(true) }}
+      >Dzēst</button>}
       <button type="button" className="btn btn-sm btn-light border" disabled={busy} onClick={onClose}>Aizvērt</button>
-      {tab === 'sense' && !existing && !showingUnassignedExamples && <button type="button" className="btn btn-sm dialog-primary-action" disabled={busy || !editable}
-        onClick={() => saveChange(saveSenseDetails)}>Saglabāt</button>}
+      {tab === 'sense' && !existing && !showingUnassignedExamples && <button
+        type="button"
+        className="btn btn-sm dialog-primary-action"
+        disabled={busy || !editable}
+        onClick={() => runAction(saveSense)}
+      >Saglabāt</button>}
     </div>
-    {confirmingDeletion && <ConfirmationDialog destructive busy={saving} error={error}
+    {confirmingDeletion && <ConfirmationDialog
+      busy={saving}
+      error={error}
       message="Nozīme tiks dzēsta. Tās piemēri saglabāsies kā nepiesaistīti, un to apstiprinājumi tiks atcelti."
-      onConfirm={deleteSense}
-      onCancel={() => { setConfirmingDeletion(false); setError('') }} />}
-    {mergeTarget && <ConfirmationDialog destructive title="Apvienot nozīmes" busy={saving} error={error}
+      onConfirm={handleDelete}
+      onCancel={() => { setConfirmingDeletion(false); setError('') }}
+    />}
+    {mergeTarget && <ConfirmationDialog
+      title="Apvienot nozīmes"
+      busy={saving}
+      error={error}
       message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri un apakšnozīmes tiks pārvietoti; pārvietotie piemēri būs jāapstiprina no jauna. Mērķa skaidrojums, pazīmes un apstiprinājums paliks nemainīti.`}
-      onConfirm={mergeSense}
-      onCancel={() => { setMergeTargetId(null); setError('') }} />}
-    {editingExample && <ExampleEditDialog example={editingExample} senses={senses}
-      onSave={moveExample} onClose={() => setEditingExample(null)} />}
+      onConfirm={handleMerge}
+      onCancel={() => { setMergeTargetId(null); setError('') }}
+    />}
+    {editingExample && <ExampleEditDialog
+      example={editingExample}
+      senses={senses}
+      onSave={handleSaveExample}
+      onClose={() => setEditingExample(null)}
+    />}
   </Dialog>
 }

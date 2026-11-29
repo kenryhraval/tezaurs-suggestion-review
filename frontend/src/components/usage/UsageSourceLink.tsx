@@ -11,7 +11,14 @@ export function UsageSourceLink({ label, url, originalSource }: Props) {
 
   return <small className="usage-source">
     <span>{label}</span>{' '}
-    <a className="icon-button" href={url} target="_blank" rel="noreferrer" title={linkTitle} aria-label={linkTitle}>
+    <a
+      className="icon-button"
+      href={url}
+      target="_blank"
+      rel="noreferrer"
+      title={linkTitle}
+      aria-label={linkTitle}
+    >
       <LinkIcon />
     </a>
   </small>

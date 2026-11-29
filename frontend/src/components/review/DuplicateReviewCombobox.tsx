@@ -1,5 +1,5 @@
 import { useEffect, useState, type ChangeEvent, type FocusEvent, type KeyboardEvent } from 'react'
-import { getDuplicateReviewCandidates } from '../../api/client'
+import * as reviewsApi from '../../api/reviews'
 import { reviewStatusLabels } from '../../review/statuses'
 import type { DuplicateReviewCandidate, Review } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
@@ -24,21 +24,21 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
       return
     }
 
-    let requestIsOutdated = false
+    const controller = new AbortController()
     async function searchDuplicateReviews() {
       try {
-        const loaded = await getDuplicateReviewCandidates(term, currentReview.id)
-        if (!requestIsOutdated) {
+        const loaded = await reviewsApi.getDuplicateReviewCandidates(term, currentReview.id, controller.signal)
+        if (!controller.signal.aborted) {
           setCandidates(loaded)
         }
       } catch (cause) {
-        if (!requestIsOutdated) {
+        if (!controller.signal.aborted) {
           setError(cause instanceof Error
             ? cause.message
             : 'Neizdevās meklēt dublikātus')
         }
       } finally {
-        if (!requestIsOutdated) {
+        if (!controller.signal.aborted) {
           setSearching(false)
         }
       }
@@ -47,8 +47,8 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
     const timeout = window.setTimeout(searchDuplicateReviews, 300)
 
     return () => {
-      requestIsOutdated = true
       window.clearTimeout(timeout)
+      controller.abort()
     }
   }, [open, query, currentReview.id])
 
@@ -65,7 +65,7 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
     setSearching(false)
   }
 
-  function toggleDropdown() {
+  function handleDropdownToggle() {
     if (open) {
       closeDropdown()
     } else {
@@ -73,7 +73,7 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
     }
   }
 
-  function closeOnEscape(event: KeyboardEvent<HTMLDivElement>) {
+  function handleDropdownKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.key === 'Escape') {
       closeDropdown()
     }
@@ -84,13 +84,13 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
     setError('')
   }
 
-  function closeOnBlur(event: FocusEvent<HTMLDivElement>) {
+  function handleDropdownBlur(event: FocusEvent<HTMLDivElement>) {
     if (!event.currentTarget.contains(event.relatedTarget)) {
       closeDropdown()
     }
   }
 
-  function changeQuery(event: ChangeEvent<HTMLInputElement>) {
+  function handleQueryChange(event: ChangeEvent<HTMLInputElement>) {
     const value = event.target.value
     setQuery(value)
     setCandidates([])
@@ -98,13 +98,13 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
     setSearching(value.trim().length >= 2)
   }
 
-  function choose(candidate: DuplicateReviewCandidate) {
+  function selectDuplicateCandidate(candidate: DuplicateReviewCandidate) {
     setError('')
     closeDropdown()
     setConfirmation(candidate)
   }
 
-  async function confirmDuplicate() {
+  async function handleMerge() {
     if (!confirmation || saving) {
       return
     }
@@ -131,15 +131,15 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
   return (
     <div
       className="tezaurs-dropdown duplicate-review-dropdown"
-      onBlur={closeOnBlur}
-      onKeyDown={closeOnEscape}
+      onBlur={handleDropdownBlur}
+      onKeyDown={handleDropdownKeyDown}
     >
       <div className="tezaurs-dropdown-control">
         <button
           aria-expanded={open}
           className="tezaurs-dropdown-toggle"
           disabled={saving}
-          onClick={toggleDropdown}
+          onClick={handleDropdownToggle}
           type="button"
         >
           <span className="tezaurs-option-label">
@@ -154,7 +154,13 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
           <div className="tezaurs-combobox-search">
             <label>
               Meklēt esošu perēkli
-              <input className="form-control form-control-sm" autoFocus onChange={changeQuery} type="search" value={query} />
+              <input
+                className="form-control form-control-sm"
+                autoFocus
+                onChange={handleQueryChange}
+                type="search"
+                value={query}
+              />
             </label>
             {term.length === 1 && <small>Ievadiet vēl vienu burtu</small>}
             {searching && <small>Meklē...</small>}
@@ -166,7 +172,7 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
 
           <div className="tezaurs-dropdown-options">
             {candidates.map((candidate) => (
-              <button key={candidate.id} onClick={() => choose(candidate)} type="button">
+              <button key={candidate.id} onClick={() => selectDuplicateCandidate(candidate)} type="button">
                 <span className="tezaurs-option-label">
                   <strong>{candidate.reviewedTerm}</strong>
                   <small>
@@ -181,11 +187,10 @@ export function DuplicateReviewCombobox({ currentReview, onSelect }: Props) {
       )}
       {confirmation && (
         <ConfirmationDialog
-          destructive
           message={confirmationMessage}
           busy={saving}
           error={error}
-          onConfirm={confirmDuplicate}
+          onConfirm={handleMerge}
           onCancel={() => setConfirmation(null)}
         />
       )}

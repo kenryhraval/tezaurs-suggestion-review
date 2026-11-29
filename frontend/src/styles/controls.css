@@ -1,0 +1,110 @@
+form, .suggestion-filters {
+  display: grid;
+  gap: 8px;
+}
+
+.modal-body label, .entry-draft-section > label, .tezaurs-combobox-search label {
+  display: grid;
+  gap: 8px;
+}
+
+small, .muted, .empty-group { color: #666; }
+.error { color: #b00020; }
+
+.tezaurs-answer-actions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.page-navigation .pagination {
+  flex-wrap: wrap;
+  justify-content: center;
+  margin: 0;
+}
+
+.page-navigation .page-link {
+  min-width: 24px;
+  margin: 0;
+  padding: .25rem .35rem;
+  border: 0;
+  border-radius: 3px;
+  background: transparent;
+  color: #666;
+  text-align: center;
+}
+
+.page-navigation .page-link:hover:not(:disabled) {
+  background: var(--theme-color-lite);
+  color: var(--theme-color-dark);
+}
+
+.page-navigation .page-item.active .page-link {
+  background: #ecd6e3;
+  color: var(--theme-color-dark);
+  font-weight: 600;
+}
+
+.icon-button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  padding: 4px;
+  border: 0;
+  background: transparent;
+  color: inherit;
+  line-height: 1;
+  vertical-align: middle;
+  cursor: pointer;
+}
+
+.icon-button:hover { opacity: 0.7; }
+.svg-icon {
+  display: inline-block;
+  width: 14px;
+  height: 14px;
+  vertical-align: middle;
+  background-color: currentColor;
+  mask-size: contain;
+  mask-repeat: no-repeat;
+  mask-position: center;
+}
+
+.svg-icon-large {
+  width: 18px;
+  height: 18px;
+}
+
+.icon-button:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.icon-button:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+
+summary { cursor: pointer; }
+
+.tezaurs-answer-actions button[aria-pressed="true"] {
+  background: var(--theme-color-lite);
+  color: var(--theme-color-dark);
+  border-color: var(--theme-color-dark);
+}
+
+.sense-text-action, .add-source-button {
+  border: 0;
+  padding: 0;
+  background: none;
+  color: var(--theme-color-dark);
+  font: inherit;
+  cursor: pointer;
+  text-align: left;
+}
+
+.sense-text-action:hover:not(:disabled), .add-source-button:hover:not(:disabled) { text-decoration: underline; }
+.sense-text-action:disabled, .add-source-button:disabled {
+  color: #999;
+  cursor: default;
+}

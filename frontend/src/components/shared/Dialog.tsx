@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type ReactNode, type SyntheticEvent } from 'react'
 
 type Props = {
   title: string
@@ -21,19 +21,30 @@ export function Dialog({ title, busy, size, showCloseButton = false, headerActio
     return () => dialog?.close()
   }, [])
 
+  function handleCancel(event: SyntheticEvent<HTMLDialogElement>) {
+    event.preventDefault()
+    if (!busy) {
+      onCancel()
+    }
+  }
+
   return (
-    <dialog className={dialogClassName}
-      ref={dialogRef} aria-labelledby={titleId} onCancel={(event) => {
-        event.preventDefault()
-        if (!busy) {
-          onCancel()
-        }
-      }}>
+    <dialog
+      className={dialogClassName}
+      ref={dialogRef}
+      aria-labelledby={titleId}
+      onCancel={handleCancel}
+    >
       <div className="modal-content">
         <div className="modal-header">
           <h3 className="modal-title h5" id={titleId} title={size === 'tall' ? title : undefined}>{title}</h3>
-          {showCloseButton && <button className="icon-button dialog-close-button" type="button"
-            aria-label="Aizvērt" disabled={busy} onClick={onCancel}>×</button>}
+          {showCloseButton && <button
+            className="icon-button dialog-close-button"
+            type="button"
+            aria-label="Aizvērt"
+            disabled={busy}
+            onClick={onCancel}
+          >×</button>}
           {headerActions && <div className="dialog-header-actions">{headerActions}</div>}
         </div>
         <div className="modal-body">{children}</div>

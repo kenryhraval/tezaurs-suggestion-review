@@ -50,15 +50,22 @@ export function FlagEditor({ scope, definitions, flags, onChange }: Props) {
         inputText = currentValue.join(' | ')
       }
       return (
-        <input className="form-control form-control-sm" value={inputText} onChange={(event) => updateFlag(flag.name, event.target.value)}
-          placeholder={flag.multiple ? 'Vērtības atdaliet ar |' : 'Vērtība'} />
+        <input
+          className="form-control form-control-sm"
+          value={inputText}
+          onChange={(event) => updateFlag(flag.name, event.target.value)}
+          placeholder={flag.multiple ? 'Vērtības atdaliet ar |' : 'Vērtība'}
+        />
       )
     }
 
     if (!flag.multiple) {
       return (
-        <select className="custom-select custom-select-sm" value={typeof currentValue === 'string' ? currentValue : ''}
-          onChange={(event) => updateFlag(flag.name, event.target.value || null)}>
+        <select
+          className="custom-select custom-select-sm"
+          value={typeof currentValue === 'string' ? currentValue : ''}
+          onChange={(event) => updateFlag(flag.name, event.target.value || null)}
+        >
           <option value="">Izvēlieties</option>
           {flag.values.map((value) => <option key={value} value={value}>{value}</option>)}
         </select>
@@ -67,26 +74,35 @@ export function FlagEditor({ scope, definitions, flags, onChange }: Props) {
 
     const remainingValues = flag.values.filter((value) => !selectedValues.includes(value))
 
-    function addValue(value: string) {
+    function addFlagValue(value: string) {
       if (value) {
         updateFlag(flag.name, [...selectedValues, value])
       }
     }
 
-    function removeValue(value: string) {
+    function removeFlagValue(value: string) {
       const remainingSelections = selectedValues.filter((selectedValue) => selectedValue !== value)
       updateFlag(flag.name, remainingSelections)
     }
 
     return (
       <div>
-        <select className="custom-select custom-select-sm" value="" onChange={(event) => addValue(event.target.value)}>
+        <select
+          className="custom-select custom-select-sm"
+          value=""
+          onChange={(event) => addFlagValue(event.target.value)}
+        >
           <option value="">Pievienot vērtību</option>
           {remainingValues.map((value) => <option key={value} value={value}>{value}</option>)}
         </select>
         <div className="selected-flag-values">
           {selectedValues.map((value) => (
-            <button className="btn btn-sm btn-outline-secondary" key={value} type="button" onClick={() => removeValue(value)}>{value} ×</button>
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              key={value}
+              type="button"
+              onClick={() => removeFlagValue(value)}
+            >{value} ×</button>
           ))}
         </div>
       </div>
@@ -97,7 +113,11 @@ export function FlagEditor({ scope, definitions, flags, onChange }: Props) {
     <div className="flag-editor">
       <label>
         Pazīmes
-        <select className="custom-select custom-select-sm" value="" onChange={(event) => addFlag(event.target.value)}>
+        <select
+          className="custom-select custom-select-sm"
+          value=""
+          onChange={(event) => addFlag(event.target.value)}
+        >
           <option value="">Pievienot pazīmi</option>
           {unselectedFlags.map((flag) => (
             <option key={flag.name} value={flag.name}>{flag.label}</option>
@@ -109,7 +129,11 @@ export function FlagEditor({ scope, definitions, flags, onChange }: Props) {
         <div className="flag-row" key={flag.name} title={flag.description ?? undefined}>
           <span>{flag.label}</span>
           {renderFlagInput(flag)}
-          <button className="btn btn-sm btn-outline-secondary" type="button" onClick={() => removeFlag(flag.name)}>Noņemt</button>
+          <button
+            className="btn btn-sm btn-outline-secondary"
+            type="button"
+            onClick={() => removeFlag(flag.name)}
+          >Noņemt</button>
         </div>
       ))}
     </div>

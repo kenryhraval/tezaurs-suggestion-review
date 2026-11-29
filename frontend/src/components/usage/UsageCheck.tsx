@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from 'react'
-import { deleteExamplesBySource, deleteExample, saveExample, selectCorpusExamples } from '../../api/client'
+import * as examplesApi from '../../api/examples'
 import type { Review, SaveExample, SelectCorpusExamples, UsageDecision } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { CorpusSearch } from './CorpusSearch'
@@ -36,24 +36,24 @@ export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDe
   const expanded = expandedByUser || !canCollapse
   const decided = needsUsageDecision ? usageDecision !== null : hasSavedExamples
 
-  async function addExample(request: SaveExample) {
+  async function handleSaveExample(request: SaveExample) {
     setSaving(true)
     setError('')
     try {
-      await saveExample(review.id, request)
+      await examplesApi.saveExample(review.id, request)
       onExamplesChanged()
     } finally {
       setSaving(false)
     }
   }
 
-  async function addExternalExample(event: FormEvent<HTMLFormElement>) {
+  async function handleSaveExternalExample(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const form = event.currentTarget
     const data = new FormData(form)
     setError('')
     try {
-      await addExample({
+      await handleSaveExample({
         source: 'EXTERNAL',
         corpus: null,
         tokenNumber: null,
@@ -69,18 +69,18 @@ export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDe
     }
   }
 
-  async function saveCorpusExamples(selection: SelectCorpusExamples) {
+  async function handleSaveCorpusExamples(selection: SelectCorpusExamples) {
     setSaving(true)
     setError('')
     try {
-      await selectCorpusExamples(review.id, selection)
+      await examplesApi.saveCorpusExamples(review.id, selection)
       onExamplesChanged()
     } finally {
       setSaving(false)
     }
   }
 
-  async function saveDecision(decision: UsageDecision) {
+  async function saveUsageDecision(decision: UsageDecision) {
     if (readOnly || saving) {
       return
     }
@@ -97,32 +97,32 @@ export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDe
     }
   }
 
-  function chooseDecision(decision: UsageDecision) {
+  function handleDecisionSelection(decision: UsageDecision) {
     setDecisionDropdownOpen(false)
     setError('')
     if (decision === 'USED') {
-      saveDecision(decision)
+      saveUsageDecision(decision)
     } else {
       setPendingDecision(decision)
     }
   }
 
-  async function removeExample(exampleId: string) {
+  async function handleDeleteExample(exampleId: string) {
     setSaving(true)
     setError('')
     try {
-      await deleteExample(review.id, exampleId)
+      await examplesApi.deleteExample(review.id, exampleId)
       onExamplesChanged()
     } finally {
       setSaving(false)
     }
   }
 
-  async function removeExamplesBySource(corpus: string | null) {
+  async function handleDeleteExamplesBySource(corpus: string | null) {
     setSaving(true)
     setError('')
     try {
-      await deleteExamplesBySource(review.id, corpus)
+      await examplesApi.deleteExamplesBySource(review.id, corpus)
       onExamplesChanged()
     } finally {
       setSaving(false)
@@ -142,34 +142,52 @@ export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDe
   return (
     <section className={`usage-check review-section${expanded ? ' is-open' : ''}`}>
       <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
-        <summary className={!expanded && decided ? 'section-title confirmed' : 'section-title'}
-          aria-disabled={!canCollapse} onClick={(event) => {
+        <summary
+          className={!expanded && decided ? 'section-title confirmed' : 'section-title'}
+          aria-disabled={!canCollapse}
+          onClick={(event) => {
             if (!canCollapse) event.preventDefault()
-          }}>
+          }}
+        >
           3. {needsUsageDecision ? 'Lietojuma pārbaude' : 'Piemēru atlase'}
         </summary>
-        <CorpusSearch reviewId={review.id} editable={editable}
-          examplesVersion={examplesVersion} saving={saving}
-          onSaveExample={addExample} onSaveCorpusExamples={saveCorpusExamples}
-          onRemoveExample={removeExample} onRemoveExamplesBySource={removeExamplesBySource}
-          onAddSource={openSourceForm} />
+        <CorpusSearch
+          reviewId={review.id}
+          editable={editable}
+          examplesVersion={examplesVersion}
+          saving={saving}
+          onSaveExample={handleSaveExample}
+          onSaveCorpusExamples={handleSaveCorpusExamples}
+          onRemoveExample={handleDeleteExample}
+          onRemoveExamplesBySource={handleDeleteExamplesBySource}
+          onAddSource={openSourceForm}
+        />
         {error && !addingSource && !pendingDecision && (
           <p className="error" role="alert">{error}</p>
         )}
         {review.usageNote && <p>{review.usageNote}</p>}
         {needsUsageDecision && <>
         <p><strong>Vai atzīstat, ka vārdu lieto?</strong></p>
-        <div className="tezaurs-dropdown" onBlur={(event) => {
+        <div
+          className="tezaurs-dropdown"
+          onBlur={(event) => {
           if (!event.currentTarget.contains(event.relatedTarget)) {
             setDecisionDropdownOpen(false)
           }
-        }} onKeyDown={(event) => {
+        }}
+          onKeyDown={(event) => {
           if (event.key === 'Escape') setDecisionDropdownOpen(false)
-        }}>
+        }}
+        >
           <div className="tezaurs-dropdown-control">
-            <button className="tezaurs-dropdown-toggle" type="button" aria-expanded={decisionDropdownOpen}
-              aria-label="Lietojuma izvērtējums" disabled={readOnly || saving}
-              onClick={() => setDecisionDropdownOpen(!decisionDropdownOpen)}>
+            <button
+              className="tezaurs-dropdown-toggle"
+              type="button"
+              aria-expanded={decisionDropdownOpen}
+              aria-label="Lietojuma izvērtējums"
+              disabled={readOnly || saving}
+              onClick={() => setDecisionDropdownOpen(!decisionDropdownOpen)}
+            >
               <span className="tezaurs-option-label">{usageDecision === null ? 'Nav izvēlēts' : decisionLabels[usageDecision]}</span>
               <span aria-hidden="true">▾</span>
             </button>
@@ -177,28 +195,51 @@ export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDe
           {decisionDropdownOpen && <div className="tezaurs-dropdown-menu">
             <div className="tezaurs-dropdown-options">
               <button type="button" disabled>Nav izvēlēts</button>
-              <button type="button" onClick={() => chooseDecision('USED')}>{decisionLabels.USED}</button>
-              <button type="button" onClick={() => chooseDecision('NOT_CONFIRMED')}>{decisionLabels.NOT_CONFIRMED}</button>
-              <button type="button" onClick={() => chooseDecision('INVENTED')}>{decisionLabels.INVENTED}</button>
+              <button type="button" onClick={() => handleDecisionSelection('USED')}>{decisionLabels.USED}</button>
+              <button type="button" onClick={() => handleDecisionSelection('NOT_CONFIRMED')}>{decisionLabels.NOT_CONFIRMED}</button>
+              <button type="button" onClick={() => handleDecisionSelection('INVENTED')}>{decisionLabels.INVENTED}</button>
             </div>
           </div>}
         </div>
         </>}
       </details>
-      {pendingDecision && <ConfirmationDialog busy={saving} error={error}
+      {pendingDecision && <ConfirmationDialog
+        busy={saving}
+        error={error}
         message={pendingDecision === 'NOT_CONFIRMED'
           ? 'Perēklis tiks atlikts stāvoklī “Trūkst datu”. Lai turpinātu darbu, tas būs jāpaņem apstrādē.'
           : 'Vārds tiks atzīmēts kā izdomāts, un perēklis pāries stāvoklī “Izdoma”. Lai turpinātu darbu, tas būs jāpaņem apstrādē.'}
-        onConfirm={() => saveDecision(pendingDecision)}
+        onConfirm={() => saveUsageDecision(pendingDecision)}
         onCancel={() => {
           setPendingDecision(null)
           setError('')
-        }} />}
-      {addingSource && <EditDialog title="Pievienot citu avotu" busy={saving} error={error} wide={false}
-        onSubmit={(event) => addExternalExample(event)}
-        onCancel={closeSourceForm}>
-        <label>Avota saite<input className="form-control form-control-sm" autoFocus name="url" type="url" required maxLength={4000} disabled={saving} /></label>
-        <label>Citāts<textarea className="form-control form-control-sm" name="citation" required maxLength={10000} rows={3} disabled={saving} /></label>
+        }}
+      />}
+      {addingSource && <EditDialog
+        title="Pievienot citu avotu"
+        busy={saving}
+        error={error}
+        wide={false}
+        onSubmit={(event) => handleSaveExternalExample(event)}
+        onCancel={closeSourceForm}
+      >
+        <label>Avota saite<input
+          className="form-control form-control-sm"
+          autoFocus
+          name="url"
+          type="url"
+          required
+          maxLength={4000}
+          disabled={saving}
+        /></label>
+        <label>Citāts<textarea
+          className="form-control form-control-sm"
+          name="citation"
+          required
+          maxLength={10000}
+          rows={3}
+          disabled={saving}
+        /></label>
       </EditDialog>}
     </section>
   )

@@ -20,12 +20,12 @@ export function ReviewCompletion({ busy, onStatusChange }: Props) {
     setStatusAwaitingConfirmation(nextStatus)
   }
 
-  function cancelConfirmation() {
+  function handleCancel() {
     setStatusAwaitingConfirmation(null)
     setError('')
   }
 
-  async function confirmStatusChange() {
+  async function handleConfirm() {
     if (!statusAwaitingConfirmation || isBusy) {
       return
     }
@@ -49,18 +49,29 @@ export function ReviewCompletion({ busy, onStatusChange }: Props) {
         </summary>
         <p className="muted">Vai uzskatāt, ka nepieciešams eksperta apstiprinājums?</p>
         <div className="tezaurs-answer-actions">
-          <button className="btn btn-sm btn-outline-secondary" type="button" disabled={isBusy}
-            onClick={() => requestStatusChange('NEEDS_EXPERT')}>Jā, vajag</button>
-          <button className="btn btn-sm btn-outline-secondary" type="button" disabled={isBusy}
-            onClick={() => requestStatusChange('COMPLETED')}>Nē, nevajag</button>
+          <button
+            className="btn btn-sm btn-outline-secondary"
+            type="button"
+            disabled={isBusy}
+            onClick={() => requestStatusChange('NEEDS_EXPERT')}
+          >Jā, vajag</button>
+          <button
+            className="btn btn-sm btn-outline-secondary"
+            type="button"
+            disabled={isBusy}
+            onClick={() => requestStatusChange('COMPLETED')}
+          >Nē, nevajag</button>
         </div>
       </details>
       {statusAwaitingConfirmation && <ConfirmationDialog
         message={statusAwaitingConfirmation === 'NEEDS_EXPERT'
           ? 'Perēklis pāries stāvoklī “Vajag ekspertu”. Saglabātais melnraksts paliks pieejams.'
           : 'Perēklis tiks pabeigts un atzīmēta kā “Gatavs”.'}
-        busy={isBusy} error={error}
-        onConfirm={confirmStatusChange} onCancel={cancelConfirmation} />}
+        busy={isBusy}
+        error={error}
+        onConfirm={handleConfirm}
+        onCancel={handleCancel}
+      />}
     </>
   )
 }

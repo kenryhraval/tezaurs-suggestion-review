@@ -1,0 +1,88 @@
+.confirmation-dialog {
+  max-width: 420px;
+  width: calc(100% - 32px);
+  max-height: calc(100vh - 32px);
+  overflow-y: auto;
+  border: 0;
+  padding: 0;
+  background: transparent;
+}
+
+.confirmation-dialog::backdrop { background: rgb(0 0 0 / 35%); }
+.confirmation-dialog .modal-footer {
+  flex-wrap: nowrap;
+  align-items: stretch;
+  gap: 8px;
+}
+
+.confirmation-dialog .modal-footer > .btn {
+  flex: 0 1 7.5rem;
+  min-width: 0;
+  margin: 0;
+}
+
+.confirmation-dialog .modal-footer > .btn:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+  box-shadow: none;
+}
+.dialog-primary-action {
+  color: var(--theme-color-dark);
+  background: var(--theme-color-lite);
+  border-color: #d6b1c8;
+}
+.dialog-primary-action:hover:not(:disabled) {
+  color: #fff;
+  background: var(--theme-color-dark);
+  border-color: var(--theme-color-dark);
+}
+.dialog-destructive-action {
+  color: #a32838;
+  background: #fff;
+  border-color: #d7aeb3;
+}
+
+.dialog-destructive-action:hover:not(:disabled) {
+  color: #842332;
+  background: #faedef;
+  border-color: #a32838;
+}
+
+.wide-dialog, .tall-dialog { max-width: 720px; }
+.tall-dialog .modal-content { max-height: calc(100dvh - 32px); }
+.tall-dialog .modal-header {
+  position: relative;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px 12px;
+  padding-right: 48px;
+}
+.tall-dialog .modal-title {
+  flex: 1 0 auto;
+  max-width: 100%;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.tall-dialog .dialog-close-button {
+  position: absolute;
+  top: 12px;
+  right: 12px;
+}
+
+.tall-dialog .modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.tall-dialog .modal-body > :not(.example-scroll) { flex-shrink: 0; }
+.dialog-close-button {
+  flex-shrink: 0;
+  font-size: 1.5rem;
+}
+
+.dialog-header-actions {
+  max-width: 100%;
+  margin-left: auto;
+}
