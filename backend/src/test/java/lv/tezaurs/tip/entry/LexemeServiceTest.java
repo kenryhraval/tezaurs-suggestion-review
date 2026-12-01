@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
@@ -121,7 +122,7 @@ class LexemeServiceTest {
         review.setLastStatusChangedBy("reviewer");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
-        review.setUsageDecision(lv.tezaurs.tip.review.entity.UsageDecision.USED);
+        review.setStage(ReviewStage.DRAFTING);
         review.setUsageNote(null);
         review.setUsageDecidedBy("reviewer");
         review.setUsageDecidedAt(java.time.Instant.now());

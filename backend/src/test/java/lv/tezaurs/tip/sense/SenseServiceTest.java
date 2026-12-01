@@ -15,10 +15,10 @@ import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewSuggestion;
 import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.entity.UsageDecision;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
@@ -47,6 +47,7 @@ class SenseServiceTest {
     @BeforeEach
     void setUpSenseRepositories() {
         review.setType(ReviewType.SENSE);
+        review.setStage(ReviewStage.DRAFTING);
         review.setMatchedEntryId(42);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
         when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
@@ -82,7 +83,7 @@ class SenseServiceTest {
         new ReviewSuggestion(new IncubatorSuggestion(3, "vārds", "Pirmā nozīme"), review);
         new ReviewSuggestion(new IncubatorSuggestion(4, "vārds", " "), review);
 
-        service.initializeForSelection(review.getId(), false);
+        service.initializeDraftSenses(review.getId());
 
         assertThat(saved).extracting(Sense::getGloss).containsExactly("Pirmā nozīme", "Otra nozīme");
         assertThat(saved).allSatisfy(sense -> {
@@ -91,14 +92,14 @@ class SenseServiceTest {
             assertThat(sense.getTargetEntryId()).isEqualTo(42);
         });
         saved.getFirst().setGloss("Redaktora labojums");
-        service.initializeForSelection(review.getId(), false);
+        service.initializeDraftSenses(review.getId());
         assertThat(saved).extracting(Sense::getGloss).containsExactly("Redaktora labojums", "Otra nozīme");
     }
 
     @Test
     void doesNotInventAnInitialDefinitionWhenNoneWasSubmitted() {
         new ReviewSuggestion(new IncubatorSuggestion(1, "vārds", " "), review);
-        service.initializeForSelection(review.getId(), false);
+        service.initializeDraftSenses(review.getId());
         assertThat(saved).isEmpty();
     }
 
@@ -147,9 +148,9 @@ class SenseServiceTest {
         when(existing.getGloss()).thenReturn("Dictionary definition");
         when(tezaursSenses.findOrderedByEntryId(42)).thenReturn(List.of(existing));
 
-        service.initializeForSelection(review.getId(), true);
+        service.initializeDraftSenses(review.getId());
         var first = service.findAllForReview(review.getId());
-        service.initializeForSelection(review.getId(), true);
+        service.initializeDraftSenses(review.getId());
         var second = service.findAllForReview(review.getId());
 
         assertThat(first).singleElement().satisfies(sense -> {
@@ -191,7 +192,7 @@ class SenseServiceTest {
         when(child.getGloss()).thenReturn("Child");
         when(tezaursSenses.findOrderedByEntryId(42)).thenReturn(List.of(root, child));
 
-        service.initializeForSelection(review.getId(), true);
+        service.initializeDraftSenses(review.getId());
         var result = service.findAllForReview(review.getId());
 
         assertThat(result.getLast().parentSenseId()).isEqualTo(result.getFirst().id());
@@ -340,12 +341,13 @@ class SenseServiceTest {
     @Test
     void newEntrySensesCanBeCreatedBeforeUsageConfirmationButApprovalCannot() {
         review.setType(ReviewType.ENTRY);
+        review.setStage(ReviewStage.CHECKING_USAGE);
         review.setMatchedEntryId(null);
         var created = service.create(review.getId(), createSenseRequest("Meaning", null, null));
         assertThat(created.approved()).isFalse();
         assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Meaning", null, true)))
                 .isInstanceOf(ConflictException.class);
-        review.setUsageDecision(UsageDecision.USED);
+        review.setStage(ReviewStage.DRAFTING);
         assertThat(service.create(review.getId(), createSenseRequest("Meaning", null, true)).approved()).isTrue();
     }
 

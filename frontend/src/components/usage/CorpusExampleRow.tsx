@@ -1,24 +1,34 @@
 import type { ReactNode } from 'react'
-import { UsageSourceLink } from './UsageSourceLink'
-import { SideToggle } from '../shared/SideToggle'
+import { CorpusExampleLink, UsageSourceLink } from './UsageSourceLink'
+import { ExampleToggle } from '../shared/ExampleToggle'
+import { EditButton } from '../shared/EditButton'
 
 type Props = {
   selected: boolean
   busy: boolean
-  sourceLabel: string
-  sourceUrl: string
-  originalSource: boolean
+  sourceLabel: string | null
+  sourceUrl: string | null
+  corpusExampleUrl: string | null
   onToggle?: () => void
-  children: ReactNode
+  onEditSense?: () => void
+  exampleText: ReactNode
 }
 
-export function CorpusExampleRow({ selected, busy, sourceLabel, sourceUrl, originalSource, onToggle, children }: Props) {
+export function CorpusExampleRow({
+  selected, busy, sourceLabel, sourceUrl, corpusExampleUrl, onToggle, onEditSense, exampleText,
+}: Props) {
   let actionLabel = selected ? 'Noņemt piemēra atzīmi' : 'Atzīmēt piemēru'
   if (selected && !onToggle) actionLabel = 'Atzīmēts piemērs'
 
   return <article className="corpus-example-row">
-    <SideToggle selected={selected} label={actionLabel} disabled={busy || !onToggle} onToggle={onToggle} />
-    <p>{children}</p>
-    <UsageSourceLink label={sourceLabel} url={sourceUrl} originalSource={originalSource} />
+    <p>
+      {exampleText}
+      <UsageSourceLink label={sourceLabel} sourceUrl={sourceUrl} />
+    </p>
+    <div className="example-row-actions">
+      <ExampleToggle selected={selected} label={actionLabel} disabled={busy} onToggle={onToggle} />
+      {onEditSense && <EditButton label="Mainīt piemēra nozīmi" disabled={busy} onClick={onEditSense} />}
+      {corpusExampleUrl && <CorpusExampleLink url={corpusExampleUrl} />}
+    </div>
   </article>
 }

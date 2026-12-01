@@ -22,11 +22,14 @@ Feature: Checking Tēzaurs
       | 2                    | 00000000-0000-0000-0000-000000000002 |
 
   Scenario Outline: A new sense is drafted next to the existing senses of the entry
-    When I POST "/api/reviews/<reviewId>/type" with:
+    Given I POST "/api/reviews/<reviewId>/type" with:
       """
       {"type": "SENSE", "matchedEntryId": <legacyEntryId>}
       """
-    Then the response status is 200
+    And I POST "/api/reviews/<reviewId>/usage/decision" with:
+      """
+      {"decision": "USED"}
+      """
     When I GET "/api/reviews/<reviewId>/senses"
     Then the response contains:
       """

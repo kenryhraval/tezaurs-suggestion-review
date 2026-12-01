@@ -11,8 +11,8 @@ type SavedData = {
 }
 
 export function useReviewData(review: Review, showExampleCounts: boolean) {
-  // The matched entry can change while the same review stays open.
-  const selection = `${review.id}:${review.type}:${review.matchedEntryId}`
+  // Confirming usage can create senses without changing the matched entry.
+  const selection = `${review.id}:${review.type}:${review.matchedEntryId}:${review.stage}`
   const knownType = review.type !== 'UNKNOWN'
 
   const [saved, setSaved] = useState<SavedData | null>(null)

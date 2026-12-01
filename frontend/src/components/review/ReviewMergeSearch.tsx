@@ -1,0 +1,150 @@
+import { useState, useId, type FormEvent } from 'react'
+import { Link } from 'react-router'
+import * as reviewsApi from '../../api/reviews'
+import type { DuplicateReviewCandidate, Review } from '../../api/types'
+import linkIcon from '../../assets/icons/link.svg'
+import { reviewPath } from '../../review/links'
+import { reviewStatusLabels } from '../../review/statuses'
+import { ConfirmationDialog } from '../shared/ConfirmationDialog'
+import { Icon } from '../shared/Icon'
+import { SearchField } from '../shared/SearchField'
+
+type Props = {
+  review: Review
+  onMerge: (sourceIds: string[]) => Promise<void>
+}
+
+export function ReviewMergeSearch({ review, onMerge }: Props) {
+  const searchId = useId()
+  const [query, setQuery] = useState(review.reviewedTerm.slice(0, 255))
+  const [visibleCount, setVisibleCount] = useState(10)
+  const [nextPage, setNextPage] = useState<number | null>(null)
+  const [results, setResults] = useState<DuplicateReviewCandidate[] | null>(null)
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  const [searching, setSearching] = useState(false)
+  const [confirming, setConfirming] = useState(false)
+  const [saving, setSaving] = useState(false)
+  const [error, setError] = useState('')
+  const visibleResults = results?.slice(0, visibleCount) ?? []
+  const allSelected = visibleResults.length > 0 && selectedIds.length === visibleResults.length
+
+  function showLess() {
+    setVisibleCount(10)
+    const firstPageIds = results?.slice(0, 10).map((item) => item.id) ?? []
+    setSelectedIds((ids) => ids.filter((id) => firstPageIds.includes(id)))
+  }
+
+  async function showMore() {
+    if (nextPage !== null && visibleCount >= (results?.length ?? 0)) {
+      if (!await loadResults(nextPage)) return
+    }
+    setVisibleCount((count) => count + 10)
+  }
+
+  async function handleSearch(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    await loadResults(0)
+  }
+
+  async function loadResults(page: number) {
+    if (searching || query.trim().length < 2) return
+    setSearching(true)
+    if (page === 0) {
+      setVisibleCount(10)
+      setResults(null)
+      setSelectedIds([])
+      setNextPage(null)
+    }
+    setError('')
+
+    try {
+      const matches = await reviewsApi.getDuplicateReviewCandidates(query.trim(), review.id, page)
+      setResults((previous) => page === 0 ? matches : [...(previous ?? []), ...matches])
+      setNextPage(matches.length === 10 ? page + 1 : null)
+      return true
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Neizdevās atrast perēkļus.')
+      return false
+    } finally {
+      setSearching(false)
+    }
+  }
+
+  async function handleMerge() {
+    setSaving(true)
+    setError('')
+    try {
+      await onMerge(selectedIds)
+      setResults(null)
+      setSelectedIds([])
+      setNextPage(null)
+      setConfirming(false)
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : 'Neizdevās apvienot perēkļus.')
+    } finally {
+      setSaving(false)
+    }
+  }
+
+  return <>
+    <form onSubmit={handleSearch}>
+      <label className="muted" htmlFor={searchId}>Meklēt citus, iespējams, dublējošus perēkļus</label>
+      <SearchField
+        id={searchId}
+        label="Meklēt perēkļus"
+        value={query}
+        required
+        minLength={2}
+        maxLength={255}
+        disabled={searching}
+        onChange={(value) => {
+          setQuery(value)
+          setResults(null)
+          setSelectedIds([])
+          setNextPage(null)
+          setError('')
+        }}
+      />
+    </form>
+    {searching && results === null && <p className="muted" role="status">Meklē perēkļus…</p>}
+    {error && !confirming && <p className="error" role="alert">{error}</p>}
+    {results?.length === 0 && <p className="muted">Atbilstoši perēkļi netika atrasti.</p>}
+    {results && results.length > 0 && <div className="review-merge-results">
+      <button className="review-select-all" type="button" disabled={searching}
+        onClick={() => setSelectedIds(allSelected ? [] : visibleResults.map((item) => item.id))}>
+        {allSelected ? 'Noņemt atlasi' : 'Atlasīt visus'}
+      </button>
+      <ul>
+        {visibleResults.map((item) => <li key={item.id}>
+          <label>
+            <input type="checkbox" checked={selectedIds.includes(item.id)} onChange={(event) => {
+              const checked = event.target.checked
+              setSelectedIds((ids) => checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))
+            }} />
+            {item.reviewedTerm} <small>({reviewStatusLabels[item.status]}, {item.sourceCount})</small>
+          </label>
+          <Link className="icon-button" to={reviewPath(item.publicId)} target="_blank" rel="noopener"
+            aria-label={`Atvērt perēkli “${item.reviewedTerm}” jaunā cilnē`} title="Atvērt perēkli jaunā cilnē">
+            <Icon src={linkIcon} />
+          </Link>
+        </li>)}
+      </ul>
+      <button className="btn btn-sm btn-outline-secondary" type="button" disabled={searching || selectedIds.length === 0}
+        onClick={() => { setError(''); setConfirming(true) }}>
+        Apvienot
+      </button>
+      {(nextPage !== null || visibleCount < results.length) && <button className="btn btn-sm btn-light" type="button" disabled={searching}
+        onClick={showMore}>{searching ? 'Ielādē…' : 'Rādīt vairāk'}</button>}
+      {visibleResults.length > 10 && <button className="btn btn-sm btn-light" type="button" disabled={searching}
+        onClick={showLess}>Rādīt mazāk</button>}
+    </div>}
+    {confirming && <ConfirmationDialog
+      title="Apvienot perēkļus"
+      message={`Atlasīto perēkļu ieteikumi tiks pievienoti perēklim “${review.reviewedTerm}”. Atlasītie perēkļi, to atradumi un melnraksti tiks dzēsti.`}
+      busy={saving}
+      error={error}
+      onConfirm={handleMerge}
+      onCancel={() => { setError(''); setConfirming(false) }}
+    />}
+  </>
+}

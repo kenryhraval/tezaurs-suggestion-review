@@ -1,22 +1,6 @@
-.suggestion-filters { margin-bottom: 16px; }
-.review-type-filters {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
-  margin: 0;
-  border: 0;
-  padding: 0;
-  font-size: .875rem;
-}
-
-.review-type-filters label {
-  gap: 4px;
-  margin: 0;
-}
-
-.review-type-filters input { accent-color: var(--theme-color-dark); }
+.suggestion-filters { margin: 8px 0 12px; }
 .suggestion-group {
-  border: 1px solid #d7adc5;
+  border: 1px solid #e8e4e6;
   border-radius: 2px;
   overflow: hidden;
 }
@@ -34,9 +18,9 @@
   padding: 0;
 }
 
-.suggestion-list li:nth-child(even) { background: #f0f0f0; }
+.suggestion-list li + li { border-top: 1px solid #f0edef; }
 .suggestion-select.selected {
-  background: #d9d9d9;
+  background: #f5ebf1;
   font-weight: 600;
 }
 

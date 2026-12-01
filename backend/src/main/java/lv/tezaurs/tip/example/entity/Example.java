@@ -58,7 +58,7 @@ public class Example {
     private String modelNoiseCode;
     @Column(name = "model_noise_reason", columnDefinition = "text")
     private String modelNoiseReason;
-    @Column(nullable = false, columnDefinition = "text")
+    @Column(columnDefinition = "text")
     private String url;
     @Column(columnDefinition = "text")
     private String reference;
@@ -79,7 +79,7 @@ public class Example {
         citation = request.citation().trim();
         matchStart = request.matchStart();
         matchEnd = request.matchEnd();
-        url = request.url().trim();
+        url = source == ExampleSource.EXTERNAL ? request.url().trim() : null;
         reference = request.reference();
         note = request.note();
         createdBy = username;

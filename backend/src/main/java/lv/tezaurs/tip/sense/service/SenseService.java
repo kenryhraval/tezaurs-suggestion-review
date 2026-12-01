@@ -18,7 +18,7 @@ import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.entity.UsageDecision;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
@@ -49,11 +49,11 @@ public class SenseService {
     }
 
     @Transactional
-    public void initializeForSelection(UUID reviewId, boolean meaningAlreadyExists) {
+    public void initializeDraftSenses(UUID reviewId) {
         Review review = requireEditableReview(reviewId);
         List<Sense> senses = findSenses(review);
         ensureExistingSenseReferences(review, senses);
-        if (meaningAlreadyExists || senses.stream().anyMatch(sense -> sense.getExistingSenseId() == null)) {
+        if (senses.stream().anyMatch(sense -> sense.getExistingSenseId() == null)) {
             return;
         }
 
@@ -157,7 +157,7 @@ public class SenseService {
         if (request.flags() != null) {
             flagService.validate("S", request.flags());
         }
-        if (approved && review.getType() == ReviewType.ENTRY && review.getUsageDecision() != UsageDecision.USED) {
+        if (approved && review.getStage() != ReviewStage.DRAFTING) {
             throw new ConflictException("Pirms nozīmes apstiprināšanas apstipriniet vārda lietojumu.");
         }
         if (!approved && senses.stream().anyMatch(child -> child.isApprovedDraft()

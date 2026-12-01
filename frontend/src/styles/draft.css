@@ -76,9 +76,24 @@
   max-width: calc(100vw - 80px);
   max-height: 60vh;
   overflow: auto;
+  padding: 3px;
+  border-color: #bdb8c0;
+  border-radius: 4px;
+  box-shadow: 0 3px 10px #24142418;
 }
 
-.entity-action-menu .dropdown-item { white-space: normal; }
+.entity-action-menu .dropdown-item {
+  padding: .3rem .5rem;
+  border-radius: 2px;
+  font-size: .875rem;
+  white-space: normal;
+}
+
+.entity-action-menu .dropdown-item:hover:not(:disabled),
+.entity-action-menu .dropdown-item:focus-visible {
+  background: #f1edf0;
+  color: var(--theme-color-dark);
+}
 
 .sv_VR {
   font-size: 1.3em;

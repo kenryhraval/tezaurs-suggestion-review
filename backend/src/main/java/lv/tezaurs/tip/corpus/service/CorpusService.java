@@ -148,29 +148,29 @@ public class CorpusService {
     }
 
     CorpusSearchResponse fetchBulkResultsPage(SelectCorpusExamplesRequest request, int pageNumber) {
-        return requestConcordancePage(request.query(), request.corpus(), pageNumber, request.exactOnly(),
+        return requestCorpusSearchPage(request.query(), request.corpus(), pageNumber, request.exactOnly(),
                 request.corpus().apiUrl, BULK_PAGE_SIZE, null);
     }
 
-    private SaveExampleRequest toSaveExampleRequest(CorpusSearchResponse corpusPage, CorpusSearchResponse.Example corpusExample) {
+    private SaveExampleRequest toSaveExampleRequest(CorpusSearchResponse corpusPage, CorpusSearchResponse.CorpusExample corpusExample) {
         return new SaveExampleRequest(ExampleSource.CORPUS, corpusPage.corpus(), corpusExample.tokenNumber(),
-                corpusPage.query(), corpusExample.citation(), corpusPage.url(), corpusExample.reference(), null,
+                corpusPage.query(), corpusExample.citation(), null, corpusExample.reference(), null,
                 corpusExample.left().stripLeading().length(),
                 corpusExample.left().stripLeading().length() + corpusExample.match().length());
     }
 
     public CorpusSearchResponse searchExamples(UUID reviewId, String query, Corpus corpus, int page, boolean exactOnly) {
         CorpusSearchResponse response = searchExamples(query, corpus, page, exactOnly, corpus.apiUrl);
-        Map<Long, CorpusSearchResponse.Saved> saved = exampleService.findSavedCorpusExamplesForCurrentEntry(reviewId, corpus,
-                response.examples().stream().map(CorpusSearchResponse.Example::tokenNumber).toList());
-        List<CorpusSearchResponse.Example> examples = response.examples().stream()
-                .map(example -> example.withSaved(saved.get(example.tokenNumber()))).toList();
+        Map<Long, CorpusSearchResponse.SavedExample> saved = exampleService.findSavedCorpusExamplesForCurrentEntry(reviewId, corpus,
+                response.examples().stream().map(CorpusSearchResponse.CorpusExample::tokenNumber).toList());
+        List<CorpusSearchResponse.CorpusExample> examples = response.examples().stream()
+                .map(example -> example.withSavedExample(saved.get(example.tokenNumber()))).toList();
         return new CorpusSearchResponse(response.corpus(), response.label(), response.query(), response.page(),
-                response.pageSize(), response.total(), response.url(), examples);
+                response.pageSize(), response.total(), examples);
     }
 
     CorpusSearchResponse searchExamples(String query, Corpus corpus, int page, boolean exactOnly, String corpusApiUrl) {
-        return requestConcordancePage(query, corpus, page, exactOnly, corpusApiUrl, PAGE_SIZE, null);
+        return requestCorpusSearchPage(query, corpus, page, exactOnly, corpusApiUrl, PAGE_SIZE, null);
     }
 
     public long countMatches(String query, Corpus corpus, boolean exactOnly) {
@@ -212,19 +212,19 @@ public class CorpusService {
 
     long countMatches(String query, Corpus corpus, boolean exactOnly, String corpusApiUrl) {
         // NoSketch returns the total even when we ask for a single result. A page size of zero returns all matches.
-        return requestConcordancePage(query, corpus, 1, exactOnly, corpusApiUrl, 1, null).total();
+        return requestCorpusSearchPage(query, corpus, 1, exactOnly, corpusApiUrl, 1, null).total();
     }
 
     CorpusSearchResponse fetchRandomSamplePage(String query, Corpus corpus, int page, boolean exactOnly,
             String corpusApiUrl, int randomSampleSize) {
         int pageSize = Math.min(randomSampleSize, BULK_PAGE_SIZE);
-        return requestConcordancePage(query, corpus, page, exactOnly, corpusApiUrl, pageSize, randomSampleSize);
+        return requestCorpusSearchPage(query, corpus, page, exactOnly, corpusApiUrl, pageSize, randomSampleSize);
     }
 
-    private CorpusSearchResponse requestConcordancePage(String query, Corpus corpus, int page, boolean exactOnly,
+    private CorpusSearchResponse requestCorpusSearchPage(String query, Corpus corpus, int page, boolean exactOnly,
             String corpusApiUrl, int pageSize, Integer randomSampleSize) {
         String term = query.trim();
-        URI requestUrl = buildConcordanceUrl(term, corpus, page, exactOnly, corpusApiUrl, pageSize, randomSampleSize);
+        URI requestUrl = buildCorpusSearchApiUrl(term, corpus, page, exactOnly, corpusApiUrl, pageSize, randomSampleSize);
         HttpRequest request = HttpRequest.newBuilder(requestUrl)
                 .timeout(Duration.ofSeconds(12)).GET().build();
 
@@ -234,7 +234,7 @@ public class CorpusService {
                 throw new IOException("Corpus returned HTTP " + response.statusCode());
             }
 
-            return parseConcordancePage(response.body(), requestUrl, corpus, term, page, pageSize);
+            return parseCorpusSearchPage(response.body(), corpus, term, page, pageSize);
 
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
@@ -244,7 +244,7 @@ public class CorpusService {
         }
     }
 
-    private URI buildConcordanceUrl(String term, Corpus corpus, int page, boolean exactOnly,
+    private URI buildCorpusSearchApiUrl(String term, Corpus corpus, int page, boolean exactOnly,
             String corpusApiUrl, int pageSize, Integer randomSampleSize) {
         UriComponentsBuilder requestUrlBuilder = UriComponentsBuilder.fromUriString(corpusApiUrl + "/view")
                 .queryParam("corpname", corpus.corpusId)
@@ -262,7 +262,7 @@ public class CorpusService {
         return requestUrlBuilder.build().encode().toUri();
     }
 
-    private CorpusSearchResponse parseConcordancePage(String body, URI requestUrl, Corpus corpus, String term,
+    private CorpusSearchResponse parseCorpusSearchPage(String body, Corpus corpus, String term,
             int page, int pageSize) throws IOException {
         JsonNode data = json.readTree(body);
         // NoSketch can report a search error in the JSON even when HTTP returned 200.
@@ -274,19 +274,15 @@ public class CorpusService {
             throw new IOException("Corpus returned an error or an incomplete response");
         }
 
-        List<CorpusSearchResponse.Example> examples = new ArrayList<>();
+        List<CorpusSearchResponse.CorpusExample> examples = new ArrayList<>();
         for (JsonNode line : lines) {
             examples.add(parseCorpusExample(corpus, line));
         }
 
-        // Without format=json, this URL opens the results in the corpus browser.
-        String sourceUrl = UriComponentsBuilder.fromUri(requestUrl)
-                .replaceQueryParam("format").build(true).toUriString();
-        return new CorpusSearchResponse(corpus, corpus.label, term, page, pageSize,
-                total.asLong(), sourceUrl, examples);
+        return new CorpusSearchResponse(corpus, corpus.label, term, page, pageSize, total.asLong(), examples);
     }
 
-    private CorpusSearchResponse.Example parseCorpusExample(Corpus corpus, JsonNode line) throws IOException {
+    private CorpusSearchResponse.CorpusExample parseCorpusExample(Corpus corpus, JsonNode line) throws IOException {
         // The starting token position identifies this occurrence within the corpus.
         JsonNode position = line.path("toknum");
         if (!position.isIntegralNumber() || position.asLong() < 0) {
@@ -304,8 +300,8 @@ public class CorpusService {
         String reference = String.join("; ", references);
         var source = ExampleSourceFormatter.format(corpus, reference, null);
         String citation = (leftContext + matchedText + rightContext).trim();
-        return new CorpusSearchResponse.Example(position.asLong(), leftContext, matchedText, rightContext,
-                citation, reference, source.label(), source.url(), null);
+        return new CorpusSearchResponse.CorpusExample(position.asLong(), leftContext, matchedText, rightContext,
+                citation, reference, source.label(), source.url(), corpus.exampleUrl(position.asLong()), null);
     }
 
     private static String readCorpusText(JsonNode segments) {

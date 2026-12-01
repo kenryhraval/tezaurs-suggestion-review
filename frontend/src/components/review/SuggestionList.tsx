@@ -15,12 +15,12 @@ const statuses: ReviewStatus[] = [
   'COMPLETED',
   'GARBAGE',
 ]
-const reviewTypes: ReviewType[] = ['ENTRY', 'SENSE']
+const reviewTypes: ReviewType[] = ['UNKNOWN', 'ENTRY', 'SENSE']
 
 type Props = {
   items: ReviewListItem[]
   status: ReviewStatus | null
-  types: ReviewType[]
+  typeFilter: ReviewType | null
   sort: ReviewSort
   selectedKey: string | null
   loading: boolean
@@ -28,7 +28,7 @@ type Props = {
   totalPages: number
   totalItems: number
   onFilterStatusChange: (status: ReviewStatus | null) => void
-  onTypesChange: (types: ReviewType[]) => void
+  onTypeFilterChange: (type: ReviewType | null) => void
   onSortChange: (sort: ReviewSort) => void
   onPageChange: (page: number) => void
 }
@@ -36,7 +36,7 @@ type Props = {
 export function SuggestionList({
   items,
   status,
-  types,
+  typeFilter,
   sort,
   selectedKey,
   loading,
@@ -44,62 +44,55 @@ export function SuggestionList({
   totalPages,
   totalItems,
   onFilterStatusChange,
-  onTypesChange,
+  onTypeFilterChange,
   onSortChange,
   onPageChange,
 }: Props) {
-  function toggleType(type: ReviewType, checked: boolean) {
-    if (checked) {
-      onTypesChange([...types, type])
-    } else {
-      onTypesChange(types.filter((selectedType) => selectedType !== type))
-    }
-  }
-
   return (
     <aside aria-label="Ieteikumu saraksts">
-      <div className="suggestion-filters">
-        <select
-          className="custom-select custom-select-sm"
-          aria-label="Stāvoklis"
-          onChange={(event) => onFilterStatusChange(event.target.value === '' ? null : event.target.value as ReviewStatus)}
-          value={status ?? ''}
-        >
-          <option value="">Visi</option>
-          {statuses.map((value) => (
-            <option key={value} value={value}>{reviewStatusLabels[value]}</option>
-          ))}
-        </select>
-        <select
-          className="custom-select custom-select-sm"
-          aria-label="Kārtot"
-          onChange={(event) => onSortChange(event.target.value as ReviewSort)}
-          value={sort}
-        >
-          <option value="NEWEST">Jaunākie</option>
-          <option value="OLDEST">Vecākie</option>
-          {status !== 'NEW' && (
-            <option value="MOST_SUGGESTIONS">Visvairāk ieteikumu</option>
-          )}
-        </select>
-        <fieldset className="review-type-filters">
-          <legend className="sr-only">Perēkļa tips</legend>
-          {reviewTypes.map((type) => (
-            <label className="checkbox-label" key={type}>
-              <input
-                type="checkbox"
-                checked={types.includes(type)}
-                onChange={(event) => toggleType(type, event.target.checked)}
-              />
-              {reviewTypeLabels[type]}
-            </label>
-          ))}
-        </fieldset>
-      </div>
-
-      <p className="suggestion-count" role="status">
-        {loading ? 'Ielādē...' : `${totalItems} atbilstoši ieraksti`}
-      </p>
+      <details className="suggestion-filter-panel">
+        <summary className="suggestion-count">
+          <span role="status">{loading ? 'Ielādē...' : `${totalItems} atbilstoši ieraksti`}</span>
+          <span> ({status === null ? 'Visi' : reviewStatusLabels[status]})</span>
+        </summary>
+        <div className="suggestion-filters">
+          <select
+            className="custom-select custom-select-sm"
+            aria-label="Stāvoklis"
+            onChange={(event) => onFilterStatusChange(event.target.value === '' ? null : event.target.value as ReviewStatus)}
+            value={status ?? ''}
+          >
+            <option value="">Visi</option>
+            {statuses.map((value) => (
+              <option key={value} value={value}>{reviewStatusLabels[value]}</option>
+            ))}
+          </select>
+          <select
+            className="custom-select custom-select-sm"
+            aria-label="Kārtot"
+            onChange={(event) => onSortChange(event.target.value as ReviewSort)}
+            value={sort}
+          >
+            <option value="NEWEST">Jaunākie</option>
+            <option value="OLDEST">Vecākie</option>
+            <option value="LEMMA_GROUP_SIZE">Biežākās lemmas</option>
+            {status !== 'NEW' && (
+              <option value="MOST_SUGGESTIONS">Vairāk ieteikumu</option>
+            )}
+          </select>
+          <select
+            className="custom-select custom-select-sm"
+            aria-label="Perēkļa veids"
+            onChange={(event) => onTypeFilterChange(event.target.value === '' ? null : event.target.value as ReviewType)}
+            value={typeFilter ?? ''}
+          >
+            <option value="">Visi veidi</option>
+            {reviewTypes.map((type) => (
+              <option key={type} value={type}>{type === 'UNKNOWN' ? 'Nezināms veids' : reviewTypeLabels[type]}</option>
+            ))}
+          </select>
+        </div>
+      </details>
 
       <section
         className="suggestion-group"

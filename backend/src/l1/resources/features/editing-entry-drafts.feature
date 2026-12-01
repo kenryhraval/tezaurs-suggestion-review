@@ -11,8 +11,8 @@ Feature: Editing entry drafts
       | id | lemma     | gloss        |
       | 1  | jaunvārds | Jauns vārds. |
     And the table "review.cases" contains:
-      | id                                   | public_id | reviewed_term | status      | type  | usage_decision |
-      | 00000000-0000-0000-0000-000000000001 | case001   | jaunvārds     | IN_PROGRESS | ENTRY | USED           |
+      | id                                   | public_id | reviewed_term | status      | type  | usage_decision | stage    |
+      | 00000000-0000-0000-0000-000000000001 | case001   | jaunvārds     | IN_PROGRESS | ENTRY | USED           | DRAFTING |
     And the table "review.case_suggestions" contains:
       | source_suggestion_id | case_id                              |
       | 1                    | 00000000-0000-0000-0000-000000000001 |

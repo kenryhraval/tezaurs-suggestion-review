@@ -3,13 +3,62 @@ form, .suggestion-filters {
   gap: 8px;
 }
 
-.modal-body label, .entry-draft-section > label, .tezaurs-combobox-search label {
+.modal-body label, .entry-draft-section > label {
   display: grid;
   gap: 8px;
 }
 
 small, .muted, .empty-group { color: #666; }
 .error { color: #b00020; }
+
+.search-field { position: relative; }
+.search-field input { padding-right: 60px; }
+.search-field input::-webkit-search-cancel-button { display: none; }
+
+.search-field button {
+  position: absolute;
+  top: 2px;
+  bottom: 2px;
+  width: 26px;
+  padding: 0;
+  color: #666;
+}
+
+.search-field-submit { right: 2px; }
+.search-field-clear { right: 30px; }
+.search-field-submit .svg-icon { width: 26px; height: 26px; }
+
+.custom-select.custom-select-sm {
+  height: auto;
+  min-height: 1.75rem;
+  padding: .15rem 2rem .15rem .6rem;
+  border-color: #bdb8c0;
+  border-radius: 4px;
+  background: #fff url('../assets/icons/chevron-down.svg') right .6rem center / 15px no-repeat;
+  color: #424242;
+  cursor: pointer;
+}
+
+.custom-select.custom-select-sm:disabled {
+  background-color: #f5f4f5;
+  color: #666;
+  cursor: default;
+}
+
+.custom-select.custom-select-sm:hover:not(:disabled),
+.custom-select.custom-select-sm:focus {
+  border-color: var(--theme-color-dark);
+}
+
+.custom-select.custom-select-sm:focus {
+  outline: 0;
+  box-shadow: none;
+}
+
+.custom-select.custom-select-sm:focus-visible {
+  outline: 2px solid var(--theme-color-dark);
+  outline-offset: 2px;
+}
 
 .tezaurs-answer-actions {
   display: flex;
@@ -93,7 +142,7 @@ summary { cursor: pointer; }
   border-color: var(--theme-color-dark);
 }
 
-.sense-text-action, .add-source-button {
+.sense-text-action, .add-source-button, .review-select-all {
   border: 0;
   padding: 0;
   background: none;
@@ -103,8 +152,9 @@ summary { cursor: pointer; }
   text-align: left;
 }
 
-.sense-text-action:hover:not(:disabled), .add-source-button:hover:not(:disabled) { text-decoration: underline; }
-.sense-text-action:disabled, .add-source-button:disabled {
+.sense-text-action:hover:not(:disabled), .add-source-button:hover:not(:disabled),
+.review-select-all:hover:not(:disabled) { text-decoration: underline; }
+.sense-text-action:disabled, .add-source-button:disabled, .review-select-all:disabled {
   color: #999;
   cursor: default;
 }

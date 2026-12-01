@@ -22,9 +22,9 @@ export async function getExamplesPage(reviewId: string, page: number, size: numb
 }
 
 export async function searchCorpus(
-  reviewId: string, query: string, corpus: string, page: number, exactOnly: boolean, signal?: AbortSignal,
+  reviewId: string, query: string, corpus: string, page: number, includeWordForms: boolean, signal?: AbortSignal,
 ): Promise<CorpusSearchResult> {
-  const parameters = new URLSearchParams({ corpus, query, page: String(page), exactOnly: String(exactOnly) })
+  const parameters = new URLSearchParams({ corpus, query, page: String(page), exactOnly: String(!includeWordForms) })
   const response = await request(`/api/reviews/${reviewId}/examples/search?${parameters}`, { signal })
   return response.json()
 }
@@ -59,7 +59,8 @@ export async function deleteExamplesBySource(reviewId: string, corpus: string | 
 }
 
 export async function saveCorpusExamples(reviewId: string, selection: SelectCorpusExamples): Promise<void> {
+  const { includeWordForms, ...requestBody } = selection
   await request(`/api/reviews/${reviewId}/examples/select`, {
-    method: 'POST', body: JSON.stringify(selection),
+    method: 'POST', body: JSON.stringify({ ...requestBody, exactOnly: !includeWordForms }),
   })
 }

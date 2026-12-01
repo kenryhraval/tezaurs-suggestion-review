@@ -18,6 +18,7 @@ import lv.tezaurs.tip.review.dto.UpdateStatusRequest;
 import lv.tezaurs.tip.review.dto.UsageDecisionRequest;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewSuggestion;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.entity.UsageDecision;
@@ -65,8 +66,14 @@ public class ReviewService {
         List<ReviewType> includedTypes = types == null || types.isEmpty()
                 ? List.of(ReviewType.values()) : types;
 
+        if (sort == ReviewSort.LEMMA_GROUP_SIZE) {
+            return ReviewPageResponse.from(reviewRepository.findQueueByLemmaGroupSize(
+                    status, includedTypes, searchQuery, List.of(ReviewStatus.GARBAGE, ReviewStatus.COMPLETED),
+                    PageRequest.of(page, size)).map(ReviewListItemResponse::from));
+        }
+
         Sort reviewSort = switch (sort) {
-            case NEWEST -> Sort.by(Sort.Direction.DESC, "createdAt");
+            case LEMMA_GROUP_SIZE, NEWEST -> Sort.by(Sort.Direction.DESC, "createdAt");
             case OLDEST -> Sort.by(Sort.Direction.ASC, "createdAt");
             case MOST_SUGGESTIONS -> JpaSort.unsafe(Sort.Direction.DESC, "SIZE(review.suggestions)")
                     .and(Sort.by(Sort.Direction.DESC, "createdAt"));
@@ -96,20 +103,26 @@ public class ReviewService {
         String username = currentUserService.requireUsername(authorization);
         Review review = getReviewOrThrow(reviewId);
 
-        applyStatusChange(review, request.status(), username);
+        ReviewStatus nextStatus = request.status();
+        if (review.getStatus() == ReviewStatus.IN_PROGRESS && nextStatus == ReviewStatus.READY_FOR_REVIEW
+                && Boolean.TRUE.equals(review.getMeaningAlreadyExists())) {
+            nextStatus = ReviewStatus.ALREADY_EXISTS;
+        }
+
+        applyStatusChange(review, nextStatus, username);
 
         return ReviewResponse.from(review);
     }
 
     @Transactional(readOnly = true)
-    public List<DuplicateReviewCandidateResponse> findDuplicateCandidates(String query, UUID excludedReviewId) {
+    public List<DuplicateReviewCandidateResponse> findDuplicateCandidates(String query, UUID excludedReviewId, int page) {
         if (query == null || query.isBlank()) {
             return List.of();
         }
 
         return reviewRepository.findDuplicateCandidates(
-                        excludedReviewId, List.of(ReviewStatus.NEW, ReviewStatus.GARBAGE), query.trim(),
-                        PageRequest.of(0, 5, Sort.by("reviewedTerm")))
+                        excludedReviewId, List.of(ReviewStatus.COMPLETED), query.trim(),
+                        PageRequest.of(page, 10))
                 .stream()
                 .map(review -> DuplicateReviewCandidateResponse.from(
                         review, reviewSuggestionRepository.countByReviewId(review.getId())))
@@ -117,18 +130,26 @@ public class ReviewService {
     }
 
     @Transactional
-    public ReviewResponse mergeReviews(UUID sourceReviewId, UUID targetReviewId) {
-        if (sourceReviewId.equals(targetReviewId)) {
+    public ReviewResponse mergeIntoReview(UUID targetReviewId, List<UUID> sourceReviewIds) {
+        if (sourceReviewIds.contains(targetReviewId)) {
             throw new ConflictException("Perēkli nevar apvienot ar sevi.");
         }
 
-        Review sourceReview = lockReviewOrThrow(sourceReviewId);
         Review targetReview = lockReviewOrThrow(targetReviewId);
-
-        if (sourceReview.getStatus() == ReviewStatus.COMPLETED || targetReview.getStatus() == ReviewStatus.COMPLETED) {
+        List<Review> sources = sourceReviewIds.stream().distinct().sorted()
+                .map(this::lockReviewOrThrow).toList();
+        if (targetReview.getStatus() == ReviewStatus.COMPLETED
+                || sources.stream().anyMatch(source -> source.getStatus() == ReviewStatus.COMPLETED)) {
             throw new ConflictException("Gatavu perēkli nevar apvienot ar citu perēkli vai tam pievienot ieteikumus.");
         }
 
+        for (Review source : sources) {
+            moveSuggestions(source, targetReview);
+        }
+        return ReviewResponse.from(targetReview);
+    }
+
+    private void moveSuggestions(Review sourceReview, Review targetReview) {
         for (ReviewSuggestion link : List.copyOf(sourceReview.getSuggestions())) {
             link.reassignTo(targetReview);
         }
@@ -136,8 +157,6 @@ public class ReviewService {
         // Persist the moved links before deleting the source review with ON DELETE CASCADE.
         reviewSuggestionRepository.flush();
         reviewRepository.delete(sourceReview);
-
-        return ReviewResponse.from(targetReview);
     }
 
     @Transactional
@@ -180,13 +199,23 @@ public class ReviewService {
         boolean selectionChanged = review.getType() != request.type()
                 || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId());
 
+        Boolean meaningAlreadyExists = request.type() == ReviewType.SENSE
+                ? Boolean.TRUE.equals(request.meaningAlreadyExists()) : null;
+        boolean meaningDecisionChanged = !Objects.equals(review.getMeaningAlreadyExists(), meaningAlreadyExists);
+
         review.setType(request.type());
         review.setMatchedEntryId(request.matchedEntryId());
+        review.setMeaningAlreadyExists(meaningAlreadyExists);
 
-        if (selectionChanged) {
-            senseService.initializeForSelection(reviewId, Boolean.TRUE.equals(request.meaningAlreadyExists()));
+        if (selectionChanged || meaningDecisionChanged) {
+            review.setStage(ReviewStage.CHECKING_USAGE);
+            review.setUsageDecision(null);
+            review.setUsageNote(null);
+            review.setUsageDecidedBy(null);
+            review.setUsageDecidedAt(null);
         }
-        if (Boolean.TRUE.equals(request.meaningAlreadyExists())) {
+        if (Boolean.TRUE.equals(meaningAlreadyExists)) {
+            review.setStage(ReviewStage.CHECKING_TEZAURS);
             applyStatusChange(review, ReviewStatus.ALREADY_EXISTS, username);
         }
 
@@ -201,8 +230,8 @@ public class ReviewService {
         if (review.getStatus() != ReviewStatus.IN_PROGRESS) {
             throw new ConflictException("Izmaiņas iespējamas tikai stāvoklī “Apstrādē”.");
         }
-        if (review.getType() != ReviewType.ENTRY) {
-            throw new ConflictException("Lietojuma lēmums nepieciešams tikai jaunam šķirklim.");
+        if (review.getStage() == ReviewStage.CHECKING_TEZAURS) {
+            throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
         }
 
         if (request.decision() == UsageDecision.NOT_CONFIRMED) {
@@ -217,7 +246,16 @@ public class ReviewService {
         review.setUsageDecidedAt(Instant.now());
 
         if (request.decision() == UsageDecision.USED) {
-            entryService.create(reviewId);
+            boolean startingDraft = review.getStage() != ReviewStage.DRAFTING;
+            review.setStage(ReviewStage.DRAFTING);
+            if (startingDraft) {
+                senseService.initializeDraftSenses(reviewId);
+            }
+            if (review.getType() == ReviewType.ENTRY) {
+                entryService.create(reviewId);
+            }
+        } else {
+            review.setStage(ReviewStage.CHECKING_USAGE);
         }
 
         return ReviewResponse.from(review);
@@ -277,10 +315,10 @@ public class ReviewService {
         if (review.getType() == ReviewType.UNKNOWN) {
             throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
         }
+        if (review.getStage() != ReviewStage.DRAFTING) {
+            throw new ConflictException("Vispirms apstipriniet vārda lietojumu.");
+        }
         if (review.getType() == ReviewType.ENTRY) {
-            if (review.getUsageDecision() != UsageDecision.USED) {
-                throw new ConflictException("Vispirms apstipriniet vārda lietojumu.");
-            }
             if (!entryService.isReady(review.getId())) {
                 throw new ConflictException("Saglabājiet šķirkļa melnrakstu ar vienu galveno leksēmu.");
             }

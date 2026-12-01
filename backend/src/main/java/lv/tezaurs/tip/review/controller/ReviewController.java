@@ -3,6 +3,8 @@ package lv.tezaurs.tip.review.controller;
 import jakarta.validation.Valid;
 import jakarta.validation.constraints.Max;
 import jakarta.validation.constraints.Min;
+import jakarta.validation.constraints.NotEmpty;
+import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Pattern;
 import java.util.List;
 import java.util.UUID;
@@ -11,7 +13,6 @@ import lv.tezaurs.tip.review.dto.ReviewPageResponse;
 import lv.tezaurs.tip.review.dto.ReviewResponse;
 import lv.tezaurs.tip.review.dto.ReviewSort;
 import lv.tezaurs.tip.review.dto.DuplicateReviewCandidateResponse;
-import lv.tezaurs.tip.review.dto.LinkDuplicateRequest;
 import lv.tezaurs.tip.review.dto.UpdateReviewTitleRequest;
 import lv.tezaurs.tip.review.dto.UpdateReviewTypeRequest;
 import lv.tezaurs.tip.review.dto.UpdateStatusRequest;
@@ -66,13 +67,15 @@ public class ReviewController {
 
     @GetMapping("/duplicate-candidates")
     List<DuplicateReviewCandidateResponse> findDuplicateCandidates(
-            @RequestParam String query, @RequestParam(value = "excludedReviewId", required = false) UUID excludedReviewId) {
-        return service.findDuplicateCandidates(query, excludedReviewId);
+            @RequestParam String query, @RequestParam(value = "excludedReviewId", required = false) UUID excludedReviewId,
+            @RequestParam(defaultValue = "0") @Min(0) int page) {
+        return service.findDuplicateCandidates(query, excludedReviewId, page);
     }
 
-    @PostMapping("/{reviewId}/duplicate")
-    ReviewResponse mergeReviews(@PathVariable UUID reviewId, @Valid @RequestBody LinkDuplicateRequest request) {
-        return service.mergeReviews(reviewId, request.reviewId());
+    @PostMapping("/{reviewId}/merge")
+    ReviewResponse mergeIntoReview(@PathVariable UUID reviewId,
+            @Valid @RequestBody @NotEmpty List<@NotNull UUID> sourceReviewIds) {
+        return service.mergeIntoReview(reviewId, sourceReviewIds);
     }
 
     @PostMapping("/{reviewId}/term-correction")

@@ -43,10 +43,10 @@ export async function getReviewByPublicId(publicId: string, signal?: AbortSignal
 export async function getDuplicateReviewCandidates(
   query: string,
   excludedReviewId: string,
-  signal?: AbortSignal,
+  page: number,
 ): Promise<DuplicateReviewCandidate[]> {
-  const parameters = new URLSearchParams({ query, excludedReviewId })
-  const response = await request(`/api/reviews/duplicate-candidates?${parameters}`, { signal })
+  const parameters = new URLSearchParams({ query, excludedReviewId, page: String(page) })
+  const response = await request(`/api/reviews/duplicate-candidates?${parameters}`)
   return response.json()
 }
 
@@ -61,10 +61,10 @@ export async function changeReviewStatus(
   return response.json()
 }
 
-export async function mergeReviews(sourceReviewId: string, reviewId: string): Promise<Review> {
-  const response = await request(`/api/reviews/${sourceReviewId}/duplicate`, {
+export async function mergeIntoReview(reviewId: string, sourceReviewIds: string[]): Promise<Review> {
+  const response = await request(`/api/reviews/${reviewId}/merge`, {
     method: 'POST',
-    body: JSON.stringify({ reviewId }),
+    body: JSON.stringify(sourceReviewIds),
   })
   return response.json()
 }

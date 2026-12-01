@@ -7,6 +7,7 @@ import java.util.UUID;
 import lombok.Builder;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.entity.UsageDecision;
 
@@ -16,9 +17,11 @@ public record ReviewResponse(
         String publicId,
         String reviewedTerm,
         ReviewStatus status,
+        ReviewStage stage,
         String lastStatusChangedBy,
         ReviewType type,
         Integer matchedEntryId,
+        Boolean meaningAlreadyExists,
         UsageDecision usageDecision,
         String usageNote,
         String usageDecidedBy,
@@ -37,9 +40,11 @@ public record ReviewResponse(
                 .publicId(review.getPublicId())
                 .reviewedTerm(review.getReviewedTerm())
                 .status(review.getStatus())
+                .stage(review.getStage())
                 .lastStatusChangedBy(review.getLastStatusChangedBy())
                 .type(review.getType())
                 .matchedEntryId(review.getMatchedEntryId())
+                .meaningAlreadyExists(review.getMeaningAlreadyExists())
                 .usageDecision(review.getUsageDecision())
                 .usageNote(review.getUsageNote())
                 .usageDecidedBy(review.getUsageDecidedBy())

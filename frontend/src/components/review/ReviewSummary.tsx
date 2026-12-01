@@ -81,7 +81,7 @@ export function ReviewSummary({
   }
 
   return (
-    <aside className="review-summary" aria-label="Perēkļa informācija">
+    <aside id="review-summary" className="review-summary" aria-label="Perēkļa informācija" tabIndex={-1}>
       <div className="review-summary-meta">
         <span className="muted">{reviewStatusLabels[status]}</span>
       </div>
@@ -103,7 +103,7 @@ export function ReviewSummary({
               aria-label="Atteikties no apstrādes"
               onClick={() => handleAssignmentChange('READY_FOR_REVIEW')}
             >
-              (Atteikties)
+              Atteikties
             </button>
           ) : canTakeForReview && (
             <button
@@ -114,7 +114,7 @@ export function ReviewSummary({
               aria-label="Paņemt apstrādē"
               onClick={() => handleAssignmentChange('IN_PROGRESS')}
             >
-              (Paņemt)
+              Paņemt
             </button>
           )}
         </div>

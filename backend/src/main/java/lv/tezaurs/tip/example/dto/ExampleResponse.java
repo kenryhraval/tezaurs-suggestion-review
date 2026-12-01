@@ -27,6 +27,7 @@ public record ExampleResponse(
         Instant createdAt,
         String sourceLabel,
         String sourceUrl,
+        String corpusExampleUrl,
         Integer matchStart,
         Integer matchEnd,
         String modelNoiseCode,
@@ -59,6 +60,8 @@ public record ExampleResponse(
                 .createdAt(example.getCreatedAt())
                 .sourceLabel(formattedSource.label())
                 .sourceUrl(formattedSource.url())
+                .corpusExampleUrl(corpus == null || example.getTokenNumber() == null
+                        ? null : corpus.exampleUrl(example.getTokenNumber()))
                 .matchStart(example.getMatchStart())
                 .matchEnd(example.getMatchEnd())
                 .modelNoiseCode(example.getModelNoiseCode())

@@ -25,6 +25,7 @@ import lv.tezaurs.tip.review.dto.UpdateReviewTypeRequest;
 import lv.tezaurs.tip.review.dto.UpdateStatusRequest;
 import lv.tezaurs.tip.review.dto.UsageDecisionRequest;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewSuggestion;
 import lv.tezaurs.tip.review.entity.ReviewType;
@@ -74,7 +75,7 @@ class ReviewServiceTest {
             when(reviews.findLockedById(sourceReview.getId())).thenReturn(Optional.of(sourceReview));
             when(reviews.findLockedById(target.getId())).thenReturn(Optional.of(target));
 
-            assertThatThrownBy(() -> service.mergeReviews(sourceReview.getId(), target.getId()))
+            assertThatThrownBy(() -> service.mergeIntoReview(target.getId(), List.of(sourceReview.getId())))
                     .isInstanceOf(ConflictException.class);
 
             assertThat(link.getReview()).isSameAs(sourceReview);
@@ -90,7 +91,7 @@ class ReviewServiceTest {
             when(reviews.findLockedById(sourceReview.getId())).thenReturn(Optional.of(sourceReview));
             when(reviews.findLockedById(missingTargetId)).thenReturn(Optional.empty());
 
-            assertThatThrownBy(() -> service.mergeReviews(sourceReview.getId(), missingTargetId))
+            assertThatThrownBy(() -> service.mergeIntoReview(missingTargetId, List.of(sourceReview.getId())))
                     .isInstanceOf(NotFoundException.class);
 
             assertThat(sourceReview.getSuggestions()).containsExactly(link);
@@ -105,7 +106,7 @@ class ReviewServiceTest {
             Review ongoing = createInProgressReview();
             ReviewSuggestion link = new ReviewSuggestion(suggestion, ongoing);
             when(reviews.findLockedById(link.getReview().getId())).thenReturn(Optional.of(link.getReview()));
-            assertThatThrownBy(() -> service.mergeReviews(ongoing.getId(), ongoing.getId()))
+            assertThatThrownBy(() -> service.mergeIntoReview(ongoing.getId(), List.of(ongoing.getId())))
                     .isInstanceOf(ConflictException.class);
             verify(reviews, never()).delete(any());
             verify(reviewSuggestions, never()).save(any());
@@ -124,7 +125,7 @@ class ReviewServiceTest {
             when(reviews.findLockedById(link.getReview().getId())).thenReturn(Optional.of(link.getReview()));
             when(reviews.findLockedById(target.getId())).thenReturn(Optional.of(target));
 
-            var result = service.mergeReviews(link.getReview().getId(), target.getId());
+            var result = service.mergeIntoReview(target.getId(), List.of(link.getReview().getId()));
 
             assertThat(result.status()).isEqualTo(status);
             assertThat(target.getMatchedEntryId()).isEqualTo(42);
@@ -145,7 +146,7 @@ class ReviewServiceTest {
             when(reviews.findLockedById(link.getReview().getId())).thenReturn(Optional.of(link.getReview()));
             when(reviews.findLockedById(target.getId())).thenReturn(Optional.of(target));
 
-            var result = service.mergeReviews(link.getReview().getId(), target.getId());
+            var result = service.mergeIntoReview(target.getId(), List.of(link.getReview().getId()));
 
             assertThat(result.sources()).extracting(ReviewSuggestionResponse::id).containsExactly(42, 43, 44);
             assertThat(link.getReview()).isSameAs(target);
@@ -426,6 +427,7 @@ class ReviewServiceTest {
         void recordsWhoActuallyChangedTheStatus(ReviewStatus nextStatus) {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.SENSE, 42, false, "researcher");
+            saveUsageDecision(review, UsageDecision.USED, null, "researcher");
 
             when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 42))
                     .thenReturn(List.of(createApprovedSense(review.getId(), 42)));
@@ -527,6 +529,7 @@ class ReviewServiceTest {
         void resumingPreservesTheUsageAssessment(ReviewStatus status, UsageDecision decision) {
             Review review = createInProgressReview();
             review.setType(ReviewType.ENTRY);
+            review.setStage(ReviewStage.CHECKING_USAGE);
             saveUsageDecision(review, decision, "Saved assessment", "reviewer");
             var decisionTime = review.getUsageDecidedAt();
             review.setStatus(status);
@@ -571,7 +574,7 @@ class ReviewServiceTest {
         @Test
         void requiresAReadyEntryDraft() {
             Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
-            review.setUsageDecision(UsageDecision.USED);
+            review.setStage(ReviewStage.DRAFTING);
 
             assertCompletionRejected(review, "Saglabājiet šķirkļa melnrakstu ar vienu galveno leksēmu.");
         }
@@ -599,7 +602,7 @@ class ReviewServiceTest {
         @Test
         void completesNewEntriesWithConfirmedUsageAndRequiredDrafts() {
             Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
-            review.setUsageDecision(UsageDecision.USED);
+            review.setStage(ReviewStage.DRAFTING);
             when(entries.isReady(review.getId())).thenReturn(true);
             when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), null))
                     .thenReturn(List.of(createApprovedSense(review.getId(), null)));
@@ -610,7 +613,7 @@ class ReviewServiceTest {
         }
 
         @Test
-        void completesNewSenseReviewsWithoutANewEntryDraftOrUsageDecision() {
+        void completesNewSenseReviewsWithoutANewEntryDraft() {
             Review review = stubReviewForCompletion(ReviewType.SENSE, 42);
             when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 42))
                     .thenReturn(List.of(createApprovedSense(review.getId(), 42)));
@@ -646,6 +649,7 @@ class ReviewServiceTest {
             Review review = new Review("vārds", "reviewer", "case01");
             review.setStatus(ReviewStatus.IN_PROGRESS);
             review.setType(type);
+            if (type == ReviewType.SENSE) review.setStage(ReviewStage.DRAFTING);
             review.setMatchedEntryId(entryId);
             when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
             return review;
@@ -682,6 +686,7 @@ class ReviewServiceTest {
         void setUp() {
             review.setStatus(ReviewStatus.IN_PROGRESS);
             review.setType(ReviewType.ENTRY);
+            review.setStage(ReviewStage.CHECKING_USAGE);
             when(users.requireUsername("authorization")).thenReturn("editor");
             when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
         }
@@ -717,13 +722,14 @@ class ReviewServiceTest {
         }
 
         @Test
-        void existingEntriesDoNotNeedANewWordUsageDecision() {
+        void confirmsUsageForANewSenseWithoutCreatingAnEntry() {
             review.setType(ReviewType.SENSE);
             review.setMatchedEntryId(100);
 
-            assertThatThrownBy(() -> service.recordUsageDecision(review.getId(),
-                    new UsageDecisionRequest(UsageDecision.USED, null), "authorization"))
-                    .isInstanceOf(ConflictException.class);
+            var result = service.recordUsageDecision(review.getId(),
+                    new UsageDecisionRequest(UsageDecision.USED, null), "authorization");
+
+            assertThat(result.stage()).isEqualTo(ReviewStage.DRAFTING);
             verifyNoInteractions(entries);
         }
     }

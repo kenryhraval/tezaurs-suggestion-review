@@ -31,14 +31,13 @@ public final class ExampleSourceFormatter {
         }
         String label = corpus == null ? "" : corpusCitation(corpus, fields);
         if (label.isBlank()) {
-            label = fields.readableDetails();
+            label = fields.title();
         }
         if (label.isBlank()) {
-            if (sourceUrl != null) {
-                label = URI.create(sourceUrl).getHost();
-            } else {
-                label = corpus == null ? "Avots" : corpus.label;
-            }
+            label = fields.readableDetails();
+        }
+        if (label.isBlank() || (corpus != null && label.equalsIgnoreCase(corpus.label))) {
+            label = null;
         }
         return new Source(label, sourceUrl);
     }
@@ -49,49 +48,34 @@ public final class ExampleSourceFormatter {
                     fields.get("Publicēts", "published"));
             case MULA2022 -> joinNonEmpty(", ", quoted(fields.title()), fields.author(),
                     fields.get("Izdevums", "issue"), fields.year());
-            case BAROMETRS -> joinNonEmpty(", ", "Barometrs: interneta agresivitātes indekss", fields.year());
-            case DISERTACIJAS -> joinNonEmpty(", ", "Disertācijas", fields.title(), fields.year());
+            case BAROMETRS, DISERTACIJAS -> joinNonEmpty(", ", fields.title(), fields.year());
             case EMUARI -> joinNonEmpty(", ", fields.title(), fields.sourceName());
             case LIKUMI -> joinNonEmpty(", ", fields.get("Izdevējs", "legislator"), fields.title(),
                     fields.get("Publicēšanas datums", "Datums", "date"));
-            case RAINIS -> joinNonEmpty(", ", "Rainis", quoted(lastTitleSegment(fields.title())));
+            case RAINIS -> quoted(lastTitleSegment(fields.title()));
             case SAEIMA -> parliamentaryCitation(fields);
             case SUBTITRI -> joinNonEmpty(", ", fields.title(), fields.date());
-            case VIKIPEDIJA -> joinNonEmpty(", ", "Vikipēdija", quoted(fields.title()));
+            case VIKIPEDIJA, LPT_TEIKAS -> quoted(fields.title());
             case ZINAS -> joinNonEmpty(", ", quoted(fields.title()), fields.date());
-            case KAROGS, LITERATURA_MAKSLA, CINA, PADOMJU_JAUNATNE -> newspaperCitation(corpus, fields);
+            case KAROGS, LITERATURA_MAKSLA, CINA, PADOMJU_JAUNATNE -> newspaperCitation(fields);
             case SIEVIESU_ISPROZA -> joinNonEmpty(", ", fields.author(), quoted(fields.title()), fields.year());
             case LAT_SEN_ROM -> joinNonEmpty(", ", fields.author(), quoted(fields.title()),
                     fields.get("Darba pirmizdevuma izdošanas gads", "firstEdition", "Izdošanas gads", "year"));
             case PANDEMIJAS_DIENASGRAMATAS -> joinNonEmpty(", ", fields.author(),
                     dateRange(fields.get("Sākuma datums", "firstDate"), fields.get("Beigu datums", "lastDate")));
-            case LATVIESU_AVIZES_20220928 -> joinNonEmpty(", ", "Latviešu avīzes", quoted(fields.title()),
-                    issueDate(fields));
+            case LATVIESU_AVIZES_20220928 -> joinNonEmpty(", ", quoted(fields.title()), issueDate(fields));
             case SATORI_PUNCTUM -> fields.reference();
             case AUTOBIO -> autobiographicalCitation(fields);
-            case LATVJU_DAINAS, LATVJU_DAINAS_LTG -> joinNonEmpty(", ", "Latvju dainas",
-                    fields.get("Nodaļa", "section"));
-            case LPT_TEIKAS -> joinNonEmpty(", ", "Latviešu pasakas un teikas", quoted(fields.title()));
-            case TVITEDIENS -> joinNonEmpty(", ", "Twitter", fields.year());
-            case UDLV_LVTB -> prefixed("LVTB teikums", fields.get("Teikuma ID", "s.id", "sentence_id"));
-            case COMMON_VOICE_LV, COMMON_VOICE_LTG -> joinNonEmpty(" ", corpus.label, fields.year());
-            case LATE_MEDIJI -> "LATE mediji";
-            case LATE_SARUNAS -> "LATE sarunas";
-            case VIDUSSKOLU_DIKTATI -> "Pārspriedumi";
-            case LVMED -> "LVMED";
+            case LATVJU_DAINAS, LATVJU_DAINAS_LTG -> fields.get("Nodaļa", "section");
+            case TVITEDIENS, COMMON_VOICE_LV, COMMON_VOICE_LTG -> fields.year();
+            case UDLV_LVTB -> prefixed("Teikums", fields.get("Teikuma ID", "s.id", "sentence_id"));
             default -> fields.reference();
         };
     }
 
-    private static String newspaperCitation(Corpus corpus, ReferenceFields fields) {
-        String publication = switch (corpus) {
-            case LITERATURA_MAKSLA -> "Literatūra un Māksla";
-            case PADOMJU_JAUNATNE -> "Padomju Jaunatne";
-            default -> corpus.label;
-        };
+    private static String newspaperCitation(ReferenceFields fields) {
         String article = joinNonEmpty(", ", fields.author(), quoted(fields.title()));
-        String issue = joinNonEmpty(", ", publication, issueDate(fields));
-        return joinNonEmpty(" – ", article, issue);
+        return joinNonEmpty(" – ", article, issueDate(fields));
     }
 
     private static String issueDate(ReferenceFields fields) {
@@ -183,7 +167,11 @@ public final class ExampleSourceFormatter {
 
     private static String cleanValue(String value) {
         String clean = value.trim().replaceAll("[\\s\\u00a0]+", " ");
-        return clean.equals("===NONE===") ? "" : clean;
+        // Common Crawl archive paths are storage references, not publication titles.
+        if (clean.equals("===NONE===") || clean.startsWith("crawl-data/")) {
+            return "";
+        }
+        return clean;
     }
 
     private static final class ReferenceFields {

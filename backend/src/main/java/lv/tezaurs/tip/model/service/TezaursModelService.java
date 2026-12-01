@@ -27,12 +27,15 @@ public class TezaursModelService {
     public static final int MAX_CLUSTERING_USAGES = 200;
     public static final int MAX_DEFINITION_USAGES = 10;
 
+    private static final Duration CLUSTERING_TIMEOUT = Duration.ofMinutes(3);
+    private static final Duration DEFINITION_TIMEOUT = Duration.ofSeconds(90);
+
     private static final List<Model> MODELS = List.of(
             new Model("tezaurs", "Artūra modelis (mierīgais)",
                     "lv-senses-v1", "cautious", "def_b_rw", "Artūra modelis"),
             new Model("tezaurs-eager", "Artūra modelis (dedzīgais)",
                     "lv-senses-v1", "eager", null, null),
-            new Model("tezaurs-gpt-6-luna", "GPT-6 Luna (Tēzaurs)",
+            new Model("tezaurs-gpt-6-luna", "GPT-6 Luna",
                     "gpt-6-luna", null, "gpt-6-luna", null));
 
     private final String baseUrl;
@@ -83,7 +86,7 @@ public class TezaursModelService {
             requestPayload.put("new_sense_mode", model.clusteringMode());
         }
 
-        return post("/induce", requestPayload, ClusteringResponseFromModel.class);
+        return post("/induce", requestPayload, ClusteringResponseFromModel.class, CLUSTERING_TIMEOUT);
     }
 
     public DefinitionResponseFromModel define(String modelId, SenseRequestForModel input) {
@@ -94,7 +97,7 @@ public class TezaursModelService {
 
         ObjectNode requestPayload = json.valueToTree(input);
         requestPayload.put("model", definitionModel);
-        return post("/define", requestPayload, DefinitionResponseFromModel.class);
+        return post("/define", requestPayload, DefinitionResponseFromModel.class, DEFINITION_TIMEOUT);
     }
 
     private Model requireModel(String modelId) {
@@ -106,11 +109,11 @@ public class TezaursModelService {
         return MODELS.stream().filter(model -> model.id().equals(modelId)).findFirst();
     }
 
-    private <T> T post(String path, ObjectNode requestPayload, Class<T> responseType) {
+    private <T> T post(String path, ObjectNode requestPayload, Class<T> responseType, Duration timeout) {
         Integer httpStatus = null;
         try {
             HttpRequest.Builder requestBuilder = HttpRequest.newBuilder(URI.create(baseUrl + path))
-                    .timeout(Duration.ofSeconds(90))
+                    .timeout(timeout)
                     .header("Content-Type", "application/json")
                     .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(requestPayload)));
             if (!apiKey.isBlank()) {

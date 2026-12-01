@@ -23,7 +23,8 @@ function AdditionalInformation({ source }: { source: ReviewSource }) {
   )
 }
 
-export function SuggestionSourcesTable({ sources, onDetach }: Props) {
+export function SuggestionSourcesList({ sources, onDetach }: Props) {
+  const [visibleCount, setVisibleCount] = useState(5)
   const [detaching, setDetaching] = useState<ReviewSource | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -47,43 +48,36 @@ export function SuggestionSourcesTable({ sources, onDetach }: Props) {
 
   return (
     <section className="suggestion-sources" aria-label="Iesniegtie ieteikumi">
-      <table className="table table-sm suggestion-source-table">
-        <thead>
-          <tr>
-            <th scope="col">Vārds</th>
-            <th scope="col">Iesniegtais saturs</th>
-          </tr>
-        </thead>
-        <tbody>
-          {sources.map((source) => (
-            <tr key={source.id}>
-              <td>
+      <ul className="suggestion-source-list">
+        {sources.slice(0, visibleCount).map((source) => (
+          <li className="suggestion-source-content" key={source.id}>
+            <div>
+              <p>
                 <strong>{source.submittedTerm}</strong>
+                {source.submittedDefinition && <> – {source.submittedDefinition}</>}
+                {' '}
                 <time dateTime={source.createdAt}>{new Date(source.createdAt).toLocaleDateString('lv-LV')}</time>
-              </td>
-              <td>
-                <div className="suggestion-source-content">
-                  <div>
-                    {source.submittedDefinition && <p>{source.submittedDefinition}</p>}
-                    {source.usageExample && <blockquote>{source.usageExample}</blockquote>}
-                    <AdditionalInformation source={source} />
-                  </div>
-                  {canDetach && <button
-                    type="button"
-                    className="icon-button"
-                    disabled={saving}
-                    title="Atdalīt ieteikumu"
-                    aria-label={`Atdalīt ieteikumu “${source.submittedTerm}”`}
-                    onClick={() => { setError(''); setDetaching(source) }}
-                  >
-                    <Icon src={unlinkIcon} large />
-                  </button>}
-                </div>
-              </td>
-            </tr>
-          ))}
-        </tbody>
-      </table>
+              </p>
+              {source.usageExample && <blockquote>{source.usageExample}</blockquote>}
+              <AdditionalInformation source={source} />
+            </div>
+            {canDetach && <button
+              type="button"
+              className="icon-button"
+              disabled={saving}
+              title="Atdalīt ieteikumu"
+              aria-label={`Atdalīt ieteikumu “${source.submittedTerm}”`}
+              onClick={() => { setError(''); setDetaching(source) }}
+            >
+              <Icon src={unlinkIcon} large />
+            </button>}
+          </li>
+        ))}
+      </ul>
+      {sources.length > visibleCount && <button className="btn btn-sm btn-light" type="button"
+        onClick={() => setVisibleCount((count) => count + 10)}>Rādīt vairāk</button>}
+      {visibleCount > 5 && sources.length > 5 && <button className="btn btn-sm btn-light" type="button"
+        onClick={() => setVisibleCount(5)}>Rādīt mazāk</button>}
       {detaching && (
         <ConfirmationDialog
           message={`Ieteikums “${detaching.submittedTerm}” tiks atdalīts un atgriezts sarakstā “Jauns”. Šī perēkļa stāvoklis un melnraksti paliks nemainīti un netiks kopēti līdzi.`}

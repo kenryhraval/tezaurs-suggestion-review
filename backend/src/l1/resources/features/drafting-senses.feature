@@ -12,8 +12,8 @@ Feature: Drafting senses
       | id | lemma | gloss            |
       | 1  | lemt  | Izšķirt likteni. |
     And the table "review.cases" contains:
-      | id                                   | public_id | reviewed_term | status      | type  | matched_entry_id |
-      | 00000000-0000-0000-0000-000000000001 | case001   | lemt          | IN_PROGRESS | SENSE | 100              |
+      | id                                   | public_id | reviewed_term | status      | type  | matched_entry_id | stage    |
+      | 00000000-0000-0000-0000-000000000001 | case001   | lemt          | IN_PROGRESS | SENSE | 100              | DRAFTING |
     And the table "review.case_suggestions" contains:
       | source_suggestion_id | case_id                              |
       | 1                    | 00000000-0000-0000-0000-000000000001 |
@@ -29,7 +29,7 @@ Feature: Drafting senses
   Scenario Outline: Saved examples from different sources can be paginated
     Given I POST "/api/reviews/<reviewId>/examples" with:
       """
-      {"source": "CORPUS", "corpus": "LVK2022", "tokenNumber": 200, "query": "lemt", "citation": "Viņš lemj.", "url": "https://korpuss.lv"}
+      {"source": "CORPUS", "corpus": "LVK2022", "tokenNumber": 200, "query": "lemt", "citation": "Viņš lemj."}
       """
     And I POST "/api/reviews/<reviewId>/examples" with:
       """

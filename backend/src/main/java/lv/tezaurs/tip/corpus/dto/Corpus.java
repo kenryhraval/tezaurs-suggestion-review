@@ -1,5 +1,7 @@
 package lv.tezaurs.tip.corpus.dto;
 
+import org.springframework.web.util.UriComponentsBuilder;
+
 // Corpora advertised by https://korpuss.lv/search
 public enum Corpus {
     LVK2022("LVK2022", "LVK2022"),
@@ -48,6 +50,7 @@ public enum Corpus {
     public final String corpusId;
     public final String label;
     public final String apiUrl;
+    private final String browserUrl;
     public final String references;
     public final String[] searchAttributes;
 
@@ -62,7 +65,8 @@ public enum Corpus {
     Corpus(String corpusId, String label, String host, String searchAttributes) {
         this.corpusId = corpusId;
         this.label = label;
-        this.apiUrl = "https://" + host + "/bonito/run.cgi";
+        this.browserUrl = "https://" + host + "/";
+        this.apiUrl = browserUrl + "bonito/run.cgi";
         this.searchAttributes = searchAttributes.split(",");
         this.references = switch (corpusId) {
             case "LVK2022", "LVK2018" -> "doc.reference,doc.id,doc.section";
@@ -93,5 +97,17 @@ public enum Corpus {
             case "tvitediens" -> "doc.year,doc.date,doc.url";
             default -> "doc";
         };
+    }
+
+    public String exampleUrl(long tokenNumber) {
+        String query = UriComponentsBuilder.newInstance()
+                .queryParam("corpname", corpusId)
+                .queryParam("queryselector", "cql")
+                .queryParam("tab", "advanced")
+                .queryParam("cql", "[#" + tokenNumber + "]")
+                .queryParam("viewmode", "sen")
+                .queryParam("showresults", 1)
+                .build().encode().toUriString();
+        return browserUrl + "#concordance" + query;
     }
 }

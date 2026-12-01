@@ -4,10 +4,10 @@ import * as sensesApi from '../../api/senses'
 import type { Example, SavedExamplePage, Sense } from '../../api/types'
 import { EditButton } from '../shared/EditButton'
 import { Pagination } from '../shared/Pagination'
-import { UsageSourceLink } from '../usage/UsageSourceLink'
-import { SideToggle } from '../shared/SideToggle'
+import { CorpusExampleLink, UsageSourceLink } from '../usage/UsageSourceLink'
+import { ExampleToggle } from '../shared/ExampleToggle'
 import { ExampleText } from '../shared/ExampleText'
-import { ExampleEditDialog } from './ExampleEditDialog'
+import { ExampleEditDialog } from '../shared/ExampleEditDialog'
 
 type Props = {
   reviewId: string
@@ -96,47 +96,57 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
       aria-label="Nozīmes piemēri"
       tabIndex={0}
     >
-      {loading && <p className="muted">Ielādē piemērus...</p>}
       {error && <p className="error" role="alert">{error}</p>}
       {!loading && !error && result?.items.length === 0 && <p className="muted">
         {approvedOnly ? 'Nav apstiprinātu piemēru.' : 'Piemēri nav piesaistīti.'}
       </p>}
       {result?.items.map((example) => <article
-        className={canApprove ? 'usage-example sense-example' : 'usage-example'}
+        className="usage-example sense-example"
         key={example.id}
       >
-        {canApprove && <SideToggle
-          color="green"
-          selected={example.approved}
-          disabled={disabled || !editable}
-          label={example.approved ? 'Atcelt piemēra apstiprinājumu' : 'Apstiprināt piemēru'}
-          onToggle={() => onApprovalChange?.(example, !example.approved)}
-        />}
-        <p><ExampleText example={example} /></p>
-        {example.modelNoiseCode && <p className="muted">
-          MI neatrada atbilstošu nozīmi ({example.modelNoiseReason || example.modelNoiseCode}).
-        </p>}
-        <div className="sense-example-actions">
-          <UsageSourceLink
-            label={example.sourceLabel}
-            url={example.sourceUrl ?? example.url}
-            originalSource={example.sourceUrl !== null}
-          />
+        <div>
+          <p>
+            <ExampleText example={example} />
+            <UsageSourceLink
+              label={example.sourceLabel}
+              sourceUrl={example.sourceUrl}
+              corpusLabel={example.corpusLabel}
+            />
+          </p>
+          {example.modelNoiseCode && <p className="muted">
+            MI neatrada atbilstošu nozīmi ({example.modelNoiseReason || example.modelNoiseCode}).
+          </p>}
+        </div>
+        <div className="example-row-actions">
+          {canApprove && <ExampleToggle
+            action="approve"
+            selected={example.approved}
+            disabled={disabled || !editable}
+            label={example.approved ? 'Atcelt piemēra apstiprinājumu' : 'Apstiprināt piemēru'}
+            onToggle={() => onApprovalChange?.(example, !example.approved)}
+          />}
           <EditButton
-            label="Pārvietot piemēru"
+            label="Mainīt piemēra nozīmi"
             disabled={disabled || !editable}
             onClick={() => setEditingExample(example)}
           />
+          {example.corpusExampleUrl && <CorpusExampleLink url={example.corpusExampleUrl} />}
         </div>
       </article>)}
     </div>
-    <Pagination
-      page={result?.page ?? 0}
-      totalPages={result?.totalPages ?? 0}
-      disabled={disabled}
-      label="Nozīmes piemēru lapošana"
-      onPageChange={handlePageChange}
-    />
+    <div className="example-dialog-footer">
+      <Pagination
+        page={result?.page ?? 0}
+        totalPages={result?.totalPages ?? 0}
+        disabled={disabled}
+        label="Nozīmes piemēru lapošana"
+        onPageChange={handlePageChange}
+      />
+      <span className={`example-dialog-progress${loading ? '' : ' is-hidden'}`} role="status" aria-hidden={!loading}>
+        <span className="spinner-border spinner-border-sm" aria-hidden="true" />
+        {loading && <span className="sr-only">Ielādē piemērus…</span>}
+      </span>
+    </div>
     {editingExample && <ExampleEditDialog
       example={editingExample}
       senses={senses}

@@ -13,12 +13,7 @@ type Props = {
 }
 
 export function UnassignedExamplesDialog({ onClose, ...examplesProps }: Props) {
-  return <Dialog title="Nepiesaistītie piemēri" size="wide" busy={examplesProps.busy} onCancel={onClose}>
+  return <Dialog title="Nepiesaistītie piemēri" size="tall" showCloseButton busy={examplesProps.busy} onCancel={onClose}>
     <SenseExamples {...examplesProps} active />
-    <div className="modal-footer">
-      <button type="button" className="btn btn-sm btn-light border" disabled={examplesProps.busy} onClick={onClose}>
-        Aizvērt
-      </button>
-    </div>
   </Dialog>
 }

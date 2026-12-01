@@ -7,6 +7,9 @@ CREATE TABLE cases (
     last_status_changed_by VARCHAR(255) CHECK (btrim(last_status_changed_by) <> ''),
     type VARCHAR(16) NOT NULL,
     matched_entry_id INTEGER,
+    meaning_already_exists BOOLEAN,
+    stage VARCHAR(32) NOT NULL DEFAULT 'CHECKING_TEZAURS'
+        CHECK (stage IN ('CHECKING_TEZAURS', 'CHECKING_USAGE', 'DRAFTING')),
     usage_decision VARCHAR(32)
         CHECK (usage_decision IN ('USED', 'NOT_CONFIRMED', 'INVENTED')),
     usage_note TEXT,
@@ -113,7 +116,7 @@ CREATE TABLE examples (
     match_end INTEGER,
     model_noise_code TEXT,
     model_noise_reason TEXT,
-    url TEXT NOT NULL,
+    url TEXT CHECK (source <> 'EXTERNAL' OR url IS NOT NULL),
     reference TEXT,
     note TEXT,
     created_by VARCHAR(255),

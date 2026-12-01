@@ -93,13 +93,14 @@ public class ExampleService {
     }
 
     @Transactional(readOnly = true)
-    public Map<Long, CorpusSearchResponse.Saved> findSavedCorpusExamplesForCurrentEntry(UUID reviewId, Corpus corpus,
+    public Map<Long, CorpusSearchResponse.SavedExample> findSavedCorpusExamplesForCurrentEntry(UUID reviewId, Corpus corpus,
             List<Long> tokenNumbers) {
         Review review = requireReviewWithKnownType(reviewId);
         if (tokenNumbers.isEmpty()) return Map.of();
         return exampleRepository.findSavedCorpusExamplesForCurrentEntry(reviewId, review.getMatchedEntryId(), corpus, tokenNumbers)
                 .stream().collect(Collectors.toMap(Example::getTokenNumber,
-                        example -> new CorpusSearchResponse.Saved(example.getId(), example.isApproved())));
+                        example -> new CorpusSearchResponse.SavedExample(example.getId(), example.isApproved(),
+                                example.getSense() == null ? null : example.getSense().getId())));
     }
 
     @Transactional(readOnly = true)
@@ -280,7 +281,9 @@ public class ExampleService {
             }
         }
 
-        validateUrl(request.url().trim());
+        if (request.source() == ExampleSource.EXTERNAL) {
+            validateUrl(request.url());
+        }
     }
 
     private Optional<Example> findExistingCorpusExample(Review review, SaveExampleRequest request) {
@@ -300,7 +303,7 @@ public class ExampleService {
 
     private static void validateUrl(String url) {
         try {
-            URI uri = URI.create(url);
+            URI uri = URI.create(url == null ? "" : url.trim());
             if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
                     && uri.getHost() != null) return;
         } catch (IllegalArgumentException ignored) {

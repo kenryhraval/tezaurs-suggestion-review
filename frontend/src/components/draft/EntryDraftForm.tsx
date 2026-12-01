@@ -12,13 +12,13 @@ type Props = {
   reviewId: string
   options: TezaursFormOptions | null
   children?: ReactNode
-  defaultOpen: boolean
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
   complete: boolean
   editable: boolean
 }
 
-export function EntryDraftForm({ reviewId, options, children, editable, defaultOpen, complete }: Props) {
-  const [expanded, setExpanded] = useState(defaultOpen)
+export function EntryDraftForm({ reviewId, options, children, editable, expanded, onExpandedChange, complete }: Props) {
   const [entry, setEntry] = useState<EntryDraft | null>(null)
   const [loading, setLoading] = useState(true)
   const [editingEntry, setEditingEntry] = useState(false)
@@ -111,10 +111,10 @@ export function EntryDraftForm({ reviewId, options, children, editable, defaultO
 
   return <details
     open={expanded}
-    onToggle={(event) => setExpanded(event.currentTarget.open)}
+    onToggle={(event) => onExpandedChange(event.currentTarget.open)}
     className="entry-draft-section existing-entry review-section"
   >
-    <summary className={!expanded && complete ? 'section-title confirmed' : 'section-title'}>5. Labojumu melnraksts</summary>
+    <summary className={complete ? 'section-title confirmed' : 'section-title'}>5. Labojumu melnraksts</summary>
     {loading && <p className="muted">Ielādē šķirkli...</p>}
     {!loading && !entry && !error && <p className="muted">Šķirkļa melnraksts vēl nav izveidots.</p>}
     {error && !deletingLexeme && <p className="error" role="alert">{error}</p>}

@@ -50,6 +50,7 @@
 
 .wide-dialog, .tall-dialog { max-width: 720px; }
 .tall-dialog .modal-content { max-height: calc(100dvh - 32px); }
+.wide-dialog .modal-header:has(.dialog-close-button),
 .tall-dialog .modal-header {
   position: relative;
   align-items: center;
@@ -64,6 +65,7 @@
   text-overflow: ellipsis;
   white-space: nowrap;
 }
+.wide-dialog .dialog-close-button,
 .tall-dialog .dialog-close-button {
   position: absolute;
   top: 12px;
@@ -79,6 +81,7 @@
 .tall-dialog .modal-body > :not(.example-scroll) { flex-shrink: 0; }
 .dialog-close-button {
   flex-shrink: 0;
+  margin-left: auto;
   font-size: 1.5rem;
 }
 

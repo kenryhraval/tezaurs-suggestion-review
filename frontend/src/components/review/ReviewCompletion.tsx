@@ -6,10 +6,12 @@ type CompletionStatus = 'NEEDS_EXPERT' | 'COMPLETED'
 
 type Props = {
   busy: boolean
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
   onStatusChange: (status: CompletionStatus) => Promise<Review>
 }
 
-export function ReviewCompletion({ busy, onStatusChange }: Props) {
+export function ReviewCompletion({ busy, expanded, onExpandedChange, onStatusChange }: Props) {
   const [statusAwaitingConfirmation, setStatusAwaitingConfirmation] = useState<CompletionStatus | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -43,8 +45,12 @@ export function ReviewCompletion({ busy, onStatusChange }: Props) {
 
   return (
     <>
-      <details className="completion-section review-section" open>
-        <summary className="section-title" aria-disabled="true" onClick={(event) => event.preventDefault()}>
+      <details
+        className="completion-section review-section"
+        open={expanded}
+        onToggle={(event) => onExpandedChange(event.currentTarget.open)}
+      >
+        <summary className="section-title">
           6. Darba pabeigšana
         </summary>
         <p className="muted">Vai uzskatāt, ka nepieciešams eksperta apstiprinājums?</p>

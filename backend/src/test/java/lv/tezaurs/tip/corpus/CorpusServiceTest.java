@@ -51,16 +51,16 @@ class CorpusServiceTest {
             int sampleSize = call.getArgument(1);
             int pageNumber = call.getArgument(2);
             int total = Math.min(sampleSize, 5);
-            List<CorpusSearchResponse.Example> sampledExamples = LongStream.rangeClosed(1, total)
+            List<CorpusSearchResponse.CorpusExample> sampledExamples = LongStream.rangeClosed(1, total)
                     .mapToObj(this::createCorpusExample).toList();
             return new CorpusSearchResponse(Corpus.LVK2022, "LVK2022", "vārds", pageNumber, sampleSize,
-                    total, "https://korpuss.lv/search", sampledExamples);
+                    total, sampledExamples);
         }).when(service).fetchRandomSamplePage(any(), anyInt(), anyInt());
     }
 
-    private CorpusSearchResponse.Example createCorpusExample(long token) {
-        return new CorpusSearchResponse.Example(token, "", "vārds", "", "Piemērs " + token,
-                "Avots", "Avots", null, null);
+    private CorpusSearchResponse.CorpusExample createCorpusExample(long token) {
+        return new CorpusSearchResponse.CorpusExample(token, "", "vārds", "", "Piemērs " + token,
+                "Avots", "Avots", null, null, null);
     }
 
     private CorpusSearchResponse createCorpusPage(int page) {
@@ -68,7 +68,7 @@ class CorpusServiceTest {
         var examples = LongStream.rangeClosed(firstToken, Math.min(firstToken + 1, 5))
                 .mapToObj(this::createCorpusExample).toList();
         return new CorpusSearchResponse(Corpus.LVK2022, "LVK2022", "vārds", page, 2, 5,
-                "https://korpuss.lv/search", examples);
+                examples);
     }
 
     private void givenSavedCorpusTokens(Long... tokenNumbers) {
@@ -197,10 +197,10 @@ class CorpusServiceTest {
 
     @Test
     void selectingFiftyExamplesUsesOneSampleRequestInsteadOfFetchingRandomPages() {
-        List<CorpusSearchResponse.Example> sampledExamples = LongStream.rangeClosed(1, 50)
+        List<CorpusSearchResponse.CorpusExample> sampledExamples = LongStream.rangeClosed(1, 50)
                 .mapToObj(this::createCorpusExample).toList();
         doReturn(new CorpusSearchResponse(Corpus.LVK2022, "LVK2022", "vārds", 1, 50, 50,
-                "https://korpuss.lv/search", sampledExamples))
+                sampledExamples))
                 .when(service).fetchRandomSamplePage(createCorpusSelectionRequest(50), 50, 1);
 
         service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(50), "auth");
@@ -225,10 +225,10 @@ class CorpusServiceTest {
     void fetchesEverySampleBatchBeforeSavingAndSkipsDuplicateOccurrences() {
         givenSavedCorpusTokens(1L);
         doReturn(new CorpusSearchResponse(Corpus.LVK2022, "LVK2022", "vārds", 1, 2, 4,
-                "https://korpuss.lv/search", List.of(createCorpusExample(1), createCorpusExample(4))))
+                List.of(createCorpusExample(1), createCorpusExample(4))))
                 .when(service).fetchRandomSamplePage(createCorpusSelectionRequest(3), 4, 1);
         doReturn(new CorpusSearchResponse(Corpus.LVK2022, "LVK2022", "vārds", 2, 2, 4,
-                "https://korpuss.lv/search", List.of(createCorpusExample(5), createCorpusExample(6))))
+                List.of(createCorpusExample(5), createCorpusExample(6))))
                 .when(service).fetchRandomSamplePage(createCorpusSelectionRequest(3), 4, 2);
 
         service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(3), "auth");
@@ -242,7 +242,7 @@ class CorpusServiceTest {
     @Test
     void doesNotSavePartialSelectionsWhenASampleBatchFails() {
         doReturn(new CorpusSearchResponse(Corpus.LVK2022, "LVK2022", "vārds", 1, 2, 3,
-                "https://korpuss.lv/search", List.of(createCorpusExample(1), createCorpusExample(2))))
+                List.of(createCorpusExample(1), createCorpusExample(2))))
                 .when(service).fetchRandomSamplePage(createCorpusSelectionRequest(3), 3, 1);
         doThrow(new CorpusUnavailableException(new RuntimeException()))
                 .when(service).fetchRandomSamplePage(createCorpusSelectionRequest(3), 3, 2);
@@ -271,7 +271,7 @@ class CorpusServiceTest {
     @Test
     void handlesEmptySearchesWithoutSavingExamples() {
         doReturn(new CorpusSearchResponse(
-                Corpus.LVK2022, "LVK2022", "vārds", 1, 2, 0, "https://korpuss.lv", List.of())).when(service).fetchBulkResultsPage(createCorpusSelectionRequest(null), 1);
+                Corpus.LVK2022, "LVK2022", "vārds", 1, 2, 0, List.of())).when(service).fetchBulkResultsPage(createCorpusSelectionRequest(null), 1);
         service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), "auth");
         assertThat(captureSavedCorpusSelection()).isEmpty();
     }
@@ -292,11 +292,11 @@ class CorpusServiceTest {
         UUID savedId = UUID.randomUUID();
         doReturn(createCorpusPage(1)).when(service).searchExamples("vārds", Corpus.LVK2022, 1, true, Corpus.LVK2022.apiUrl);
         when(examples.findSavedCorpusExamplesForCurrentEntry(review.getId(), Corpus.LVK2022, List.of(1L, 2L)))
-                .thenReturn(Map.of(2L, new CorpusSearchResponse.Saved(savedId, true)));
+                .thenReturn(Map.of(2L, new CorpusSearchResponse.SavedExample(savedId, true, null)));
 
         var result = service.searchExamples(review.getId(), "vārds", Corpus.LVK2022, 1, true);
 
-        assertThat(result.examples()).extracting(CorpusSearchResponse.Example::saved)
-                .containsExactly(null, new CorpusSearchResponse.Saved(savedId, true));
+        assertThat(result.examples()).extracting(CorpusSearchResponse.CorpusExample::saved)
+                .containsExactly(null, new CorpusSearchResponse.SavedExample(savedId, true, null));
     }
 }

@@ -1,26 +1,28 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import * as corporaApi from '../../api/corpora'
 import * as examplesApi from '../../api/examples'
-import type { ExampleSourceCount, SaveExample, SelectCorpusExamples } from '../../api/types'
-import searchIcon from '../../assets/icons/search.svg'
-import { Icon } from '../shared/Icon'
+import type { ExampleSourceCount, SaveExample, SelectCorpusExamples, Sense } from '../../api/types'
+import { SearchField } from '../shared/SearchField'
 import { ExampleSourceDialog } from './ExampleSourceDialog'
 
 type Props = {
   reviewId: string
+  initialQuery: string
+  senses: Sense[]
+  senseLoadState?: 'loading' | 'error'
   examplesVersion: number
   saving: boolean
   editable: boolean
+  onExamplesChanged: () => void
   onSaveExample: (example: SaveExample) => Promise<void>
   onSaveCorpusExamples: (selection: SelectCorpusExamples) => Promise<void>
   onRemoveExample: (id: string) => Promise<void>
   onRemoveExamplesBySource: (corpus: string | null) => Promise<void>
-  onAddSource: () => void
 }
 
 type SubmittedSearch = {
   query: string
-  exactOnly: boolean
+  includeWordForms: boolean
   savedOnly: boolean
 }
 
@@ -32,10 +34,10 @@ type SearchResult = {
 }
 
 export function CorpusSearch({
-  reviewId, examplesVersion, saving, editable,
-  onSaveExample, onSaveCorpusExamples, onRemoveExample, onRemoveExamplesBySource, onAddSource,
+  reviewId, initialQuery, senses, senseLoadState, examplesVersion, saving, editable, onExamplesChanged,
+  onSaveExample, onSaveCorpusExamples, onRemoveExample, onRemoveExamplesBySource,
 }: Props) {
-  const [searchInput, setSearchInput] = useState('')
+  const [searchInput, setSearchInput] = useState(initialQuery)
   const [submittedSearch, setSubmittedSearch] = useState<SubmittedSearch | null>(null)
   const [includeWordForms, setIncludeWordForms] = useState(false)
   const [showSavedExamples, setShowSavedExamples] = useState(false)
@@ -58,7 +60,7 @@ export function CorpusSearch({
       try {
         counts = search.savedOnly
           ? await examplesApi.getExampleCountsBySource(reviewId, search.query, controller.signal)
-          : await corporaApi.getCorpusCounts(search.query, search.exactOnly, controller.signal)
+          : await corporaApi.getCorpusCounts(search.query, search.includeWordForms, controller.signal)
       } catch (cause) {
         error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt meklēšanas rezultātus.'
       }
@@ -85,7 +87,7 @@ export function CorpusSearch({
   }
 
   function searchCurrentInput(savedOnly: boolean, includeForms: boolean) {
-    startSearch({ query: searchInput.trim(), exactOnly: !includeForms, savedOnly })
+    startSearch({ query: searchInput.trim(), includeWordForms: includeForms, savedOnly })
   }
 
   function handleSearchSubmit(event: FormEvent<HTMLFormElement>) {
@@ -93,12 +95,20 @@ export function CorpusSearch({
     searchCurrentInput(showSavedExamples, includeWordForms)
   }
 
+  function handleSearchInputChange(value: string) {
+    setSearchInput(value)
+    if (!value) {
+      setSubmittedSearch(null)
+      setOpenedCorpus(null)
+    }
+  }
+
   // Each submission has its own identity, even when retrying the same query.
   const currentResult = completedResult?.submittedSearch === submittedSearch ? completedResult : null
   const visibleSources = currentResult?.counts.filter((source) => (source.total ?? 0) > 0) ?? []
   visibleSources.sort((first, second) => (second.total ?? 0) - (first.total ?? 0))
 
-  let emptyMessage = currentResult?.someCorporaUnavailable ? 'Pieejamajos korpusos sakritību nav.' : 'Sakritību nav, un daži korpusi nav sasniedzami.'
+  let emptyMessage = currentResult?.someCorporaUnavailable ? 'Pieejamajos korpusos sakritību nav.' : 'Korpusos sakritību nav.'
   if (submittedSearch?.savedOnly) {
     emptyMessage = submittedSearch.query ? 'Atzīmētajos piemēros sakritību nav.' : 'Nav atzīmētu piemēru.'
   }
@@ -111,49 +121,44 @@ export function CorpusSearch({
             : `Meklējiet lietojumu${currentResult?.counts.length ? ` ${currentResult.counts.length} korpusos` : ' korpusos'}.`}
         </p>
 
-        <div className="corpus-search-field">
-          <input
-            className="form-control form-control-sm"
-            aria-label={showSavedExamples ? 'Meklēt atzīmētajos piemēros' : 'Meklēt lietojumu korpusos'}
-            value={searchInput}
-            required={!showSavedExamples}
-            maxLength={255}
-            disabled={saving}
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
+        <SearchField
+          label={showSavedExamples ? 'Meklēt atzīmētajos piemēros' : 'Meklēt lietojumu korpusos'}
+          value={searchInput}
+          required={!showSavedExamples}
+          maxLength={255}
+          disabled={saving}
+          onChange={handleSearchInputChange}
+        />
 
-          <button className="icon-button" type="submit" aria-label="Meklēt" disabled={saving}>
-            <Icon src={searchIcon} />
-          </button>
+        <div className="corpus-search-options">
+          <label>
+            <input
+              type="checkbox"
+              checked={showSavedExamples}
+              disabled={saving}
+              onChange={(event) => {
+                const savedOnly = event.target.checked
+                setShowSavedExamples(savedOnly)
+                searchCurrentInput(savedOnly, includeWordForms)
+              }}
+            />
+            Tikai atzīmētos piemērus
+          </label>
+
+          <label>
+            <input
+              type="checkbox"
+              checked={includeWordForms}
+              disabled={saving || showSavedExamples}
+              onChange={(event) => {
+                const includeForms = event.target.checked
+                setIncludeWordForms(includeForms)
+                searchCurrentInput(showSavedExamples, includeForms)
+              }}
+            />
+            Meklēt arī citas vārda formas
+          </label>
         </div>
-
-        <label className="corpus-exact-match">
-          <input
-            type="checkbox"
-            checked={showSavedExamples}
-            disabled={saving}
-            onChange={(event) => {
-              const savedOnly = event.target.checked
-              setShowSavedExamples(savedOnly)
-              searchCurrentInput(savedOnly, includeWordForms)
-            }}
-          />
-          Tikai atzīmētos piemērus
-        </label>
-
-        {!showSavedExamples && <label className="corpus-exact-match">
-          <input
-            type="checkbox"
-            checked={includeWordForms}
-            disabled={saving}
-            onChange={(event) => {
-              const includeForms = event.target.checked
-              setIncludeWordForms(includeForms)
-              searchCurrentInput(showSavedExamples, includeForms)
-            }}
-          />
-          Meklēt arī citas vārda formas
-        </label>}
       </form>
 
       {submittedSearch && !currentResult && <p className="muted" role="status">
@@ -200,12 +205,15 @@ export function CorpusSearch({
         key={String(openedCorpus.id)}
         reviewId={reviewId}
         examplesVersion={examplesVersion}
+        senses={senses}
+        senseLoadState={senseLoadState}
+        onExamplesChanged={onExamplesChanged}
         corpusId={openedCorpus.id}
         label={openedCorpus.label}
         initialTotal={openedCorpus.total}
         initialView={submittedSearch.savedOnly ? 'saved' : 'corpus'}
         query={submittedSearch.query}
-        exactOnly={submittedSearch.exactOnly}
+        includeWordForms={submittedSearch.includeWordForms}
         saving={saving}
         editable={editable}
         onSaveExample={onSaveExample}
@@ -214,16 +222,6 @@ export function CorpusSearch({
         onRemoveExamplesBySource={onRemoveExamplesBySource}
         onClose={() => setOpenedCorpus(null)}
       />}
-      <div className="corpus-footer">
-        <button
-          type="button"
-          className="add-source-button"
-          disabled={saving || !editable}
-          onClick={onAddSource}
-        >
-          Pievienot citu avotu
-        </button>
-      </div>
     </div>
   )
 }

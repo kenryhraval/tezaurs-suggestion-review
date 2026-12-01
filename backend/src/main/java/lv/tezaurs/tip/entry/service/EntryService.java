@@ -7,7 +7,7 @@ import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.entity.UsageDecision;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
@@ -125,7 +125,7 @@ public class EntryService {
 
         if (review.getStatus() != ReviewStatus.IN_PROGRESS
                 || review.getType() != ReviewType.ENTRY
-                || review.getUsageDecision() != UsageDecision.USED) {
+                || review.getStage() != ReviewStage.DRAFTING) {
             throw new ConflictException(
                     "Jauna šķirkļa melnrakstu var labot tikai stāvoklī “Apstrādē”, kad vārda lietojums ir apstiprināts.");
         }

@@ -12,7 +12,7 @@ const PAGE_SIZE = 20
 
 type QueueFilters = {
   status: ReviewStatus | null
-  types: ReviewType[]
+  typeFilter: ReviewType | null
   sort: ReviewSort
   query: string
   page: number
@@ -25,7 +25,7 @@ type QueueResult = {
 }
 
 const EMPTY_QUEUE: ReviewPageResponse = { items: [], page: 0, totalPages: 0, totalItems: 0 }
-const DEFAULT_FILTERS: QueueFilters = { status: null, types: [], sort: 'NEWEST', query: '', page: 0 }
+const DEFAULT_FILTERS: QueueFilters = { status: 'NEW', typeFilter: null, sort: 'LEMMA_GROUP_SIZE', query: '', page: 0 }
 
 export function MainPage() {
   const selectedReview = useRouteLoaderData<Review>('review')
@@ -36,7 +36,7 @@ export function MainPage() {
   const [queue, setQueue] = useState<QueueResult>({ data: EMPTY_QUEUE, filters: null, error: '' })
   const [reloadCount, setReloadCount] = useState(0)
 
-  const { status, types, sort, query, page } = queueFilters
+  const { status, typeFilter, sort, query, page } = queueFilters
 
   // Each response keeps the filter state that started its request.
   const loading = queue.filters !== queueFilters
@@ -44,11 +44,11 @@ export function MainPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const { status, types, sort, query, page } = queueFilters
+    const { status, typeFilter, sort, query, page } = queueFilters
 
     async function loadQueue() {
       try {
-        const result = await reviewsApi.listReviews(status, query, page, PAGE_SIZE, sort, types, controller.signal)
+        const result = await reviewsApi.listReviews(status, query, page, PAGE_SIZE, sort, typeFilter === null ? [] : [typeFilter], controller.signal)
         if (controller.signal.aborted) return
 
         // Queue updates can leave the current page beyond the last page.
@@ -78,7 +78,7 @@ export function MainPage() {
       let sort = current.sort
 
       if (status === 'NEW' && sort === 'MOST_SUGGESTIONS') {
-        sort = 'NEWEST'
+        sort = DEFAULT_FILTERS.sort
       }
 
       return { ...current, status, sort, page: 0 }
@@ -89,8 +89,8 @@ export function MainPage() {
     setQueueFilters((current) => ({ ...current, sort, page: 0 }))
   }
 
-  function handleTypeFilterChange(types: ReviewType[]) {
-    setQueueFilters((current) => ({ ...current, types, page: 0 }))
+  function handleTypeFilterChange(typeFilter: ReviewType | null) {
+    setQueueFilters((current) => ({ ...current, typeFilter, page: 0 }))
   }
 
   function handlePageChange(page: number) {
@@ -144,7 +144,7 @@ export function MainPage() {
         <SuggestionList
           items={items}
           status={status}
-          types={types}
+          typeFilter={typeFilter}
           sort={sort}
           selectedKey={selectedReview?.id ?? null}
           loading={loading}
@@ -152,7 +152,7 @@ export function MainPage() {
           totalPages={totalPages}
           totalItems={totalItems}
           onFilterStatusChange={handleStatusFilterChange}
-          onTypesChange={handleTypeFilterChange}
+          onTypeFilterChange={handleTypeFilterChange}
           onSortChange={handleSortChange}
           onPageChange={handlePageChange}
         />

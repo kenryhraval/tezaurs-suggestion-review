@@ -13,7 +13,7 @@ export type ReviewStatus =
   | 'INSUFFICIENT_DATA'
   | 'NEEDS_EXPERT'
 
-export type ReviewSort = 'NEWEST' | 'OLDEST' | 'MOST_SUGGESTIONS'
+export type ReviewSort = 'NEWEST' | 'OLDEST' | 'MOST_SUGGESTIONS' | 'LEMMA_GROUP_SIZE'
 
 export type ReviewType = 'UNKNOWN' | 'ENTRY' | 'SENSE'
 
@@ -39,14 +39,18 @@ export type ReviewPageResponse = {
   totalItems: number
 }
 
+export type ReviewStage = 'CHECKING_TEZAURS' | 'CHECKING_USAGE' | 'DRAFTING'
+
 export type Review = {
   id: string
   publicId: string
   reviewedTerm: string
   status: ReviewStatus
+  stage: ReviewStage
   lastStatusChangedBy: string | null
   type: ReviewType
   matchedEntryId: number | null
+  meaningAlreadyExists: boolean | null
   usageDecision: UsageDecision | null
   usageNote: string | null
   usageDecidedBy: string | null
@@ -69,6 +73,7 @@ export type ReviewSource = {
 
 export type DuplicateReviewCandidate = {
   id: string
+  publicId: string
   reviewedTerm: string
   status: ReviewStatus
   sourceCount: number
@@ -206,7 +211,7 @@ export type SaveExample = {
   citation: string
   matchStart?: number | null
   matchEnd?: number | null
-  url: string
+  url: string | null
   reference: string | null
   note: string | null
 }
@@ -217,8 +222,9 @@ export type Example = SaveExample & {
   modelNoiseReason: string | null
   approved: boolean
   corpusLabel: string | null
-  sourceLabel: string
+  sourceLabel: string | null
   sourceUrl: string | null
+  corpusExampleUrl: string | null
   id: string
   createdBy: string | null
   createdAt: string
@@ -227,7 +233,7 @@ export type Example = SaveExample & {
 export type SelectCorpusExamples = {
   corpus: string
   query: string
-  exactOnly: boolean
+  includeWordForms: boolean
   count: number | null
 }
 
@@ -238,9 +244,10 @@ export type CorpusExample = {
   right: string
   citation: string
   reference: string
-  sourceLabel: string
+  sourceLabel: string | null
   sourceUrl: string | null
-  saved: { id: string; approved: boolean } | null
+  corpusExampleUrl: string
+  saved: Pick<Example, 'id' | 'approved' | 'senseId'> | null
 }
 
 export type CorpusSearchResult = {
@@ -250,7 +257,6 @@ export type CorpusSearchResult = {
   page: number
   pageSize: number
   total: number
-  url: string
   examples: CorpusExample[]
 }
 

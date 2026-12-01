@@ -96,9 +96,8 @@
 
 .sense-dialog-tabs {
   display: flex;
+  flex-wrap: wrap;
   gap: 20px;
-  margin-bottom: 16px;
-  border-bottom: 1px solid #ddd;
 }
 
 .sense-dialog-tabs button {
@@ -117,25 +116,8 @@
 }
 
 .sense-dialog-examples {
-  height: min(50vh, 480px);
+  height: var(--example-list-height);
   margin-top: 12px;
-}
-
-.sense-example-actions {
-  display: flex;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 8px;
-}
-
-.sense-example-actions .edit-button {
-  color: #888;
-  padding: 0;
-}
-
-.sense-example-actions .edit-button .svg-icon {
-  width: 12px;
-  height: 12px;
 }
 
 .sense-visibility {
@@ -156,15 +138,43 @@
   border-top: 1px solid #eee;
 }
 
-.example-scroll .sense-example {
-  position: relative;
-  padding-left: 34px;
-}
-
 label.sense-examples-filter {
   display: flex;
   align-items: center;
   gap: 6px;
   font-size: .875rem;
   color: #666;
+}
+
+.wide-dialog:has(.sense-dialog-tabs) {
+  overflow: hidden;
+}
+
+.wide-dialog:has(.sense-dialog-tabs) .modal-content {
+  max-height: calc(100dvh - 32px);
+}
+
+.wide-dialog:has(.sense-dialog-tabs) .modal-body {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.wide-dialog:has(.sense-dialog-tabs) .modal-footer {
+  flex-shrink: 0;
+}
+
+.sense-dialog-fields {
+  min-height: 0;
+  overflow-y: auto;
+}
+
+.sense-dialog-example-panel:not([hidden]) {
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.sense-dialog-example-panel > :not(.example-scroll) {
+  flex-shrink: 0;
 }

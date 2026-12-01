@@ -55,6 +55,14 @@ public class Review {
     @Setter
     private Integer matchedEntryId;
 
+    @Setter
+    private Boolean meaningAlreadyExists;
+
+    @Enumerated(EnumType.STRING)
+    @Column(nullable = false, length = 32)
+    @Setter
+    private ReviewStage stage = ReviewStage.CHECKING_TEZAURS;
+
     @Enumerated(EnumType.STRING)
     @Column(name = "usage_decision", length = 32)
     @Setter

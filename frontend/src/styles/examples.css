@@ -9,7 +9,9 @@
 
 .example-scroll {
   --example-scrollbar-width: 12px;
-  max-height: min(50vh, 480px);
+  --example-list-height: min(75dvh, 780px);
+  min-height: 0;
+  max-height: var(--example-list-height);
   overflow-y: auto;
   scrollbar-gutter: stable;
   scrollbar-color: #999 #e6e6e6;
@@ -58,15 +60,33 @@
   color: #a32838;
 }
 
-.usage-source { overflow-wrap: anywhere; }
-.usage-source a { color: #666; }
-.usage-source .icon-button { vertical-align: middle; }
-
-.tall-dialog .example-scroll {
-  min-height: 0;
-  max-height: min(75dvh, 780px);
-  margin-bottom: 0;
+.usage-source {
+  color: #666;
+  overflow-wrap: anywhere;
 }
+
+.usage-source a, .usage-source a:hover, .usage-source a:focus-visible {
+  color: var(--theme-color-dark);
+  text-decoration: none;
+}
+
+.corpus-example-row, .sense-example {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 30px;
+  gap: 8px;
+}
+
+.example-row-actions {
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 2px;
+  color: #666;
+}
+
+.example-row-actions .icon-button { min-height: 24px; }
+
+.tall-dialog .example-scroll { margin-bottom: 0; }
 
 .example-scroll .usage-example {
   border: 0;
@@ -75,29 +95,33 @@
   padding: 10px 8px;
 }
 
-.side-toggle {
-  --toggle-color: #b67495;
-  --toggle-hover-color: #84516b;
-  position: absolute;
-  top: 8px;
-  bottom: 8px;
-  left: 0;
-  width: var(--example-scrollbar-width);
+.example-toggle {
+  --toggle-color: var(--theme-color-dark);
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
   padding: 0;
   border: 0;
-  background-color: #d9d9d9;
+  border-radius: 4px;
+  background: transparent;
+  color: #777;
   cursor: pointer;
 }
-.side-toggle-green {
-  --toggle-color: #769264;
-  --toggle-hover-color: #496438;
-}
 
-.side-toggle[aria-pressed="true"] { background-color: var(--toggle-color); }
-.side-toggle:hover:not(:disabled) { background-color: var(--toggle-hover-color); }
-.side-toggle:focus-visible {
+.example-toggle-approval { --toggle-color: #496438; }
+.example-toggle[aria-pressed="true"] { color: var(--toggle-color); }
+.example-toggle:hover:not(:disabled) { background: #f0edf0; }
+.example-toggle:focus-visible {
   outline: 2px solid var(--toggle-color);
   outline-offset: 2px;
 }
+.example-toggle:disabled { cursor: default; }
 
-.side-toggle:disabled { cursor: default; }
+.corpus-example-row:has(.example-toggle[aria-pressed="true"]) {
+  background-color: #faf3f7;
+}
+
+.sense-example:has(.example-toggle[aria-pressed="true"]) {
+  background-color: #f3f7ef;
+}

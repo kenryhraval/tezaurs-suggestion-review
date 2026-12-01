@@ -15,9 +15,9 @@ Feature: Duplicate suggestions
       | 2                    | 00000000-0000-0000-0000-000000000002 |
 
   Scenario Outline: Merging duplicates keeps one review with all suggestions
-    When I POST "/api/reviews/<otherReviewId>/duplicate" with:
+    When I POST "/api/reviews/<reviewId>/merge" with:
       """
-      {"reviewId": "<reviewId>"}
+      ["<otherReviewId>"]
       """
     Then the response status is 200
     And the response contains:
@@ -33,9 +33,9 @@ Feature: Duplicate suggestions
 
 
   Scenario Outline: A wrongly merged suggestion can be separated into a new review
-    Given I POST "/api/reviews/<otherReviewId>/duplicate" with:
+    Given I POST "/api/reviews/<reviewId>/merge" with:
       """
-      {"reviewId": "<reviewId>"}
+      ["<otherReviewId>"]
       """
     When I DELETE "/api/reviews/<reviewId>/suggestions/<otherSuggestionId>"
     Then the response status is 200

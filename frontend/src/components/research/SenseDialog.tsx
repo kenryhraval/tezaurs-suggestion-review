@@ -55,7 +55,7 @@ export function SenseDialog({
   const mergeTarget = mergeTargets.find((item) => item.id === mergeTargetId)
   const parentOptions = senses.filter((item) => item.id !== sense.id
     && item.parentSenseId === null)
-  const title = existing ? 'Esoša nozīme Tēzaurā' : 'Nozīme'
+  const title = sense.gloss
 
   useEffect(() => {
     if (!reviewEditable) return
@@ -107,7 +107,7 @@ export function SenseDialog({
       return
     }
     await onSave(gloss.trim(), sense.approved, parentSenseId || null)
-    setGloss(gloss.trim())
+    onClose()
   }
 
   function handleApprovalChange(example: Example, approved: boolean) {
@@ -148,9 +148,8 @@ export function SenseDialog({
     title={title}
     busy={busy}
     size="wide"
-    onCancel={onClose}
-  >
-    <div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
+    showCloseButton
+    headerActions={<div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
       <button
         type="button"
         role="tab"
@@ -173,8 +172,11 @@ export function SenseDialog({
         onClick={() => setTab('examples')}
         onKeyDown={handleTabKeyDown}
       >Piemēri ({exampleCount ?? '…'})</button>
-    </div>
+    </div>}
+    onCancel={onClose}
+  >
     <div
+      className="sense-dialog-fields"
       id={`${tabsId}-sense-panel`}
       role="tabpanel"
       aria-labelledby={`${tabsId}-sense`}
@@ -197,24 +199,33 @@ export function SenseDialog({
           {sense.modelConfidence !== null && <p>MI pārliecība: {Math.round(sense.modelConfidence * 100)} %</p>}
         </div>
       )}
-      {reviewEditable && <div className="sense-research-actions">
-        <ModelSelector
-          models={definitionModels ?? []}
-          value={selectedModel?.id ?? ''}
-          disabled={busy || !selectedModel}
-          onChange={setDefinitionModelId}
-        />
-        {definitionCatalog?.error && <span className="error" role="alert">{definitionCatalog.error}</span>}
-        <div className="sense-model-actions">
-          <button
-            className="btn btn-sm btn-outline-secondary"
-            type="button"
+      {reviewEditable && <section aria-labelledby={`${tabsId}-definition`}>
+        <h4 className="h6" id={`${tabsId}-definition`}>Definēšana</h4>
+        <details>
+          <summary>Kā tiek atlasīti piemēri?</summary>
+          <p>MI izmanto šīs nozīmes apstiprinātos piemērus. Artūra modeļiem var nosūtīt līdz 10
+            piemēriem, kuros var skaidri atzīmēts meklētais vārds. Pārējiem modeļiem nosūta visus
+            šīs nozīmes apstiprinātos piemērus.</p>
+        </details>
+        <div className="sense-research-actions">
+          <ModelSelector
+            models={definitionModels ?? []}
+            value={selectedModel?.id ?? ''}
             disabled={busy || !selectedModel}
-            aria-haspopup="dialog"
-            onClick={openDefinitionConfirmation}
-          >Piedāvāt skaidrojumu</button>
+            onChange={setDefinitionModelId}
+          />
+          {definitionCatalog?.error && <span className="error" role="alert">{definitionCatalog.error}</span>}
+          <div className="sense-model-actions">
+            <button
+              className="btn btn-sm btn-outline-secondary"
+              type="button"
+              disabled={busy || !selectedModel}
+              aria-haspopup="dialog"
+              onClick={openDefinitionConfirmation}
+            >Piedāvāt skaidrojumu</button>
+          </div>
         </div>
-      </div>}
+      </section>}
       {generatedDefinition && (
         <div className="sense-generated-definition">
           <label>
@@ -252,6 +263,7 @@ export function SenseDialog({
       </div>}
     </div>
     <div
+      className="sense-dialog-example-panel"
       id={`${tabsId}-examples-panel`}
       role="tabpanel"
       aria-labelledby={`${tabsId}-examples`}
@@ -270,21 +282,20 @@ export function SenseDialog({
       />
     </div>
     {error && !confirmingDeletion && !confirmingDefinition && !mergeTarget && <p className="error" role="alert">{error}</p>}
-    <div className="modal-footer">
-      {tab === 'sense' && !existing && <button
+    {tab === 'sense' && !existing && <div className="modal-footer">
+      <button
         className="btn btn-sm dialog-destructive-action"
         type="button"
         disabled={busy || !reviewEditable}
         onClick={() => { setError(''); setConfirmingDeletion(true) }}
-      >Dzēst</button>}
-      <button type="button" className="btn btn-sm btn-light border" disabled={busy} onClick={onClose}>Aizvērt</button>
-      {tab === 'sense' && !existing && <button
+      >Dzēst</button>
+      <button
         type="button"
         className="btn btn-sm dialog-primary-action"
         disabled={busy || !reviewEditable}
         onClick={() => runAction(saveSense)}
-      >Saglabāt</button>}
-    </div>
+      >Saglabāt</button>
+    </div>}
     {confirmingDeletion && <ConfirmationDialog
       busy={saving}
       error={error}
@@ -296,6 +307,7 @@ export function SenseDialog({
       title="Piedāvāt skaidrojumu"
       message="MI izmantos šīs nozīmes apstiprinātos piemērus. Ieteiktais skaidrojums tiks saglabāts atsevišķi."
       busy={saving}
+      progressMessage="Veido skaidrojumu…"
       error={error}
       onConfirm={handleGenerateDefinition}
       onCancel={() => { setConfirmingDefinition(false); setError('') }}

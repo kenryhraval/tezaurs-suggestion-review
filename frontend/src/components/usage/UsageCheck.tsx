@@ -1,40 +1,30 @@
 import { useState, type FormEvent } from 'react'
 import * as examplesApi from '../../api/examples'
-import type { Review, SaveExample, SelectCorpusExamples, UsageDecision } from '../../api/types'
+import type { Review, SaveExample, SelectCorpusExamples, Sense, UsageDecision } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { CorpusSearch } from './CorpusSearch'
 import { EditDialog } from '../shared/EditDialog'
 
 type Props = {
   review: Review
-  hasSavedExamples: boolean
+  senses: Sense[]
+  senseLoadState?: 'loading' | 'error'
   examplesVersion: number
   onExamplesChanged: () => void
-  defaultOpen: boolean
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
   readOnly: boolean
   onSaveDecision: (decision: UsageDecision) => Promise<void>
 }
 
-const decisionLabels: Record<UsageDecision, string> = {
-  USED: 'Lietojums atzīts',
-  NOT_CONFIRMED: 'Trūkst datu',
-  INVENTED: 'Izdomāts vārds',
-}
-
-export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDecision, onExamplesChanged,
-  defaultOpen, readOnly }: Props) {
-  const [expandedByUser, setExpanded] = useState(defaultOpen)
+export function UsageCheck({ review, senses, senseLoadState, examplesVersion, onSaveDecision, onExamplesChanged,
+  expanded, onExpandedChange, readOnly }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [addingSource, setAddingSource] = useState(false)
-  const [decisionDropdownOpen, setDecisionDropdownOpen] = useState(false)
   const [pendingDecision, setPendingDecision] = useState<UsageDecision | null>(null)
   const editable = !readOnly
-  const needsUsageDecision = review.type === 'ENTRY'
   const usageDecision = review.usageDecision ?? null
-  const canCollapse = readOnly || !needsUsageDecision || usageDecision !== null
-  const expanded = expandedByUser || !canCollapse
-  const decided = needsUsageDecision ? usageDecision !== null : hasSavedExamples
 
   async function handleSaveExample(request: SaveExample) {
     setSaving(true)
@@ -89,7 +79,6 @@ export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDe
     try {
       await onSaveDecision(decision)
       setPendingDecision(null)
-      setExpanded(false)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Neizdevās saglabāt izvēli.')
     } finally {
@@ -98,7 +87,6 @@ export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDe
   }
 
   function handleDecisionSelection(decision: UsageDecision) {
-    setDecisionDropdownOpen(false)
     setError('')
     if (decision === 'USED') {
       saveUsageDecision(decision)
@@ -141,74 +129,67 @@ export function UsageCheck({ review, hasSavedExamples, examplesVersion, onSaveDe
 
   return (
     <section className={`usage-check review-section${expanded ? ' is-open' : ''}`}>
-      <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+      <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
         <summary
-          className={!expanded && decided ? 'section-title confirmed' : 'section-title'}
-          aria-disabled={!canCollapse}
-          onClick={(event) => {
-            if (!canCollapse) event.preventDefault()
-          }}
+          className="section-title"
         >
-          3. {needsUsageDecision ? 'Lietojuma pārbaude' : 'Piemēru atlase'}
+          3. Lietojuma pārbaude
         </summary>
+        <h4 className="review-subheading">3.1. Piemēru meklēšana</h4>
         <CorpusSearch
+          key={review.reviewedTerm}
           reviewId={review.id}
+          initialQuery={review.reviewedTerm}
+          senses={senses}
+          senseLoadState={senseLoadState}
           editable={editable}
           examplesVersion={examplesVersion}
+          onExamplesChanged={onExamplesChanged}
           saving={saving}
           onSaveExample={handleSaveExample}
           onSaveCorpusExamples={handleSaveCorpusExamples}
           onRemoveExample={handleDeleteExample}
           onRemoveExamplesBySource={handleDeleteExamplesBySource}
-          onAddSource={openSourceForm}
         />
+        <div className="corpus-footer">
+          <button
+            type="button"
+            className="add-source-button"
+            disabled={saving || !editable}
+            onClick={openSourceForm}
+          >
+            Pievienot citu avotu
+          </button>
+        </div>
         {error && !addingSource && !pendingDecision && (
           <p className="error" role="alert">{error}</p>
         )}
         {review.usageNote && <p>{review.usageNote}</p>}
-        {needsUsageDecision && <>
-        <p><strong>Vai atzīstat, ka vārdu lieto?</strong></p>
-        <div
-          className="tezaurs-dropdown"
-          onBlur={(event) => {
-          if (!event.currentTarget.contains(event.relatedTarget)) {
-            setDecisionDropdownOpen(false)
-          }
-        }}
-          onKeyDown={(event) => {
-          if (event.key === 'Escape') setDecisionDropdownOpen(false)
-        }}
-        >
-          <div className="tezaurs-dropdown-control">
-            <button
-              className="tezaurs-dropdown-toggle"
-              type="button"
-              aria-expanded={decisionDropdownOpen}
-              aria-label="Lietojuma izvērtējums"
-              disabled={readOnly || saving}
-              onClick={() => setDecisionDropdownOpen(!decisionDropdownOpen)}
-            >
-              <span className="tezaurs-option-label">{usageDecision === null ? 'Nav izvēlēts' : decisionLabels[usageDecision]}</span>
-              <span aria-hidden="true">▾</span>
-            </button>
-          </div>
-          {decisionDropdownOpen && <div className="tezaurs-dropdown-menu">
-            <div className="tezaurs-dropdown-options">
-              <button type="button" disabled>Nav izvēlēts</button>
-              <button type="button" onClick={() => handleDecisionSelection('USED')}>{decisionLabels.USED}</button>
-              <button type="button" onClick={() => handleDecisionSelection('NOT_CONFIRMED')}>{decisionLabels.NOT_CONFIRMED}</button>
-              <button type="button" onClick={() => handleDecisionSelection('INVENTED')}>{decisionLabels.INVENTED}</button>
-            </div>
-          </div>}
+        <h4 className="review-subheading">3.2. Lietojuma izvērtējums</h4>
+        <p className="muted">{review.type === 'ENTRY'
+          ? 'Vai atzīstat, ka vārdu lieto?'
+          : 'Vai atzīstat, ka vārdu lieto šajā nozīmē?'}</p>
+        <div className="intake-choices usage-decision-choices" role="group" aria-label="Lietojuma izvērtējums">
+          <button type="button" data-tone="positive" aria-pressed={usageDecision === 'USED'}
+            disabled={readOnly || saving} onClick={() => handleDecisionSelection('USED')}>
+            Atzīstu
+          </button>
+          <button type="button" data-tone="warning" aria-pressed={usageDecision === 'NOT_CONFIRMED'}
+            disabled={readOnly || saving} onClick={() => handleDecisionSelection('NOT_CONFIRMED')}>
+            Trūkst datu
+          </button>
+          <button type="button" data-tone="negative" aria-pressed={usageDecision === 'INVENTED'}
+            disabled={readOnly || saving} onClick={() => handleDecisionSelection('INVENTED')}>
+            Izdoma
+          </button>
         </div>
-        </>}
       </details>
       {pendingDecision && <ConfirmationDialog
         busy={saving}
         error={error}
         message={pendingDecision === 'NOT_CONFIRMED'
           ? 'Perēklis tiks atlikts stāvoklī “Trūkst datu”. Lai turpinātu darbu, tas būs jāpaņem apstrādē.'
-          : 'Vārds tiks atzīmēts kā izdomāts, un perēklis pāries stāvoklī “Izdoma”. Lai turpinātu darbu, tas būs jāpaņem apstrādē.'}
+          : 'Perēklis pāries stāvoklī “Izdoma”. Lai turpinātu darbu, tas būs jāpaņem apstrādē.'}
         onConfirm={() => saveUsageDecision(pendingDecision)}
         onCancel={() => {
           setPendingDecision(null)

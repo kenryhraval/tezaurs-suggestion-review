@@ -106,7 +106,6 @@ class CorpusHttpTest {
             assertThat(example.sourceLabel()).isEqualTo("\"Raksts\"");
             assertThat(example.sourceUrl()).isEqualTo("https://example.com/article");
         });
-        assertThat(result.url()).doesNotContain("format=json");
     }
 
     @ParameterizedTest

@@ -6,13 +6,14 @@ type Props = {
   title?: string
   children?: ReactNode
   busy: boolean
+  progressMessage?: string
   error?: string
   onConfirm: () => void
   onCancel: () => void
 }
 
 export function ConfirmationDialog({
-  message, title = 'Apstiprināt izvēli', children, busy, error, onConfirm, onCancel,
+  message, title = 'Apstiprināt izvēli', children, busy, progressMessage, error, onConfirm, onCancel,
 }: Props) {
   const confirmButtonRef = useRef<HTMLButtonElement>(null)
 
@@ -34,6 +35,16 @@ export function ConfirmationDialog({
       <form onSubmit={handleSubmit}>
         {message && <p>{message}</p>}
         {children}
+        {progressMessage && (
+          <div role="status">
+            {busy && (
+              <p className="muted d-flex align-items-center">
+                <span className="spinner-border spinner-border-sm mr-2" aria-hidden="true" />
+                {progressMessage}
+              </p>
+            )}
+          </div>
+        )}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="modal-footer">
           <button className="btn btn-sm btn-light border" disabled={busy} onClick={onCancel} type="button">Atcelt</button>

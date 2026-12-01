@@ -27,15 +27,18 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             WHERE (:excludedReviewId IS NULL OR review.id <> :excludedReviewId)
               AND review.status NOT IN :excludedStatuses
               AND LOWER(review.reviewedTerm) LIKE CONCAT('%', LOWER(:query), '%')
+            ORDER BY CASE
+                WHEN LOWER(review.reviewedTerm) = LOWER(:query) THEN 0
+                WHEN LOWER(review.reviewedTerm) LIKE CONCAT(LOWER(:query), '%') THEN 1
+                ELSE 2
+            END, review.reviewedTerm, review.id
             """)
     List<Review> findDuplicateCandidates(
             @Param("excludedReviewId") UUID excludedReviewId,
             @Param("excludedStatuses") List<ReviewStatus> excludedStatuses,
             @Param("query") String query, Pageable pageable);
 
-    @Query("""
-            SELECT review
-            FROM Review review
+    String QUEUE_FILTERS = """
             WHERE (:status IS NULL OR review.status = :status)
               AND review.type IN :types
               AND (:query = ''
@@ -47,10 +50,32 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
                          AND (LOWER(link.sourceSuggestion.lemma) LIKE CONCAT('%', LOWER(:query), '%')
                               OR LOWER(link.sourceSuggestion.gloss) LIKE CONCAT('%', LOWER(:query), '%'))
                    ))
-            """)
+            """;
+
+    @Query("SELECT review FROM Review review " + QUEUE_FILTERS)
     Page<Review> findForReviewQueue(
             @Param("status") ReviewStatus status,
             @Param("types") List<ReviewType> types,
             @Param("query") String query,
+            Pageable pageable);
+
+    @Query(value = """
+            SELECT review FROM Review review
+            LEFT JOIN (
+                SELECT LOWER(CAST(FUNCTION('normalize', TRIM(peer.reviewedTerm)) AS String)) AS lemma,
+                       COUNT(peer) AS groupSize
+                FROM Review peer
+                WHERE peer.status NOT IN (:excludedStatuses)
+                GROUP BY LOWER(CAST(FUNCTION('normalize', TRIM(peer.reviewedTerm)) AS String))
+            ) lemmaGroup ON lemmaGroup.lemma = LOWER(CAST(FUNCTION('normalize', TRIM(review.reviewedTerm)) AS String))
+            """ + QUEUE_FILTERS + """
+            ORDER BY COALESCE(lemmaGroup.groupSize, 0) DESC,
+                     LOWER(CAST(FUNCTION('normalize', TRIM(review.reviewedTerm)) AS String)), review.id
+            """, countQuery = "SELECT COUNT(review) FROM Review review " + QUEUE_FILTERS)
+    Page<Review> findQueueByLemmaGroupSize(
+            @Param("status") ReviewStatus status,
+            @Param("types") List<ReviewType> types,
+            @Param("query") String query,
+            @Param("excludedStatuses") List<ReviewStatus> excludedStatuses,
             Pageable pageable);
 }

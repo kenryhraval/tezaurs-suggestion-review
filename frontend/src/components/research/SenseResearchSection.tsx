@@ -26,13 +26,14 @@ type Props = {
   onSensesReplaced: (senses: Sense[]) => void
   onExamplesChanged: () => void
   editable: boolean
-  defaultOpen: boolean
+  expanded: boolean
+  onExpandedChange: (expanded: boolean) => void
 }
 
 type OpenDialog = { kind: 'sense'; senseId: string } | { kind: 'create' } | { kind: 'unassigned' }
 
 export function SenseResearchSection({ review, senses, exampleCounts, exampleCountsError, examplesVersion,
-  loading, readError, editable, defaultOpen, onSenseSaved, onSenseRemoved, onSensesReplaced, onExamplesChanged }: Props) {
+  loading, readError, editable, expanded, onExpandedChange, onSenseSaved, onSenseRemoved, onSensesReplaced, onExamplesChanged }: Props) {
   const [models, setModels] = useState<ModelOptionResponse[]>([])
   const [modelId, setModelId] = useState('')
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
@@ -40,7 +41,6 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
   const [savingApproval, setSavingApproval] = useState(false)
   const [confirmingClustering, setConfirmingClustering] = useState(false)
   const [error, setError] = useState('')
-  const [expanded, setExpanded] = useState(defaultOpen)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -160,7 +160,7 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
   }
 
   return <section className={`review-section sense-research${expanded ? ' is-open' : ''}`}>
-    <details open={expanded} onToggle={(event) => setExpanded(event.currentTarget.open)}>
+    <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
       <summary className="section-title">4. Nozīmju izpēte</summary>
       {loading && senses.length === 0 && <p className="muted">Ielādē nozīmes...</p>}
       {!loading && !readError && senses.length === 0 && <p className="muted">Nozīmes vēl nav pievienotas.</p>}
@@ -208,9 +208,6 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
           >Klasterēt piemērus</button>
         </div>
       </div>
-      {modelRunning && <p className="muted" role="status">
-        Klasterē piemērus...
-      </p>}
       {error && !confirmingClustering && <p className="error" role="alert">{error}</p>}
     </details>
     {dialog?.kind === 'create' && <CreateSenseDialog
@@ -246,6 +243,7 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
     />}
     {confirmingClustering && <ConfirmationDialog
       busy={modelRunning}
+      progressMessage="Klasterē piemērus…"
       error={error}
       title="Klasterēt piemērus"
       message="MI klasterēs neapstiprinātos piemērus un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne MI atzīmes."

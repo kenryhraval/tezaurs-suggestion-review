@@ -6,12 +6,13 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 
 public record DuplicateReviewCandidateResponse(
         UUID id,
+        String publicId,
         String reviewedTerm,
         ReviewStatus status,
         long sourceCount) {
 
     public static DuplicateReviewCandidateResponse from(Review review, long sourceCount) {
         return new DuplicateReviewCandidateResponse(
-                review.getId(), review.getReviewedTerm(), review.getStatus(), sourceCount);
+                review.getId(), review.getPublicId(), review.getReviewedTerm(), review.getStatus(), sourceCount);
     }
 }
