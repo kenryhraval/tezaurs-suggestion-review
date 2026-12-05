@@ -41,6 +41,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     String QUEUE_FILTERS = """
             WHERE (:status IS NULL OR review.status = :status)
               AND review.type IN :types
+              AND (:assignee IS NULL OR review.lastStatusChangedBy = :assignee)
               AND (:query = ''
                    OR LOWER(review.reviewedTerm) LIKE CONCAT('%', LOWER(:query), '%')
                    OR EXISTS (
@@ -56,6 +57,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     Page<Review> findForReviewQueue(
             @Param("status") ReviewStatus status,
             @Param("types") List<ReviewType> types,
+            @Param("assignee") String assignee,
             @Param("query") String query,
             Pageable pageable);
 
@@ -75,7 +77,16 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     Page<Review> findQueueByLemmaGroupSize(
             @Param("status") ReviewStatus status,
             @Param("types") List<ReviewType> types,
+            @Param("assignee") String assignee,
             @Param("query") String query,
             @Param("excludedStatuses") List<ReviewStatus> excludedStatuses,
             Pageable pageable);
+
+    @Query("""
+            SELECT DISTINCT review.lastStatusChangedBy
+            FROM Review review
+            WHERE review.lastStatusChangedBy IS NOT NULL
+            ORDER BY review.lastStatusChangedBy
+            """)
+    List<String> findAssignees();
 }

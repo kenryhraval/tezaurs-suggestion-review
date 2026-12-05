@@ -10,13 +10,18 @@ import type {
   UsageDecision,
 } from './types'
 
+type ReviewQueueRequest = {
+  status: ReviewStatus | null
+  typeFilter: ReviewType | null
+  assignee: string | null
+  query: string
+  page: number
+  size: number
+  sort: ReviewSort
+}
+
 export async function listReviews(
-  status: ReviewStatus | null,
-  query: string,
-  page: number,
-  size: number,
-  sort: ReviewSort,
-  types: ReviewType[] = [],
+  { status, typeFilter, assignee, query, page, size, sort }: ReviewQueueRequest,
   signal?: AbortSignal,
 ): Promise<ReviewPageResponse> {
   const parameters = new URLSearchParams({
@@ -28,10 +33,18 @@ export async function listReviews(
   if (status !== null) {
     parameters.set('status', status)
   }
-  for (const type of types) {
-    parameters.append('types', type)
+  if (typeFilter !== null) {
+    parameters.set('types', typeFilter)
+  }
+  if (assignee !== null) {
+    parameters.set('assignee', assignee)
   }
   const response = await request(`/api/reviews?${parameters}`, { signal })
+  return response.json()
+}
+
+export async function listAssignees(signal?: AbortSignal): Promise<string[]> {
+  const response = await request('/api/reviews/assignees', { signal })
   return response.json()
 }
 

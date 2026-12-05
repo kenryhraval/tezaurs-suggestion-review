@@ -13,6 +13,7 @@ const PAGE_SIZE = 20
 type QueueFilters = {
   status: ReviewStatus | null
   typeFilter: ReviewType | null
+  assignee: string | null
   sort: ReviewSort
   query: string
   page: number
@@ -25,7 +26,9 @@ type QueueResult = {
 }
 
 const EMPTY_QUEUE: ReviewPageResponse = { items: [], page: 0, totalPages: 0, totalItems: 0 }
-const DEFAULT_FILTERS: QueueFilters = { status: 'NEW', typeFilter: null, sort: 'LEMMA_GROUP_SIZE', query: '', page: 0 }
+const DEFAULT_FILTERS: QueueFilters = {
+  status: 'NEW', typeFilter: null, assignee: null, sort: 'LEMMA_GROUP_SIZE', query: '', page: 0,
+}
 
 export function MainPage() {
   const selectedReview = useRouteLoaderData<Review>('review')
@@ -34,9 +37,11 @@ export function MainPage() {
 
   const [queueFilters, setQueueFilters] = useState<QueueFilters>(DEFAULT_FILTERS)
   const [queue, setQueue] = useState<QueueResult>({ data: EMPTY_QUEUE, filters: null, error: '' })
-  const [reloadCount, setReloadCount] = useState(0)
+  const [queueRefreshVersion, setQueueRefreshVersion] = useState(0)
+  const [assignees, setAssignees] = useState<string[]>([])
+  const [assigneesError, setAssigneesError] = useState('')
 
-  const { status, typeFilter, sort, query, page } = queueFilters
+  const { status, typeFilter, assignee, sort, query, page } = queueFilters
 
   // Each response keeps the filter state that started its request.
   const loading = queue.filters !== queueFilters
@@ -44,15 +49,13 @@ export function MainPage() {
 
   useEffect(() => {
     const controller = new AbortController()
-    const { status, typeFilter, sort, query, page } = queueFilters
-
     async function loadQueue() {
       try {
-        const result = await reviewsApi.listReviews(status, query, page, PAGE_SIZE, sort, typeFilter === null ? [] : [typeFilter], controller.signal)
+        const result = await reviewsApi.listReviews({ ...queueFilters, size: PAGE_SIZE }, controller.signal)
         if (controller.signal.aborted) return
 
         // Queue updates can leave the current page beyond the last page.
-        if (result.totalPages > 0 && page >= result.totalPages) {
+        if (result.totalPages > 0 && queueFilters.page >= result.totalPages) {
           setQueueFilters({ ...queueFilters, page: result.totalPages - 1 })
           return
         }
@@ -71,7 +74,29 @@ export function MainPage() {
 
     loadQueue()
     return () => controller.abort()
-  }, [queueFilters, reloadCount])
+  }, [queueFilters, queueRefreshVersion])
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadAssignees() {
+      try {
+        const users = await reviewsApi.listAssignees(controller.signal)
+        if (controller.signal.aborted) return
+
+        setAssignees(users)
+        setAssigneesError('')
+        setQueueFilters((current) => current.assignee !== null && !users.includes(current.assignee)
+          ? { ...current, assignee: null, page: 0 }
+          : current)
+      } catch {
+        if (!controller.signal.aborted) setAssigneesError('Neizdevās ielādēt redaktorus.')
+      }
+    }
+
+    void loadAssignees()
+    return () => controller.abort()
+  }, [queueRefreshVersion])
 
   function handleStatusFilterChange(status: ReviewStatus | null) {
     setQueueFilters((current) => {
@@ -93,6 +118,10 @@ export function MainPage() {
     setQueueFilters((current) => ({ ...current, typeFilter, page: 0 }))
   }
 
+  function handleAssigneeChange(assignee: string | null) {
+    setQueueFilters((current) => ({ ...current, assignee, page: 0 }))
+  }
+
   function handlePageChange(page: number) {
     setQueueFilters((current) => ({ ...current, page }))
   }
@@ -106,7 +135,7 @@ export function MainPage() {
   }
 
   function reloadQueue() {
-    setReloadCount((current) => current + 1)
+    setQueueRefreshVersion((version) => version + 1)
   }
 
   function renderReviewContent() {
@@ -136,7 +165,7 @@ export function MainPage() {
 
   return (
     <main className="app-shell">
-      <AppHeader reloadCount={reloadCount} query={query} onSearch={handleSearch} onHome={resetQueue} />
+      <AppHeader queueRefreshVersion={queueRefreshVersion} query={query} onSearch={handleSearch} onHome={resetQueue} />
 
       {queue.error && <p className="error">{queue.error}</p>}
 
@@ -145,6 +174,9 @@ export function MainPage() {
           items={items}
           status={status}
           typeFilter={typeFilter}
+          assignee={assignee}
+          assignees={assignees}
+          assigneesError={assigneesError}
           sort={sort}
           selectedKey={selectedReview?.id ?? null}
           loading={loading}
@@ -153,6 +185,7 @@ export function MainPage() {
           totalItems={totalItems}
           onFilterStatusChange={handleStatusFilterChange}
           onTypeFilterChange={handleTypeFilterChange}
+          onAssigneeChange={handleAssigneeChange}
           onSortChange={handleSortChange}
           onPageChange={handlePageChange}
         />

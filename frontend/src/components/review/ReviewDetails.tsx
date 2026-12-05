@@ -49,6 +49,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
 
   function applyReviewUpdate(updatedReview: Review) {
     const queueChanged = updatedReview.status !== review.status
+      || updatedReview.lastStatusChangedBy !== review.lastStatusChangedBy
       || updatedReview.type !== review.type
       || updatedReview.reviewedTerm !== review.reviewedTerm
       || updatedReview.sources.length !== review.sources.length

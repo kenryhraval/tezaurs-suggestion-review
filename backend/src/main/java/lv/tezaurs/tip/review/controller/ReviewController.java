@@ -41,11 +41,17 @@ public class ReviewController {
     ReviewPageResponse list(
             @RequestParam(required = false) ReviewStatus status,
             @RequestParam(required = false) List<ReviewType> types,
+            @RequestParam(required = false) String assignee,
             @RequestParam(defaultValue = "") String query,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "NEWEST") ReviewSort sort) {
-        return service.list(status, types, query, page, size, sort);
+        return service.list(status, types, assignee, query, page, size, sort);
+    }
+
+    @GetMapping("/assignees")
+    List<String> listAssignees() {
+        return service.listAssignees();
     }
 
     @GetMapping("/{reviewId}")

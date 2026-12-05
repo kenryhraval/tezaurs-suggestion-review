@@ -173,9 +173,10 @@ class ReviewServiceTest {
             when(reviews.findForReviewQueue(
                     org.mockito.ArgumentMatchers.eq(ReviewStatus.READY_FOR_REVIEW),
                     org.mockito.ArgumentMatchers.eq(List.of(ReviewType.values())),
+                    org.mockito.ArgumentMatchers.isNull(),
                     org.mockito.ArgumentMatchers.eq("term"), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(review)));
-            var page = service.list(ReviewStatus.READY_FOR_REVIEW, null,
+            var page = service.list(ReviewStatus.READY_FOR_REVIEW, null, null,
                     " term ", 0, 20, ReviewSort.MOST_SUGGESTIONS);
 
             assertThat(page.items()).singleElement()

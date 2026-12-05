@@ -5,13 +5,13 @@ import headerImage from '../../assets/tip-header.svg'
 import { HeaderSearch } from './HeaderSearch'
 
 type Props = {
-  reloadCount: number
+  queueRefreshVersion: number
   query: string
   onSearch: (query: string) => void
   onHome: () => void
 }
 
-export function AppHeader({ reloadCount, query, onSearch, onHome }: Props) {
+export function AppHeader({ queueRefreshVersion, query, onSearch, onHome }: Props) {
   const [searchResetCount, setSearchResetCount] = useState(0)
   const [counts, setCounts] = useState<{ suggestions: number; reviews: number } | null>(null)
 
@@ -31,7 +31,7 @@ export function AppHeader({ reloadCount, query, onSearch, onHome }: Props) {
 
     loadSuggestionCounts()
     return () => controller.abort()
-  }, [reloadCount])
+  }, [queueRefreshVersion])
 
   function handleHomeClick(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {

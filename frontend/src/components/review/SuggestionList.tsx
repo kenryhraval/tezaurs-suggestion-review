@@ -21,6 +21,9 @@ type Props = {
   items: ReviewListItem[]
   status: ReviewStatus | null
   typeFilter: ReviewType | null
+  assignee: string | null
+  assignees: string[]
+  assigneesError: string
   sort: ReviewSort
   selectedKey: string | null
   loading: boolean
@@ -29,6 +32,7 @@ type Props = {
   totalItems: number
   onFilterStatusChange: (status: ReviewStatus | null) => void
   onTypeFilterChange: (type: ReviewType | null) => void
+  onAssigneeChange: (assignee: string | null) => void
   onSortChange: (sort: ReviewSort) => void
   onPageChange: (page: number) => void
 }
@@ -37,6 +41,9 @@ export function SuggestionList({
   items,
   status,
   typeFilter,
+  assignee,
+  assignees,
+  assigneesError,
   sort,
   selectedKey,
   loading,
@@ -45,6 +52,7 @@ export function SuggestionList({
   totalItems,
   onFilterStatusChange,
   onTypeFilterChange,
+  onAssigneeChange,
   onSortChange,
   onPageChange,
 }: Props) {
@@ -53,7 +61,7 @@ export function SuggestionList({
       <details className="suggestion-filter-panel">
         <summary className="suggestion-count">
           <span role="status">{loading ? 'Ielādē...' : `${totalItems} atbilstoši ieraksti`}</span>
-          <span> ({status === null ? 'Visi' : reviewStatusLabels[status]})</span>
+          <span> ({status === null ? 'Visi' : reviewStatusLabels[status]}{assignee && ` · ${assignee}`})</span>
         </summary>
         <div className="suggestion-filters">
           <select
@@ -91,6 +99,19 @@ export function SuggestionList({
               <option key={type} value={type}>{type === 'UNKNOWN' ? 'Nezināms veids' : reviewTypeLabels[type]}</option>
             ))}
           </select>
+          <select
+            className="custom-select custom-select-sm"
+            aria-label="Redaktors"
+            onChange={(event) => onAssigneeChange(event.target.value || null)}
+            value={assignee ?? ''}
+            disabled={assignees.length === 0}
+          >
+            <option value="">Visi redaktori</option>
+            {assignees.map((username) => (
+              <option key={username} value={username}>{username}</option>
+            ))}
+          </select>
+          {assigneesError && <p className="error" role="alert">{assigneesError}</p>}
         </div>
       </details>
 

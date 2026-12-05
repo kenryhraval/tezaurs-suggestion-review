@@ -65,14 +65,14 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public ReviewPageResponse list(
-            ReviewStatus status, List<ReviewType> types, String query, int page, int size, ReviewSort sort) {
+            ReviewStatus status, List<ReviewType> types, String assignee, String query, int page, int size, ReviewSort sort) {
         String searchQuery = query == null ? "" : query.trim();
         List<ReviewType> includedTypes = types == null || types.isEmpty()
                 ? List.of(ReviewType.values()) : types;
 
         if (sort == ReviewSort.LEMMA_GROUP_SIZE) {
             return ReviewPageResponse.from(reviewRepository.findQueueByLemmaGroupSize(
-                    status, includedTypes, searchQuery, List.of(ReviewStatus.GARBAGE, ReviewStatus.COMPLETED),
+                    status, includedTypes, assignee, searchQuery, List.of(ReviewStatus.GARBAGE, ReviewStatus.COMPLETED),
                     PageRequest.of(page, size)).map(ReviewListItemResponse::from));
         }
 
@@ -85,8 +85,13 @@ public class ReviewService {
         reviewSort = reviewSort.and(Sort.by("id"));
 
         return ReviewPageResponse.from(reviewRepository.findForReviewQueue(
-                status, includedTypes, searchQuery, PageRequest.of(page, size, reviewSort))
+                status, includedTypes, assignee, searchQuery, PageRequest.of(page, size, reviewSort))
                 .map(ReviewListItemResponse::from));
+    }
+
+    @Transactional(readOnly = true)
+    public List<String> listAssignees() {
+        return reviewRepository.findAssignees();
     }
 
     @Transactional(readOnly = true)
