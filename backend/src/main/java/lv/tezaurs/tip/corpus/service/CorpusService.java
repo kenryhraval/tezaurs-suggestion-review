@@ -53,7 +53,7 @@ public class CorpusService {
     private final ExampleService exampleService;
 
     public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
-        requireEditableReview(reviewId);
+        long reviewVersion = requireEditableReview(reviewId).getVersion();
 
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
         Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());
@@ -65,16 +65,17 @@ public class CorpusService {
             examplesToSave = fetchRandomUnselectedExamples(request, selectedTokenNumbers, remainingSlots);
         }
 
-        exampleService.saveExamples(reviewId, examplesToSave, authorization);
+        exampleService.saveExamples(reviewId, examplesToSave, authorization, reviewVersion);
     }
 
-    private void requireEditableReview(UUID reviewId) {
+    private Review requireEditableReview(UUID reviewId) {
         Review review = reviewRepository.findById(reviewId)
                 .orElseThrow(() -> new NotFoundException("Perēklis “" + reviewId + "” netika atrasts."));
 
         if (review.getStatus() != ReviewStatus.IN_PROGRESS) {
             throw new ConflictException("Izmaiņas iespējamas tikai stāvoklī “Apstrādē”.");
         }
+        return review;
     }
 
     private List<SaveExampleRequest> fetchAllUnselectedExamples(SelectCorpusExamplesRequest request,
@@ -161,7 +162,7 @@ public class CorpusService {
 
     public CorpusSearchResponse searchExamples(UUID reviewId, String query, Corpus corpus, int page, boolean exactOnly) {
         CorpusSearchResponse response = searchExamples(query, corpus, page, exactOnly, corpus.apiUrl);
-        Map<Long, CorpusSearchResponse.SavedExample> saved = exampleService.findSavedCorpusExamplesForCurrentEntry(reviewId, corpus,
+        Map<Long, CorpusSearchResponse.SavedExample> saved = exampleService.findSavedCorpusExamples(reviewId, corpus,
                 response.examples().stream().map(CorpusSearchResponse.CorpusExample::tokenNumber).toList());
         List<CorpusSearchResponse.CorpusExample> examples = response.examples().stream()
                 .map(example -> example.withSavedExample(saved.get(example.tokenNumber()))).toList();

@@ -1,4 +1,4 @@
-CREATE TABLE cases (
+CREATE TABLE reviews (
     id UUID PRIMARY KEY,
     public_id TEXT NOT NULL UNIQUE
         CHECK (public_id ~ '^[a-z0-9]{6,}$'),
@@ -18,31 +18,31 @@ CREATE TABLE cases (
     version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT ck_review_cases_status CHECK (
+    CONSTRAINT ck_review_status CHECK (
         status IN (
             'NEW', 'READY_FOR_REVIEW', 'GARBAGE', 'COMPLETED', 'IN_PROGRESS',
             'INVENTED', 'ALREADY_EXISTS', 'INSUFFICIENT_DATA', 'NEEDS_EXPERT'
         )
     ),
-    CONSTRAINT ck_review_cases_type CHECK (type IN ('UNKNOWN', 'ENTRY', 'SENSE')),
-    CONSTRAINT ck_review_cases_type_match CHECK (
+    CONSTRAINT ck_review_type CHECK (type IN ('UNKNOWN', 'ENTRY', 'SENSE')),
+    CONSTRAINT ck_review_type_match CHECK (
         (type IN ('UNKNOWN', 'ENTRY') AND matched_entry_id IS NULL)
         OR (type = 'SENSE' AND matched_entry_id IS NOT NULL)
     )
 );
 
-CREATE TABLE case_suggestions (
+CREATE TABLE review_suggestions (
     source_suggestion_id INTEGER PRIMARY KEY,
-    case_id UUID NOT NULL REFERENCES cases (id) ON DELETE CASCADE,
+    review_id UUID NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
     created_at TIMESTAMPTZ NOT NULL
 );
 
-CREATE INDEX ix_review_case_suggestions_case
-    ON case_suggestions (case_id);
+CREATE INDEX ix_review_suggestions_by_review
+    ON review_suggestions (review_id);
 
 CREATE TABLE entries (
     id UUID PRIMARY KEY,
-    case_id UUID NOT NULL UNIQUE REFERENCES cases (id) ON DELETE CASCADE,
+    review_id UUID NOT NULL UNIQUE REFERENCES reviews (id) ON DELETE CASCADE,
     heading VARCHAR(255) NOT NULL,
     homonym_no INTEGER NOT NULL,
     type VARCHAR(32) NOT NULL CHECK (type IN ('WORD', 'MULTIWORD_EXPRESSION', 'WORD_PART')),
@@ -82,8 +82,7 @@ CREATE INDEX ix_review_lexemes_entry
 
 CREATE TABLE senses (
     id UUID PRIMARY KEY,
-    case_id UUID NOT NULL REFERENCES cases (id) ON DELETE CASCADE,
-    target_entry_id INTEGER,
+    review_id UUID NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
     parent_sense_id UUID REFERENCES senses (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
     gloss TEXT NOT NULL,
     generated_definition TEXT,
@@ -99,12 +98,12 @@ CREATE TABLE senses (
     CONSTRAINT ck_review_senses_gloss_not_blank CHECK (btrim(gloss) <> '')
 );
 
-CREATE INDEX ix_review_senses_case
-    ON senses (case_id, target_entry_id, order_no);
+CREATE INDEX ix_review_senses_by_review
+    ON senses (review_id, order_no);
 
 CREATE TABLE examples (
     id UUID PRIMARY KEY,
-    case_id UUID NOT NULL REFERENCES cases (id) ON DELETE CASCADE,
+    review_id UUID NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
     sense_id UUID REFERENCES senses (id) ON DELETE SET NULL,
     approved BOOLEAN NOT NULL DEFAULT FALSE,
     source VARCHAR(16) NOT NULL CHECK (source IN ('CORPUS', 'EXTERNAL')),
@@ -123,9 +122,9 @@ CREATE TABLE examples (
     created_at TIMESTAMPTZ NOT NULL
 );
 
-CREATE INDEX ix_review_examples_case ON examples (case_id, created_at);
+CREATE INDEX ix_review_examples_by_review ON examples (review_id, created_at);
 
 CREATE INDEX ix_review_examples_sense ON examples (sense_id);
 
 CREATE UNIQUE INDEX ix_review_examples_occurrence
-    ON examples (case_id, corpus, token_number);
+    ON examples (review_id, corpus, token_number);

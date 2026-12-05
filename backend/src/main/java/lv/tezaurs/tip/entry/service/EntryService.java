@@ -34,9 +34,7 @@ public class EntryService {
 
     @Transactional(readOnly = true)
     public Optional<EntryResponse> find(UUID reviewId) {
-        Review review = getReviewOrThrow(reviewId);
-
-        if (review.getMatchedEntryId() != null) return Optional.empty();
+        getReviewOrThrow(reviewId);
 
         return entryRepository.findByReviewId(reviewId)
                 .map(entry -> EntryResponse.from(entry,

@@ -1,14 +1,14 @@
 import { useState } from 'react'
-import type { LexemeDraft, SaveLexemeDraft, TezaursFormOptions } from '../../api/types'
+import type { Lexeme, SaveLexeme, TezaursFormOptions } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
 import { FlagEditor } from './FlagEditor'
 import { normalizeFlagValues, parsePipeSeparatedValues, buildLexemeSaveRequest } from './formValues'
 
 type Props = {
-  initialLexeme: LexemeDraft
+  initialLexeme: Lexeme
   options: TezaursFormOptions
   editable: boolean
-  onSave: (request: SaveLexemeDraft) => Promise<void>
+  onSave: (request: SaveLexeme) => Promise<void>
   onClose: () => void
 }
 

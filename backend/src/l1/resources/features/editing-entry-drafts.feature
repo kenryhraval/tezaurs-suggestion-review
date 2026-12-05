@@ -10,26 +10,26 @@ Feature: Editing entry drafts
     And the table "incubator.suggestions" contains:
       | id | lemma     | gloss        |
       | 1  | jaunvārds | Jauns vārds. |
-    And the table "review.cases" contains:
+    And the table "review.reviews" contains:
       | id                                   | public_id | reviewed_term | status      | type  | usage_decision | stage    |
-      | 00000000-0000-0000-0000-000000000001 | case001   | jaunvārds     | IN_PROGRESS | ENTRY | USED           | DRAFTING |
-    And the table "review.case_suggestions" contains:
-      | source_suggestion_id | case_id                              |
+      | 00000000-0000-0000-0000-000000000001 | review001   | jaunvārds     | IN_PROGRESS | ENTRY | USED           | DRAFTING |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id                              |
       | 1                    | 00000000-0000-0000-0000-000000000001 |
     And the table "review.entries" contains:
-      | id                                   | case_id                              | heading   | homonym_no | type |
+      | id                                   | review_id                              | heading   | homonym_no | type |
       | 00000000-0000-0000-0000-000000000101 | 00000000-0000-0000-0000-000000000001 | jaunvārds | 1          | WORD |
     And the table "review.lexemes" contains:
       | id                                   | entry_id                             | lemma     | primary_lexeme | role_id | order_no |
       | 00000000-0000-0000-0000-000000000201 | 00000000-0000-0000-0000-000000000101 | jaunvārds | true           | 1       | 1        |
 
   Scenario Outline: Entry edits are saved
-    Given I PUT "/api/reviews/<reviewId>/entry" with:
+    When I PUT "/api/reviews/<reviewId>/entry" with:
       """
       {"heading": "<lemma>", "type": "WORD", "notes": "<notes>", "flags": {}}
       """
-    When I GET "/api/reviews/<reviewId>/entry"
     Then the response status is 200
+    And GET "/api/reviews/<reviewId>/entry" returns 200
     And the response contains:
       """
       {"notes": "<notes>"}
@@ -40,12 +40,12 @@ Feature: Editing entry drafts
       | 00000000-0000-0000-0000-000000000001 | jaunvārds | Precizēts šķirklis |
 
   Scenario Outline: Lexeme edits are saved
-    Given I PUT "/api/reviews/<reviewId>/entry/lexemes/<lexemeId>" with:
+    When I PUT "/api/reviews/<reviewId>/entry/lexemes/<lexemeId>" with:
       """
       {"lemma": "<lemma>", "primary": true, "roleId": <roleId>, "pronunciations": [], "flags": {}}
       """
-    When I GET "/api/reviews/<reviewId>/entry"
     Then the response status is 200
+    And GET "/api/reviews/<reviewId>/entry" returns 200
     And the response contains:
       """
       {"lexemes": [{"id": "<lexemeId>", "lemma": "<lemma>", "primary": true}]}
@@ -55,27 +55,30 @@ Feature: Editing entry drafts
       | reviewId                               | lexemeId                             | roleId | lemma       |
       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000201 | 1      | jaunvārdiņš |
 
-  Scenario Outline: Selecting a draft preserves its saved senses
+  Scenario: Changing the entry selection discards the previous work
     Given the table "review.senses" contains:
-      | id              | case_id  | target_entry_id | gloss                | approved | order_no |
-      | <parentSenseId> | <reviewId> |                 | <entryGloss>         | true     | 1        |
-      | <childSenseId>  | <reviewId> | <legacyEntryId> | <existingEntryGloss> | true     | 1        |
-    And I POST "/api/reviews/<reviewId>/type" with:
+      | id                                   | review_id                              | gloss                | approved | order_no |
+      | 00000000-0000-0000-0000-000000000301 | 00000000-0000-0000-0000-000000000001 | Jaunā šķirkļa nozīme. | true     | 1        |
+    And the table "review.examples" contains:
+      | id                                   | review_id                              | sense_id                             | approved | source   | search_query | citation               | url                |
+      | 00000000-0000-0000-0000-000000000401 | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | true     | EXTERNAL | jaunvārds    | Te lietots jaunvārds. | https://example.lv |
+    When I POST "/api/reviews/00000000-0000-0000-0000-000000000001/type" with:
       """
-      <previousSelection>
+      {"type": "SENSE", "matchedEntryId": 100, "resetWork": true}
       """
-    And I POST "/api/reviews/<reviewId>/type" with:
-      """
-      <selection>
-      """
-    When I GET "/api/reviews/<reviewId>/senses"
     Then the response status is 200
     And the response contains:
       """
-      [{"id": "<sense>", "gloss": "<gloss>", "approved": true}]
+      {"type": "SENSE", "matchedEntryId": 100, "stage": "CHECKING_USAGE", "usageDecision": null, "sources": [{"id": 1}]}
       """
-
-    Examples:
-      | previousSelection                        | selection                                | sense                                | gloss                       | reviewId                               | parentSenseId                        | childSenseId                         | legacyEntryId | entryGloss            | existingEntryGloss          |
-      | {"type": "SENSE", "matchedEntryId": 100} | {"type": "ENTRY"}                        | 00000000-0000-0000-0000-000000000301 | Jaunā šķirkļa nozīme.       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | 00000000-0000-0000-0000-000000000302 | 100           | Jaunā šķirkļa nozīme. | Esošā šķirkļa jaunā nozīme. |
-      | {"type": "ENTRY"}                        | {"type": "SENSE", "matchedEntryId": 100} | 00000000-0000-0000-0000-000000000302 | Esošā šķirkļa jaunā nozīme. | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | 00000000-0000-0000-0000-000000000302 | 100           | Jaunā šķirkļa nozīme. | Esošā šķirkļa jaunā nozīme. |
+    And GET "/api/reviews/00000000-0000-0000-0000-000000000001/entry" returns 204
+    And GET "/api/reviews/00000000-0000-0000-0000-000000000001/senses" returns 200
+    And the response contains:
+      """
+      []
+      """
+    And GET "/api/reviews/00000000-0000-0000-0000-000000000001/examples" returns 200
+    And the response contains:
+      """
+      {"total": 0}
+      """

@@ -6,6 +6,7 @@ type Props = {
   title?: string
   children?: ReactNode
   busy: boolean
+  destructive?: boolean
   progressMessage?: string
   error?: string
   onConfirm: () => void
@@ -13,15 +14,17 @@ type Props = {
 }
 
 export function ConfirmationDialog({
-  message, title = 'Apstiprināt izvēli', children, busy, progressMessage, error, onConfirm, onCancel,
+  message, title = 'Apstiprināt izvēli', children, busy, destructive = false, progressMessage, error, onConfirm, onCancel,
 }: Props) {
   const confirmButtonRef = useRef<HTMLButtonElement>(null)
+  const cancelButtonRef = useRef<HTMLButtonElement>(null)
 
   useEffect(() => {
     if (!busy) {
-      confirmButtonRef.current?.focus({ focusVisible: true })
+      const button = destructive ? cancelButtonRef : confirmButtonRef
+      button.current?.focus({ focusVisible: true })
     }
-  }, [busy])
+  }, [busy, destructive])
 
   function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -33,7 +36,7 @@ export function ConfirmationDialog({
   return (
     <Dialog title={title} busy={busy} onCancel={onCancel}>
       <form onSubmit={handleSubmit}>
-        {message && <p>{message}</p>}
+        {message && <p className={destructive ? 'destructive-confirmation-message' : undefined}>{message}</p>}
         {children}
         {progressMessage && (
           <div role="status">
@@ -47,14 +50,15 @@ export function ConfirmationDialog({
         )}
         {error && <p className="error" role="alert">{error}</p>}
         <div className="modal-footer">
-          <button className="btn btn-sm btn-light border" disabled={busy} onClick={onCancel} type="button">Atcelt</button>
+          <button ref={cancelButtonRef} className="btn btn-sm btn-light border" disabled={busy}
+            onClick={onCancel} type="button">Atcelt</button>
           <button
             ref={confirmButtonRef}
-            className="btn btn-sm dialog-primary-action"
+            className={`btn btn-sm ${destructive ? 'dialog-destructive-action' : 'dialog-primary-action'}`}
             aria-busy={busy}
             disabled={busy}
             type="submit"
-          >Apstiprināt</button>
+          >{destructive ? 'APSTIPRINĀT' : 'Apstiprināt'}</button>
         </div>
       </form>
     </Dialog>

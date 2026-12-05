@@ -70,6 +70,12 @@ public class ApiSteps {
         assertEquals(expected, status, String.valueOf(body));
     }
 
+    @Then("GET {string} returns {int}")
+    public void assertGetResponseStatus(String path, int expected) throws SQLException {
+        sendGetRequest(path);
+        assertResponseStatus(expected);
+    }
+
     @Then("the response contains:")
     public void assertResponseContains(String expected) {
         assertJsonContains(json.readTree(expected), body, "");

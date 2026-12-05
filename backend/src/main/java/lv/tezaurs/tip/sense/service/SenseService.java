@@ -42,8 +42,8 @@ public class SenseService {
 
     @Transactional(readOnly = true)
     public List<SenseResponse> findAllForReview(UUID reviewId) {
-        Review review = getReviewOrThrow(reviewId);
-        List<Sense> senses = findSenses(review);
+        getReviewOrThrow(reviewId);
+        List<Sense> senses = findSenses(reviewId);
 
         return senses.stream().map(SenseResponse::from).toList();
     }
@@ -51,7 +51,7 @@ public class SenseService {
     @Transactional
     public void initializeDraftSenses(UUID reviewId) {
         Review review = requireEditableReview(reviewId);
-        List<Sense> senses = findSenses(review);
+        List<Sense> senses = findSenses(reviewId);
         ensureExistingSenseReferences(review, senses);
         if (senses.stream().anyMatch(sense -> sense.getExistingSenseId() == null)) {
             return;
@@ -69,7 +69,7 @@ public class SenseService {
 
         int orderNo = nextOrderNo(senses);
         for (String gloss : submittedDefinitions) {
-            Sense sense = new Sense(reviewId, review.getMatchedEntryId());
+            Sense sense = new Sense(reviewId);
             sense.setGloss(gloss);
             sense.setOrderNo(orderNo++);
             senseRepository.save(sense);
@@ -79,8 +79,8 @@ public class SenseService {
     @Transactional
     public SenseResponse create(UUID reviewId, SaveSenseRequest request) {
         Review review = requireEditableReview(reviewId);
-        List<Sense> senses = findSenses(review);
-        Sense sense = new Sense(reviewId, review.getMatchedEntryId());
+        List<Sense> senses = findSenses(reviewId);
+        Sense sense = new Sense(reviewId);
         sense.setOrderNo(nextOrderNo(senses));
 
         return saveSense(review, sense, request, senses);
@@ -89,7 +89,7 @@ public class SenseService {
     @Transactional
     public SenseResponse update(UUID reviewId, UUID senseId, SaveSenseRequest request) {
         Review review = requireEditableReview(reviewId);
-        List<Sense> senses = findSenses(review);
+        List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
             throw new ConflictException("Esošas Tēzaura nozīmes datus labo Tēzaura redaktorā.");
@@ -100,8 +100,8 @@ public class SenseService {
 
     @Transactional
     public void delete(UUID reviewId, UUID senseId) {
-        Review review = requireEditableReview(reviewId);
-        List<Sense> senses = findSenses(review);
+        requireEditableReview(reviewId);
+        List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
             throw new ConflictException("Esošu Tēzaura nozīmi šeit nevar dzēst.");
@@ -116,8 +116,8 @@ public class SenseService {
 
     @Transactional
     public SenseResponse merge(UUID reviewId, UUID sourceSenseId, UUID targetSenseId) {
-        Review review = requireEditableReview(reviewId);
-        List<Sense> senses = findSenses(review);
+        requireEditableReview(reviewId);
+        List<Sense> senses = findSenses(reviewId);
         Sense source = requireSense(sourceSenseId, senses);
         Sense target = requireSense(targetSenseId, senses);
         if (source.getId().equals(target.getId())) {
@@ -201,12 +201,12 @@ public class SenseService {
             throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet klasterēšanu.");
         }
 
-        List<Sense> senses = findSenses(review);
+        List<Sense> senses = findSenses(reviewId);
         Map<UUID, Sense> savedSensesById = new HashMap<>();
         senses.forEach(sense -> savedSensesById.put(sense.getId(), sense));
 
         Map<UUID, Example> examplesById = new HashMap<>();
-        exampleRepository.findForReviewAndCurrentEntry(reviewId, review.getMatchedEntryId())
+        exampleRepository.findForReview(reviewId)
                 .forEach(example -> examplesById.put(example.getId(), example));
 
         // Recheck the saved data after the model call, before applying any changes.
@@ -228,8 +228,7 @@ public class SenseService {
         for (SenseCluster cluster : senseClusters) {
             Sense targetSense = savedSensesById.get(cluster.senseId());
             if (targetSense == null) {
-                Sense proposedSense = new Sense(UUID.randomUUID(), reviewId, expectedEntryId,
-                        cluster.description(), null, orderNo++);
+                Sense proposedSense = new Sense(UUID.randomUUID(), reviewId, cluster.description(), null, orderNo++);
                 proposedSense.setModelReason(cluster.reason());
                 proposedSense.setModelSenseType(cluster.senseType());
                 proposedSense.setModelConfidence(cluster.confidence());
@@ -269,7 +268,7 @@ public class SenseService {
             throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet skaidrojumu ģenerēšanu.");
         }
 
-        Sense sense = requireSense(senseId, findSenses(review));
+        Sense sense = requireSense(senseId, findSenses(reviewId));
 
         sense.setGeneratedDefinition(definition);
         return SenseResponse.from(sense);
@@ -287,8 +286,7 @@ public class SenseService {
             if (reference == null) {
                 String gloss = existing.getGloss();
                 if (gloss == null || gloss.isBlank()) gloss = "Skaidrojums nav norādīts.";
-                reference = senseRepository.save(new Sense(UUID.randomUUID(), review.getId(),
-                        review.getMatchedEntryId(), gloss, existing.getId(), orderNo++));
+                reference = senseRepository.save(new Sense(UUID.randomUUID(), review.getId(), gloss, existing.getId(), orderNo++));
                 senses.add(reference);
                 references.put(existing.getId(), reference);
             }
@@ -299,9 +297,8 @@ public class SenseService {
         }
     }
 
-    private List<Sense> findSenses(Review review) {
-        return new ArrayList<>(senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(
-                review.getId(), review.getMatchedEntryId()));
+    private List<Sense> findSenses(UUID reviewId) {
+        return new ArrayList<>(senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(reviewId));
     }
 
     private int nextOrderNo(List<Sense> senses) {
@@ -310,7 +307,7 @@ public class SenseService {
 
     private Sense requireSense(UUID senseId, List<Sense> senses) {
         return senses.stream().filter(sense -> sense.getId().equals(senseId)).findFirst()
-                .orElseThrow(() -> new ConflictException("Nozīme nepieder perēkļa pašreizējai šķirkļa izvēlei."));
+                .orElseThrow(() -> new ConflictException("Nozīme nepieder šim perēklim."));
     }
 
     private Review requireEditableReview(UUID reviewId) {

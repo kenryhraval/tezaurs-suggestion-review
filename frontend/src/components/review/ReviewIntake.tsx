@@ -67,7 +67,7 @@ export function ReviewIntake({ status, onStatusChange, review, onMerge, suggesti
         </summary>
         {suggestions}
         <h4 className="review-subheading">1.1. Pirmais skatiens</h4>
-        <p id="intake-question" className="muted">Vai ieteikumu virzīt tālākai izskatīšanai?</p>
+        <p id="intake-question" className="muted">Vai ieteikumu virzīt izskatīšanai?</p>
         <fieldset className="review-controls" aria-labelledby="intake-question" disabled={readOnly}>
           <div className="intake-choices">
             {intakeChoices.map((value) => (

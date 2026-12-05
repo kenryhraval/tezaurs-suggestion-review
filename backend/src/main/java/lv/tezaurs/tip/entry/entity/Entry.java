@@ -27,7 +27,7 @@ public class Entry {
     @Id
     private UUID id;
 
-    @Column(name = "case_id", nullable = false, unique = true, updatable = false)
+    @Column(name = "review_id", nullable = false, unique = true, updatable = false)
     private UUID reviewId;
 
     @Column(nullable = false)

@@ -8,6 +8,7 @@ import eyeIcon from '../../assets/icons/eye.svg'
 import eyeOffIcon from '../../assets/icons/eye-off.svg'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { Icon } from '../shared/Icon'
+import { TezaursGloss } from '../tezaurs/TezaursGloss'
 import { CreateSenseDialog } from './CreateSenseDialog'
 import { SenseDialog } from './SenseDialog'
 import { UnassignedExamplesDialog } from './UnassignedExamplesDialog'
@@ -153,7 +154,9 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
         {sense.approved && <span className="sr-only">Apstiprināta nozīme.</span>}
         {sense.existingSenseId !== null && <span className="sr-only">Esoša nozīme Tēzaurā.</span>}
         <span className="sense-row-number">{number}.</span>
-        <span className="sense-row-description">{sense.gloss}</span>
+        <span className="sense-row-description">
+          {sense.existingSenseId === null ? sense.gloss : <TezaursGloss gloss={sense.gloss} />}
+        </span>
       </button>
       <span className="sense-row-examples">{countSenseExamples(sense) ?? '…'} piemēri</span>
     </div>

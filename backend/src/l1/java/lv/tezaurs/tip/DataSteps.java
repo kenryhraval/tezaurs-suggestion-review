@@ -28,7 +28,7 @@ public class DataSteps {
         pendingRows.clear();
         try (Connection connection = TestEnvironment.openTestDatabaseConnection(); Statement statement = connection.createStatement()) {
             statement.execute("""
-                    TRUNCATE review.cases, incubator.suggestions, dict.entries, dict.lexemes, dict.senses,
+                    TRUNCATE review.reviews, incubator.suggestions, dict.entries, dict.lexemes, dict.senses,
                         dict.examples, dict.entry_types, dict.lexeme_roles, dict.paradigms,
                         dict.grammar_flags, dict.grammar_flag_values, dict.sources, dict.source_links CASCADE;
                     INSERT INTO dict.entry_types (id, name) VALUES (1, 'word');
@@ -42,7 +42,7 @@ public class DataSteps {
             Map<String, String> values = new LinkedHashMap<>(row);
             if (table.startsWith("review.")) {
                 values.putIfAbsent("created_at", "2026-01-01T00:00:00Z");
-                if (!table.equals("review.case_suggestions") && !table.equals("review.examples")) {
+                if (!table.equals("review.review_suggestions") && !table.equals("review.examples")) {
                     values.putIfAbsent("updated_at", "2026-01-01T00:00:00Z");
                 }
             }
@@ -57,7 +57,7 @@ public class DataSteps {
         try (Connection connection = TestEnvironment.openTestDatabaseConnection(); Statement statement = connection.createStatement()) {
             while (statement.executeQuery("""
                     SELECT 1 FROM incubator.suggestions suggestion
-                    WHERE NOT EXISTS (SELECT 1 FROM review.case_suggestions link
+                    WHERE NOT EXISTS (SELECT 1 FROM review.review_suggestions link
                                       WHERE link.source_suggestion_id = suggestion.id)
                     """).next()) {
                 if (Instant.now().isAfter(deadline)) {

@@ -16,7 +16,9 @@ import java.util.UUID;
 import lv.tezaurs.tip.auth.service.CurrentUserService;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
+import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.service.EntryService;
+import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.review.dto.ReviewResponse;
 import lv.tezaurs.tip.review.dto.ReviewSort;
 import lv.tezaurs.tip.review.dto.ReviewSuggestionResponse;
@@ -52,10 +54,12 @@ class ReviewServiceTest {
     private final ReviewSuggestionRepository reviewSuggestions = mock(ReviewSuggestionRepository.class);
     private final TezaursEntryRepository tezaursEntries = mock(TezaursEntryRepository.class);
     private final EntryService entries = mock(EntryService.class);
+    private final EntryRepository draftEntries = mock(EntryRepository.class);
+    private final ExampleRepository reviewExamples = mock(ExampleRepository.class);
     private final SenseRepository senses = mock(SenseRepository.class);
     private final CurrentUserService users = mock(CurrentUserService.class);
     private final ReviewService service = new ReviewService(reviews, reviewSuggestions, tezaursEntries,
-            users, entries, senses, mock(SenseService.class));
+            users, entries, senses, mock(SenseService.class), draftEntries, reviewExamples);
 
     @BeforeEach
     void setUp() {
@@ -161,7 +165,7 @@ class ReviewServiceTest {
 
         @Test
         void listsReviewsWithTheirSuggestionCounts() {
-            Review review = new Review("term", "reviewer", "case01");
+            Review review = new Review("term", "reviewer", "review01");
             review.setStatus(ReviewStatus.READY_FOR_REVIEW);
             review.setLastStatusChangedBy("reviewer");
             new ReviewSuggestion(new IncubatorSuggestion(1, "term", "one meaning"), review);
@@ -177,7 +181,7 @@ class ReviewServiceTest {
             assertThat(page.items()).singleElement()
                     .satisfies(result -> {
                         assertThat(result.id()).isEqualTo(review.getId());
-                        assertThat(result.publicId()).isEqualTo("case01");
+                        assertThat(result.publicId()).isEqualTo("review01");
                         assertThat(result.sourceCount()).isEqualTo(2);
                     });
         }
@@ -227,7 +231,7 @@ class ReviewServiceTest {
         }
 
         private static Review createInProgressReview() {
-            Review review = new Review("term", "reviewer", "case01");
+            Review review = new Review("term", "reviewer", "review01");
             review.setStatus(ReviewStatus.IN_PROGRESS);
             return review;
         }
@@ -251,7 +255,7 @@ class ReviewServiceTest {
                 when(tezaursEntries.existsById(entryId)).thenReturn(true);
             }
             service.changeType(review.getId(),
-                    new UpdateReviewTypeRequest(type, entryId, alreadyExists), username);
+                    new UpdateReviewTypeRequest(type, entryId, alreadyExists, false), username);
         }
 
         private void saveUsageDecision(Review review, UsageDecision decision, String note, String username) {
@@ -267,7 +271,7 @@ class ReviewServiceTest {
 
         @Test
         void importedInProgressReviewsCanBeClaimedWithoutReplacingAnExistingReviewer() {
-            Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "case01");
+            Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
 
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "mikus");
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "laura");
@@ -280,7 +284,7 @@ class ReviewServiceTest {
         void recordsReviewData() {
             Review review = createInProgressReview();
             updateReviewTitle(review, "corrected");
-            assertThat(review.getPublicId()).isEqualTo("case01");
+            assertThat(review.getPublicId()).isEqualTo("review01");
             changeReviewType(review, ReviewType.SENSE, 42, false, "reviewer");
 
             assertThat(review.getReviewedTerm()).isEqualTo("corrected");
@@ -373,7 +377,15 @@ class ReviewServiceTest {
             assertThat(review.getLastStatusChangedBy()).isEqualTo("closer");
 
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "editor");
-            changeReviewType(review, ReviewType.SENSE, 99, false, "editor");
+            assertThatThrownBy(() -> changeReviewType(review, ReviewType.SENSE, 99, false, "editor"))
+                    .isInstanceOf(ConflictException.class);
+            verify(reviewExamples, never()).deleteForReview(review.getId());
+
+            service.changeType(review.getId(), new UpdateReviewTypeRequest(ReviewType.SENSE, 99, false, true), "editor");
+
+            verify(reviewExamples).deleteForReview(review.getId());
+            verify(senses).deleteForReview(review.getId());
+            verify(draftEntries).deleteForReview(review.getId());
 
             assertThat(review.getType()).isEqualTo(ReviewType.SENSE);
             assertThat(review.getMatchedEntryId()).isEqualTo(99);
@@ -414,7 +426,7 @@ class ReviewServiceTest {
         }
 
         private Review createInProgressReview() {
-            Review review = new Review("submitted", "reviewer", "case01");
+            Review review = new Review("submitted", "reviewer", "review01");
             review.setStatus(ReviewStatus.IN_PROGRESS);
             stubReviewLookup(review);
             return review;
@@ -429,8 +441,8 @@ class ReviewServiceTest {
             changeReviewType(review, ReviewType.SENSE, 42, false, "researcher");
             saveUsageDecision(review, UsageDecision.USED, null, "researcher");
 
-            when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 42))
-                    .thenReturn(List.of(createApprovedSense(review.getId(), 42)));
+            when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
+                    .thenReturn(List.of(createApprovedSense(review.getId())));
             changeReviewStatus(review, nextStatus, "editor");
 
             assertThat(review.getStatus()).isEqualTo(nextStatus);
@@ -458,7 +470,7 @@ class ReviewServiceTest {
 
         @Test
         void recordsThePersonWhoReleasedTheReview() {
-            Review review = new Review("submitted", "reviewer", "case01");
+            Review review = new Review("submitted", "reviewer", "review01");
             changeReviewStatus(review, ReviewStatus.READY_FOR_REVIEW, "sorter");
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "owner");
             assertThat(review.getLastStatusChangedBy()).isEqualTo("owner");
@@ -543,8 +555,8 @@ class ReviewServiceTest {
             assertThat(review.getLastStatusChangedBy()).isEqualTo("editor");
         }
 
-        private static Sense createApprovedSense(UUID reviewId, Integer entryId) {
-            Sense sense = new Sense(reviewId, entryId);
+        private static Sense createApprovedSense(UUID reviewId) {
+            Sense sense = new Sense(reviewId);
             sense.setApproved(true);
             return sense;
         }
@@ -580,10 +592,8 @@ class ReviewServiceTest {
         }
 
         @Test
-        void requiresANewSenseForTheSelectedEntry() {
+        void requiresANewSense() {
             Review review = stubReviewForCompletion(ReviewType.SENSE, 99);
-            when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 42))
-                    .thenReturn(List.of(createApprovedSense(review.getId(), 42)));
 
             assertCompletionRejected(review, "Pievienojiet melnrakstam vismaz vienu jaunu nozīmi.");
         }
@@ -591,9 +601,9 @@ class ReviewServiceTest {
         @Test
         void unapprovedCandidatesAndExistingSensesDoNotAllowCompletion() {
             Review review = stubReviewForCompletion(ReviewType.SENSE, 42);
-            Sense candidate = new Sense(UUID.randomUUID(), review.getId(), 42, "Priekšlikums", null, 1);
-            Sense existing = new Sense(UUID.randomUUID(), review.getId(), 42, "Esoša nozīme", 7, 2);
-            when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 42))
+            Sense candidate = new Sense(UUID.randomUUID(), review.getId(), "Priekšlikums", null, 1);
+            Sense existing = new Sense(UUID.randomUUID(), review.getId(), "Esoša nozīme", 7, 2);
+            when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
                     .thenReturn(List.of(candidate, existing));
 
             assertCompletionRejected(review, "Pievienojiet melnrakstam vismaz vienu jaunu nozīmi.");
@@ -604,8 +614,8 @@ class ReviewServiceTest {
             Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
             review.setStage(ReviewStage.DRAFTING);
             when(entries.isReady(review.getId())).thenReturn(true);
-            when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), null))
-                    .thenReturn(List.of(createApprovedSense(review.getId(), null)));
+            when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
+                    .thenReturn(List.of(createApprovedSense(review.getId())));
 
             assertThat(service.changeStatus(review.getId(),
                     new UpdateStatusRequest(ReviewStatus.COMPLETED), "authorization").status())
@@ -615,8 +625,8 @@ class ReviewServiceTest {
         @Test
         void completesNewSenseReviewsWithoutANewEntryDraft() {
             Review review = stubReviewForCompletion(ReviewType.SENSE, 42);
-            when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 42))
-                    .thenReturn(List.of(createApprovedSense(review.getId(), 42)));
+            when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
+                    .thenReturn(List.of(createApprovedSense(review.getId())));
 
             assertThat(service.changeStatus(review.getId(),
                     new UpdateStatusRequest(ReviewStatus.COMPLETED), "authorization").status())
@@ -646,7 +656,7 @@ class ReviewServiceTest {
         }
 
         private Review stubReviewForCompletion(ReviewType type, Integer entryId) {
-            Review review = new Review("vārds", "reviewer", "case01");
+            Review review = new Review("vārds", "reviewer", "review01");
             review.setStatus(ReviewStatus.IN_PROGRESS);
             review.setType(type);
             if (type == ReviewType.SENSE) review.setStage(ReviewStage.DRAFTING);
@@ -654,8 +664,8 @@ class ReviewServiceTest {
             when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
             return review;
         }
-        private static Sense createApprovedSense(UUID reviewId, Integer entryId) {
-            Sense sense = new Sense(reviewId, entryId);
+        private static Sense createApprovedSense(UUID reviewId) {
+            Sense sense = new Sense(reviewId);
             sense.setApproved(true);
             return sense;
         }
@@ -680,7 +690,7 @@ class ReviewServiceTest {
 
     @Nested
     class UsageAssessment {
-        private final Review review = new Review("vārds", "editor", "case01");
+        private final Review review = new Review("vārds", "editor", "review01");
 
         @BeforeEach
         void setUp() {

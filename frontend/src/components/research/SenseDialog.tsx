@@ -5,6 +5,7 @@ import type { Example, ModelOptionResponse, Sense } from '../../api/types'
 import { Dialog } from '../shared/Dialog'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ModelSelector } from '../shared/ModelSelector'
+import { TezaursGloss } from '../tezaurs/TezaursGloss'
 import { SenseFields } from './SenseFields'
 import { SenseExamples } from './SenseExamples'
 
@@ -55,7 +56,7 @@ export function SenseDialog({
   const mergeTarget = mergeTargets.find((item) => item.id === mergeTargetId)
   const parentOptions = senses.filter((item) => item.id !== sense.id
     && item.parentSenseId === null)
-  const title = sense.gloss
+  const title = existing ? <TezaursGloss gloss={sense.gloss} /> : sense.gloss
 
   useEffect(() => {
     if (!reviewEditable) return

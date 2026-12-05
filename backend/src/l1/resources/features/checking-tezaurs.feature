@@ -12,26 +12,21 @@ Feature: Checking Tēzaurs
       | id | lemma     | gloss            |
       | 1  | lemt      | Izšķirt likteni. |
       | 2  | jaunvārds | Jauns vārds.     |
-    And the table "review.cases" contains:
-      | id                                   | public_id | reviewed_term | status      | type    |
-      | 00000000-0000-0000-0000-000000000001 | case001   | lemt          | IN_PROGRESS | UNKNOWN |
-      | 00000000-0000-0000-0000-000000000002 | case002   | jaunvārds     | IN_PROGRESS | UNKNOWN |
-    And the table "review.case_suggestions" contains:
-      | source_suggestion_id | case_id                              |
-      | 1                    | 00000000-0000-0000-0000-000000000001 |
-      | 2                    | 00000000-0000-0000-0000-000000000002 |
 
   Scenario Outline: A new sense is drafted next to the existing senses of the entry
-    Given I POST "/api/reviews/<reviewId>/type" with:
-      """
-      {"type": "SENSE", "matchedEntryId": <legacyEntryId>}
-      """
-    And I POST "/api/reviews/<reviewId>/usage/decision" with:
+    Given the table "review.reviews" contains:
+      | id         | public_id | reviewed_term | status      | type  | matched_entry_id | meaning_already_exists | stage          |
+      | <reviewId> | review001 | lemt          | IN_PROGRESS | SENSE | <legacyEntryId>  | false                  | CHECKING_USAGE |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id  |
+      | 1                    | <reviewId> |
+    When I POST "/api/reviews/<reviewId>/usage/decision" with:
       """
       {"decision": "USED"}
       """
-    When I GET "/api/reviews/<reviewId>/senses"
-    Then the response contains:
+    Then the response status is 200
+    And GET "/api/reviews/<reviewId>/senses" returns 200
+    And the response contains:
       """
       [
         {"gloss": "<parentGloss>", "existingSenseId": <existingParentSenseId>, "parentSenseId": null},
@@ -46,6 +41,12 @@ Feature: Checking Tēzaurs
       | 00000000-0000-0000-0000-000000000001 | 100           | 300                   | 301                  | Pieņemt lēmumu. | Pieņemt lēmumu tiesā. | Izšķirt likteni. |
 
   Scenario Outline: A sense that Tēzaurs already has is marked as existing
+    Given the table "review.reviews" contains:
+      | id         | public_id | reviewed_term | status      | type    |
+      | <reviewId> | review001 | lemt          | IN_PROGRESS | UNKNOWN |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id  |
+      | 1                    | <reviewId> |
     When I POST "/api/reviews/<reviewId>/type" with:
       """
       {"type": "SENSE", "matchedEntryId": <legacyEntryId>, "meaningAlreadyExists": true}
@@ -60,36 +61,37 @@ Feature: Checking Tēzaurs
       | reviewId                               | legacyEntryId |
       | 00000000-0000-0000-0000-000000000001 | 100           |
 
-
   Scenario Outline: Confirming that a new word is used starts an entry draft with the next homonym number
-    Given I POST "/api/reviews/<review>/type" with:
-      """
-      {"type": "ENTRY"}
-      """
-    When I POST "/api/reviews/<review>/usage/decision" with:
+    Given the table "review.reviews" contains:
+      | id         | public_id | reviewed_term | status      | type  | stage          |
+      | <reviewId> | review001 | <term>        | IN_PROGRESS | ENTRY | CHECKING_USAGE |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id  |
+      | <suggestionId>       | <reviewId> |
+    When I POST "/api/reviews/<reviewId>/usage/decision" with:
       """
       {"decision": "USED"}
       """
     Then the response status is 200
-    When I GET "/api/reviews/<review>/entry"
-    Then the response status is 200
+    And GET "/api/reviews/<reviewId>/entry" returns 200
     And the response contains:
       """
       {"humanKey": "<draft>", "lexemes": [{"lemma": "<term>", "primary": true}]}
       """
 
     Examples:
-      | review                                 | term      | draft       |
-      | 00000000-0000-0000-0000-000000000002 | jaunvārds | jaunvārds:1 |
-      | 00000000-0000-0000-0000-000000000001 | lemt      | lemt:2      |
-
+      | reviewId                             | suggestionId | term      | draft       |
+      | 00000000-0000-0000-0000-000000000002 | 2            | jaunvārds | jaunvārds:1 |
+      | 00000000-0000-0000-0000-000000000001 | 1            | lemt      | lemt:2      |
 
   Scenario Outline: A word whose usage cannot be confirmed waits for more data
-    Given I POST "/api/reviews/<otherReviewId>/type" with:
-      """
-      {"type": "ENTRY"}
-      """
-    When I POST "/api/reviews/<otherReviewId>/usage/decision" with:
+    Given the table "review.reviews" contains:
+      | id         | public_id | reviewed_term | status      | type  | stage          |
+      | <reviewId> | review002 | jaunvārds     | IN_PROGRESS | ENTRY | CHECKING_USAGE |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id  |
+      | 2                    | <reviewId> |
+    When I POST "/api/reviews/<reviewId>/usage/decision" with:
       """
       {"decision": "NOT_CONFIRMED"}
       """
@@ -98,9 +100,8 @@ Feature: Checking Tēzaurs
       """
       {"status": "INSUFFICIENT_DATA", "usageDecision": "NOT_CONFIRMED", "usageDecidedBy": "redaktors"}
       """
-    When I GET "/api/reviews/<otherReviewId>/entry"
-    Then the response status is 204
+    And GET "/api/reviews/<reviewId>/entry" returns 204
 
     Examples:
-      | otherReviewId                          |
+      | reviewId                          |
       | 00000000-0000-0000-0000-000000000002 |

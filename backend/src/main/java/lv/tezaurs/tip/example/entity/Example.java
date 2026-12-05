@@ -27,7 +27,7 @@ import lv.tezaurs.tip.sense.entity.Sense;
 public class Example {
     @Id
     private UUID id;
-    @Column(name = "case_id", nullable = false, updatable = false)
+    @Column(name = "review_id", nullable = false, updatable = false)
     private UUID reviewId;
 
     @ManyToOne(fetch = FetchType.LAZY)

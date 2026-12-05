@@ -10,7 +10,7 @@ class SenseTest {
     void onlyApprovedNewSensesAreApprovedDrafts() {
         UUID reviewId = UUID.randomUUID();
         Sense draft = new Sense(reviewId);
-        Sense reference = new Sense(UUID.randomUUID(), reviewId, 100, "Esoša nozīme", 10, 1);
+        Sense reference = new Sense(UUID.randomUUID(), reviewId, "Esoša nozīme", 10, 1);
 
         assertThat(draft.isApprovedDraft()).isFalse();
         draft.setApproved(true);

@@ -84,7 +84,7 @@ export function ExampleSourceDialog({
   const randomSelectionCount = corpusMatchCount === null ? requestedSampleSize : Math.min(requestedSampleSize, corpusMatchCount)
   const totalPages = showingSavedExamples ? savedPage?.totalPages ?? 0
     : Math.ceil((corpusMatchCount ?? 0) / (corpusPage?.pageSize ?? PAGE_SIZE))
-  const displayedPage = savedPage?.page ?? (corpusPage ? corpusPage.page - 1 : pageRequest.page)
+  const displayedPage = savedPage?.page ?? corpusPage?.page ?? pageRequest.page
 
   const busy = saving || loading
   const canEditExamples = editable && !pageError
@@ -105,7 +105,7 @@ export function ExampleSourceDialog({
 
     async function loadCorpusPage(corpus: string) {
       try {
-        const result = await examplesApi.searchCorpus(reviewId, query, corpus, corpusRequest.page + 1, includeWordForms, controller.signal)
+        const result = await examplesApi.searchCorpus(reviewId, query, corpus, corpusRequest.page, includeWordForms, controller.signal)
         if (!controller.signal.aborted) setLoadedCorpusPage({ request: corpusRequest, examplesVersion, result })
       } catch (cause) {
         const error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt korpusa piemērus.'

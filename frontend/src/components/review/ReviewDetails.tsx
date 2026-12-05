@@ -12,7 +12,7 @@ import { getReviewWorkflow } from '../../review/workflow'
 import { useReviewData } from '../../review/useReviewData'
 import { TezaursCheckForm } from '../tezaurs/TezaursCheckForm'
 import { ReviewIntake } from './ReviewIntake'
-import { EntryDraftForm } from '../draft/EntryDraftForm'
+import { EntryForm } from '../draft/EntryForm'
 import { ExistingEntryReference } from '../tezaurs/ExistingEntryReference'
 import { SenseDraftForm } from '../draft/SenseDraftForm'
 import { SuggestionSourcesList } from './SuggestionSourcesList'
@@ -88,6 +88,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   async function handleChangeReviewType(selection: SaveReviewType) {
     const updated = await reviewsApi.changeReviewType(review.id, selection)
     applyReviewUpdate(updated)
+    if (selection.resetWork) data.handleExamplesChanged()
   }
 
   async function handleUsageDecision(decision: UsageDecision) {
@@ -109,7 +110,8 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
       />
 
       <div className="review-content">
-        {(data.error || data.optionsError) && <p className="error" role="alert">{data.error || data.optionsError}</p>}
+        {data.matchedEntryError && <p className="error" role="alert">{data.matchedEntryError}</p>}
+        {(data.sensesError || data.optionsError) && <p className="error" role="alert">{data.sensesError || data.optionsError}</p>}
 
         <ReviewIntake
           status={status}
@@ -131,7 +133,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             savedMeaningExists={status === 'ALREADY_EXISTS' ? true : review.meaningAlreadyExists ?? null}
             matchedEntryId={review.matchedEntryId}
             matchedEntry={data.matchedEntry}
-            entryLoading={data.loading}
+            entryLoading={data.matchedEntryLoading}
             readOnly={!workflow.editable}
             {...sectionExpansion('tezaurs')}
             onSave={handleChangeReviewType}
@@ -142,7 +144,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
           <UsageCheck
             review={review}
             senses={data.senses}
-            senseLoadState={data.loading ? 'loading' : data.error ? 'error' : undefined}
+            senseLoadState={data.sensesLoading ? 'loading' : data.sensesError ? 'error' : undefined}
             examplesVersion={data.examplesVersion}
             onExamplesChanged={data.handleExamplesChanged}
             onSaveDecision={handleUsageDecision}
@@ -158,8 +160,8 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             exampleCounts={data.exampleCounts}
             examplesVersion={data.examplesVersion}
             exampleCountsError={data.exampleCountsError}
-            loading={data.loading}
-            readError={data.error}
+            loading={data.sensesLoading}
+            readError={data.sensesError}
             editable={workflow.editable}
             {...sectionExpansion('research')}
             onSenseSaved={data.handleSenseSaved}
@@ -170,7 +172,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
         )}
 
         {workflow.draft.visible && workflow.draft.newEntry && (
-          <EntryDraftForm
+          <EntryForm
             reviewId={review.id}
             editable={workflow.editable}
             complete={workflow.draft.complete}
@@ -180,24 +182,24 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             <SenseDraftForm
               reviewId={review.id}
               senses={data.senses}
-              loading={data.loading}
+              loading={data.sensesLoading}
               options={data.formOptions}
               editable={workflow.editable}
               onSenseSaved={data.handleSenseSaved}
             />
-          </EntryDraftForm>
+          </EntryForm>
         )}
         {workflow.draft.visible && !workflow.draft.newEntry && review.matchedEntryId !== null && (
           <ExistingEntryReference
             entry={data.matchedEntry}
-            loading={data.loading}
+            loading={data.matchedEntryLoading}
             {...sectionExpansion('draft')}
             complete={workflow.draft.complete}
           >
             <SenseDraftForm
               reviewId={review.id}
               senses={data.senses}
-              loading={data.loading}
+              loading={data.sensesLoading}
               options={data.formOptions}
               editable={workflow.editable}
               onSenseSaved={data.handleSenseSaved}

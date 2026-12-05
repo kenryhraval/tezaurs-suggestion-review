@@ -1,7 +1,7 @@
 import { request } from './request'
-import type { EntryDraft, LexemeDraft, SaveEntryDraft, SaveLexemeDraft } from './types'
+import type { Entry, Lexeme, SaveEntry, SaveLexeme } from './types'
 
-export async function getEntry(reviewId: string, signal?: AbortSignal): Promise<EntryDraft | null> {
+export async function getEntry(reviewId: string, signal?: AbortSignal): Promise<Entry | null> {
   const response = await request(`/api/reviews/${reviewId}/entry`, { signal })
   if (response.status === 204) {
     return null
@@ -11,19 +11,19 @@ export async function getEntry(reviewId: string, signal?: AbortSignal): Promise<
 
 export async function updateEntry(
   reviewId: string,
-  draft: SaveEntryDraft,
-): Promise<EntryDraft> {
+  entry: SaveEntry,
+): Promise<Entry> {
   const response = await request(
     `/api/reviews/${reviewId}/entry`,
-    { method: 'PUT', body: JSON.stringify(draft) },
+    { method: 'PUT', body: JSON.stringify(entry) },
   )
   return response.json()
 }
 
 export async function createLexeme(
   reviewId: string,
-  lexeme: SaveLexemeDraft,
-): Promise<LexemeDraft> {
+  lexeme: SaveLexeme,
+): Promise<Lexeme> {
   const response = await request(
     `/api/reviews/${reviewId}/entry/lexemes`,
     { method: 'POST', body: JSON.stringify(lexeme) },
@@ -34,8 +34,8 @@ export async function createLexeme(
 export async function updateLexeme(
   reviewId: string,
   lexemeId: string,
-  lexeme: SaveLexemeDraft,
-): Promise<LexemeDraft> {
+  lexeme: SaveLexeme,
+): Promise<Lexeme> {
   const response = await request(
     `/api/reviews/${reviewId}/entry/lexemes/${lexemeId}`,
     { method: 'PUT', body: JSON.stringify(lexeme) },

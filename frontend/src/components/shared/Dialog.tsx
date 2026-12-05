@@ -1,7 +1,7 @@
 import { useEffect, useId, useRef, type ReactNode, type SyntheticEvent } from 'react'
 
 type Props = {
-  title: string
+  title: ReactNode
   busy: boolean
   size?: 'wide' | 'tall'
   showCloseButton?: boolean
@@ -37,7 +37,9 @@ export function Dialog({ title, busy, size, showCloseButton = false, headerActio
     >
       <div className="modal-content">
         <div className="modal-header">
-          <h3 className="modal-title h5" id={titleId} title={size === 'tall' ? title : undefined}>{title}</h3>
+          <h3 className="modal-title h5" id={titleId} title={size === 'tall' && typeof title === 'string' ? title : undefined}>
+            {title}
+          </h3>
           {showCloseButton && <button
             className="icon-button dialog-close-button"
             type="button"

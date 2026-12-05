@@ -17,7 +17,7 @@ import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
-@Table(name = "case_suggestions", schema = "review")
+@Table(name = "review_suggestions", schema = "review")
 @Getter
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class ReviewSuggestion {
@@ -31,7 +31,7 @@ public class ReviewSuggestion {
     private IncubatorSuggestion sourceSuggestion;
 
     @ManyToOne(fetch = FetchType.LAZY, optional = false)
-    @JoinColumn(name = "case_id", nullable = false)
+    @JoinColumn(name = "review_id", nullable = false)
     private Review review;
 
     @CreationTimestamp

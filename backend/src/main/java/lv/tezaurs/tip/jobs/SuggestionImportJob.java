@@ -16,7 +16,7 @@ public class SuggestionImportJob {
     public void importSuggestions() {
         int imported = suggestionService.importSuggestions();
         if (imported > 0) {
-            log.info("Created review cases for {} suggestions", imported);
+            log.info("Created reviews for {} suggestions", imported);
         }
     }
 }

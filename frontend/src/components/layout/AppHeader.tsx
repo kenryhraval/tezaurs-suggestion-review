@@ -13,7 +13,7 @@ type Props = {
 
 export function AppHeader({ reloadCount, query, onSearch, onHome }: Props) {
   const [searchResetCount, setSearchResetCount] = useState(0)
-  const [counts, setCounts] = useState<{ suggestions: number; cases: number } | null>(null)
+  const [counts, setCounts] = useState<{ suggestions: number; reviews: number } | null>(null)
 
   useEffect(() => {
     const controller = new AbortController()
@@ -50,7 +50,7 @@ export function AppHeader({ reloadCount, query, onSearch, onHome }: Props) {
       <h1>Tēzaura ieteikumu perēklis</h1>
       {counts && <>
         <p>{counts.suggestions.toLocaleString('lv-LV')} ieteikumi</p>
-        <p>{counts.cases.toLocaleString('lv-LV')} perēkļi</p>
+        <p>{counts.reviews.toLocaleString('lv-LV')} perēkļi</p>
       </>}
     </div>
   </header>

@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react'
 import type { TezaursSense } from '../../api/types'
+import { TezaursGloss } from './TezaursGloss'
 
 type Props = {
   senses: TezaursSense[]
@@ -20,7 +21,7 @@ export function TezaursSensePreview({ senses }: Props) {
           const children = senses.filter((child) => child.parentSenseId === sense.id)
           return (
             <li key={sense.id}>
-              <strong className="text-muted">{number}.</strong> {sense.gloss}
+              <strong className="text-muted">{number}.</strong> <TezaursGloss gloss={sense.gloss} />
               {renderSenses(children, number + '.')}
             </li>
           )

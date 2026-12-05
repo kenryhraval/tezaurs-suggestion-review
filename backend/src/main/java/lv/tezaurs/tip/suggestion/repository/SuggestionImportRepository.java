@@ -22,7 +22,7 @@ public class SuggestionImportRepository {
                 SELECT source.id, source.lemma, (to_jsonb(source.*)->>'status')::integer AS status
                 FROM incubator.suggestions source
                 WHERE NOT EXISTS (
-                    SELECT 1 FROM review.case_suggestions link
+                    SELECT 1 FROM review.review_suggestions link
                     WHERE link.source_suggestion_id = source.id
                 )
                 ORDER BY source.id

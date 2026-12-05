@@ -5,9 +5,14 @@ import java.util.Optional;
 import java.util.UUID;
 import lv.tezaurs.tip.sense.entity.Sense;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
+import org.springframework.data.jpa.repository.Query;
 
 public interface SenseRepository extends JpaRepository<Sense, UUID> {
-    List<Sense> findAllByReviewId(UUID reviewId);
     Optional<Sense> findByIdAndReviewId(UUID id, UUID reviewId);
-    List<Sense> findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(UUID reviewId, Integer targetEntryId);
+    List<Sense> findAllByReviewIdOrderByOrderNoAscIdAsc(UUID reviewId);
+
+    @Modifying
+    @Query("DELETE FROM Sense sense WHERE sense.reviewId = :reviewId")
+    void deleteForReview(UUID reviewId);
 }

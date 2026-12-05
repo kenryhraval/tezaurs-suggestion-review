@@ -45,15 +45,15 @@ class SenseClusteringServiceTest {
     private final SenseClusteringService service =
             new SenseClusteringService(reviews, examples, commercialModel, tezaursModel, senseRepository, senses);
 
-    private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "case01");
-    private final Sense existingSense = new Sense(UUID.randomUUID(), review.getId(), 100, "Esošā nozīme", 7, 1);
+    private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
+    private final Sense existingSense = new Sense(UUID.randomUUID(), review.getId(), "Esošā nozīme", 7, 1);
 
     @BeforeEach
     void prepareReview() {
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
-        when(senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 100))
+        when(senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
                 .thenReturn(List.of(existingSense));
     }
 
@@ -62,7 +62,7 @@ class SenseClusteringServiceTest {
         var existingMatch = example("Vārds tekstā.");
         var newMatch = example("Vārds citā tekstā.");
         var noise = example("Nepietiek konteksta.");
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100))
+        when(examples.findForReview(review.getId()))
                 .thenReturn(List.of(existingMatch, newMatch, noise, example("Izlaists piemērs.")));
         when(commercialModel.cluster(any(), any())).thenReturn(new ClusteringResponseFromModel(
                 List.of(senseCluster("S1", "existing", null, 1),
@@ -85,7 +85,7 @@ class SenseClusteringServiceTest {
     @Test
     void skipsUnmarkedExamplesBeforeNumberingTezaursUsages() {
         var usable = example("Šis vārds ir dzirdams raidījumā «Rīts».");
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(example("Bez meklētā termina."), usable));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(example("Bez meklētā termina."), usable));
         when(tezaursModel.hasModel("tezaurs-eager")).thenReturn(true);
         when(tezaursModel.cluster(eq("tezaurs-eager"), any()))
                 .thenReturn(clustering(senseCluster("S1", "existing", null, 1)));
@@ -109,7 +109,7 @@ class SenseClusteringServiceTest {
         approvedExample.reassignTo(existingSense);
         approvedExample.setApproved(true);
 
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100))
+        when(examples.findForReview(review.getId()))
                 .thenReturn(List.of(assignedExample, noiseExample, approvedExample, unassignedExample));
         when(commercialModel.cluster(any(), any())).thenReturn(clustering());
 
@@ -125,7 +125,7 @@ class SenseClusteringServiceTest {
     void keepsTheFirstAssignmentForDuplicateExampleNumbers() {
         var first = example("Pirmais piemērs.");
         var second = example("Otrais piemērs.");
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(first, second));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(first, second));
         when(commercialModel.cluster(any(), any())).thenReturn(clustering(
                 senseCluster("J1", "new", "Pirmā nozīme", 1, 1),
                 senseCluster("J2", "new", "Otra nozīme", 1, 2)));
@@ -139,7 +139,7 @@ class SenseClusteringServiceTest {
 
     @Test
     void rejectsInvalidLabelsAndUsageNumbersBeforeSaving() {
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(example("Piemērs.")));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(example("Piemērs.")));
 
         for (var invalidCluster : List.of(
                 senseCluster("J1", "new", "Nozīme", 2),

@@ -1,4 +1,5 @@
 import type { Sense } from '../../api/types'
+import { TezaursGloss } from '../tezaurs/TezaursGloss'
 
 type Props = {
   gloss: string
@@ -14,19 +15,22 @@ type Props = {
 export function SenseFields({ gloss, parentSenseId, parentOptions, busy, editable, glossReadOnly = false,
   onGlossChange, onParentChange }: Props) {
   return <>
-    <label className="sense-dialog-gloss">
+    {glossReadOnly ? <div className="sense-dialog-gloss">
+      Skaidrojums
+      <p><TezaursGloss gloss={gloss} /></p>
+    </div> : <label className="sense-dialog-gloss">
       Skaidrojums
       <textarea
         className="form-control form-control-sm"
         rows={4}
         maxLength={10000}
         autoFocus
-        readOnly={glossReadOnly || !editable}
+        readOnly={!editable}
         disabled={busy}
         value={gloss}
         onChange={(event) => onGlossChange(event.target.value)}
       />
-    </label>
+    </label>}
     {!glossReadOnly && (parentOptions.length > 0 || parentSenseId) && <label>
       Virsnozīme
       <select

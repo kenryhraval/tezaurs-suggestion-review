@@ -41,7 +41,7 @@ class SenseDefinitionServiceTest {
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final SenseService senses = mock(SenseService.class);
     private final SenseDefinitionService definitions = new SenseDefinitionService(reviews, examples, model, tezaursModel, senseRepository, senses);
-    private final Review review = new Review("vārds", "editor", "case01");
+    private final Review review = new Review("vārds", "editor", "review01");
     private final Sense target = createSense("Jauna nozīme", null);
     private final Sense other = createSense("Cita nozīme", null);
     private final Sense dictionarySense = createSense("Esošā nozīme", 7);
@@ -53,7 +53,7 @@ class SenseDefinitionServiceTest {
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
-        when(senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 100))
+        when(senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
                 .thenReturn(List.of(target, other, dictionarySense));
     }
 
@@ -62,7 +62,7 @@ class SenseDefinitionServiceTest {
         Example selected = createExample(target, "Šo vārdu lieto tekstā.", true);
         Example unapproved = createExample(target, "Vārds ir neapstiprinātā piemērā.", false);
         Example dictionaryExample = createExample(dictionarySense, "Vārds ir lietots citā nozīmē.", true);
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(selected, unapproved, dictionaryExample));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(selected, unapproved, dictionaryExample));
         when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel(" Jaunais skaidrojums "));
 
         definitions.generateSenseDefinition(review.getId(), target.getId(), request);
@@ -80,7 +80,7 @@ class SenseDefinitionServiceTest {
         var savedExamples = new ArrayList<>(IntStream.range(0, 12)
                 .mapToObj(index -> createExample(target, "Vārds teikumā " + index, true)).toList());
         savedExamples.add(createExample(other, "Šis vārds ir citā nozīmē.", true));
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(savedExamples);
+        when(examples.findForReview(review.getId())).thenReturn(savedExamples);
         String modelId = "tezaurs-gpt-6-luna";
         when(tezaursModel.hasModel(modelId)).thenReturn(true);
         when(tezaursModel.define(eq(modelId), any())).thenReturn(new DefinitionResponseFromModel("Skaidrojums"));
@@ -97,7 +97,7 @@ class SenseDefinitionServiceTest {
 
     @Test
     void rejectsBlankOrOversizedDefinitions() {
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(createExample(target, "Vārds tekstā.", true)));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(createExample(target, "Vārds tekstā.", true)));
         when(model.define(any(), any()))
                 .thenReturn(new DefinitionResponseFromModel(" "), new DefinitionResponseFromModel("a".repeat(10001)));
 
@@ -110,7 +110,7 @@ class SenseDefinitionServiceTest {
 
     @Test
     void requiresAnApprovedExampleOfTheRequestedSense() {
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 100)).thenReturn(List.of(createExample(other, "Vārds tekstā.", true)));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(createExample(other, "Vārds tekstā.", true)));
 
         assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
                 .isInstanceOf(ConflictException.class);
@@ -139,7 +139,7 @@ class SenseDefinitionServiceTest {
     }
 
     private Sense createSense(String gloss, Integer existingId) {
-        return new Sense(UUID.randomUUID(), review.getId(), 100, gloss, existingId, 1);
+        return new Sense(UUID.randomUUID(), review.getId(), gloss, existingId, 1);
     }
 
     private Example createExample(Sense sense, String citation, boolean approved) {

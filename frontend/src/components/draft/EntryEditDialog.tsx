@@ -1,19 +1,19 @@
 import { useState } from 'react'
-import type { EntryDraft, EntryType, SaveEntryDraft, TezaursFormOptions } from '../../api/types'
+import type { Entry, EntryType, SaveEntry, TezaursFormOptions } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
 import { FlagEditor } from './FlagEditor'
 import { normalizeFlagValues } from './formValues'
 
 type Props = {
-  entry: EntryDraft
+  entry: Entry
   options: TezaursFormOptions
   editable: boolean
-  onSave: (request: SaveEntryDraft) => Promise<void>
+  onSave: (request: SaveEntry) => Promise<void>
   onClose: () => void
 }
 
 export function EntryEditDialog({ entry, options, editable, onSave, onClose }: Props) {
-  const [form, setForm] = useState<SaveEntryDraft>({ heading: entry.heading, type: entry.type,
+  const [form, setForm] = useState<SaveEntry>({ heading: entry.heading, type: entry.type,
     etymology: entry.etymology, normativeComment: entry.normativeComment, scientificName: entry.scientificName,
     source: entry.source, notes: entry.notes, flags: entry.flags })
   const [saving, setSaving] = useState(false)

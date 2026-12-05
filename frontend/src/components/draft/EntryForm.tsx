@@ -1,6 +1,6 @@
 import { useEffect, useState, type ReactNode } from 'react'
 import * as entriesApi from '../../api/entries'
-import type { EntryDraft, LexemeDraft, SaveEntryDraft, SaveLexemeDraft, TezaursFormOptions } from '../../api/types'
+import type { Entry, Lexeme, SaveEntry, SaveLexeme, TezaursFormOptions } from '../../api/types'
 import { EntryHeading } from '../tezaurs/EntryHeading'
 import { EntryActions, LexemeActions } from '../tezaurs/TezaursActions'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
@@ -18,12 +18,12 @@ type Props = {
   editable: boolean
 }
 
-export function EntryDraftForm({ reviewId, options, children, editable, expanded, onExpandedChange, complete }: Props) {
-  const [entry, setEntry] = useState<EntryDraft | null>(null)
+export function EntryForm({ reviewId, options, children, editable, expanded, onExpandedChange, complete }: Props) {
+  const [entry, setEntry] = useState<Entry | null>(null)
   const [loading, setLoading] = useState(true)
   const [editingEntry, setEditingEntry] = useState(false)
-  const [editingLexeme, setEditingLexeme] = useState<LexemeDraft | null>(null)
-  const [deletingLexeme, setDeletingLexeme] = useState<LexemeDraft | null>(null)
+  const [editingLexeme, setEditingLexeme] = useState<Lexeme | null>(null)
+  const [deletingLexeme, setDeletingLexeme] = useState<Lexeme | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -31,7 +31,7 @@ export function EntryDraftForm({ reviewId, options, children, editable, expanded
     const controller = new AbortController()
 
     async function loadEntry() {
-      let savedEntry: EntryDraft | null = null
+      let savedEntry: Entry | null = null
       let loadError: string | null = null
 
       try {
@@ -54,7 +54,7 @@ export function EntryDraftForm({ reviewId, options, children, editable, expanded
     return () => controller.abort()
   }, [reviewId])
 
-  function applySavedLexeme(saved: LexemeDraft) {
+  function applySavedLexeme(saved: Lexeme) {
     setEntry((current) => current ? { ...current,
       lexemes: current.lexemes.some((lexeme) => lexeme.id === saved.id)
         ? current.lexemes.map((lexeme) => lexeme.id === saved.id ? saved : { ...lexeme, primary: saved.primary ? false : lexeme.primary })
@@ -62,11 +62,11 @@ export function EntryDraftForm({ reviewId, options, children, editable, expanded
     } : current)
   }
 
-  async function handleSaveEntry(request: SaveEntryDraft) {
+  async function handleSaveEntry(request: SaveEntry) {
     setEntry(await entriesApi.updateEntry(reviewId, request))
   }
 
-  async function handleSaveLexeme(request: SaveLexemeDraft) {
+  async function handleSaveLexeme(request: SaveLexeme) {
     if (!editingLexeme) return
     const saved = editingLexeme.id
       ? await entriesApi.updateLexeme(reviewId, editingLexeme.id, request)

@@ -39,7 +39,7 @@ class SuggestionServiceTest {
     void setUp() {
         when(importRepository.tryAcquireImportLock()).thenReturn(true);
         when(reviewService.createFromSuggestion(any(String.class), any(ReviewStatus.class)))
-                .thenAnswer(call -> new Review(call.getArgument(0, String.class), call.getArgument(1, ReviewStatus.class), "case01"));
+                .thenAnswer(call -> new Review(call.getArgument(0, String.class), call.getArgument(1, ReviewStatus.class), "review01"));
     }
 
     @Test
@@ -50,7 +50,7 @@ class SuggestionServiceTest {
         var counts = service.counts();
 
         assertThat(counts.suggestions()).isEqualTo(3727L);
-        assertThat(counts.cases()).isEqualTo(2996L);
+        assertThat(counts.reviews()).isEqualTo(2996L);
     }
 
     @ParameterizedTest
@@ -73,7 +73,7 @@ class SuggestionServiceTest {
         Review review = link.getReview();
         assertThat(link.getSourceSuggestion()).isSameAs(suggestion);
         assertThat(review.getId()).isNotNull();
-        assertThat(review.getPublicId()).isEqualTo("case01");
+        assertThat(review.getPublicId()).isEqualTo("review01");
         verify(reviewService).createFromSuggestion("vārds", expectedStatus);
         assertThat(review.getReviewedTerm()).isEqualTo("vārds");
         assertThat(review.getStatus()).isEqualTo(expectedStatus);

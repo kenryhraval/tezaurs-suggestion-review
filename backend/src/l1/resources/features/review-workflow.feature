@@ -6,11 +6,11 @@ Feature: Review workflow
       | 1  | jaunvārds | Jauns vārds. |
 
   Scenario Outline: Taking a review into work records the editor
-    Given the table "review.cases" contains:
+    Given the table "review.reviews" contains:
       | id       | public_id  | reviewed_term | status | type    |
       | <reviewId> | <publicId> | <lemma>       | NEW    | UNKNOWN |
-    And the table "review.case_suggestions" contains:
-      | source_suggestion_id | case_id  |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id  |
       | <suggestionId>       | <reviewId> |
     When I POST "/api/reviews/<reviewId>/status" with:
       """
@@ -24,36 +24,36 @@ Feature: Review workflow
 
     Examples:
       | reviewId                               | suggestionId | publicId | lemma     |
-      | 00000000-0000-0000-0000-000000000001 | 1            | case001  | jaunvārds |
+      | 00000000-0000-0000-0000-000000000001 | 1            | review001  | jaunvārds |
 
   Scenario Outline: A new review cannot be completed without review
-    Given the table "review.cases" contains:
+    Given the table "review.reviews" contains:
       | id       | public_id  | reviewed_term | status | type    |
       | <reviewId> | <publicId> | <lemma>       | NEW    | UNKNOWN |
-    And the table "review.case_suggestions" contains:
-      | source_suggestion_id | case_id  |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id  |
       | <suggestionId>       | <reviewId> |
     When I POST "/api/reviews/<reviewId>/status" with:
       """
       {"status": "COMPLETED"}
       """
     Then the response status is 409
-    When I GET "/api/reviews/<reviewId>"
-    Then the response contains:
+    And GET "/api/reviews/<reviewId>" returns 200
+    And the response contains:
       """
       {"status": "NEW"}
       """
 
     Examples:
       | reviewId                               | suggestionId | publicId | lemma     |
-      | 00000000-0000-0000-0000-000000000001 | 1            | case001  | jaunvārds |
+      | 00000000-0000-0000-0000-000000000001 | 1            | review001  | jaunvārds |
 
   Scenario Outline: A completed review is final
-    Given the table "review.cases" contains:
+    Given the table "review.reviews" contains:
       | id       | public_id  | reviewed_term | status    | type    |
       | <reviewId> | <publicId> | <lemma>       | COMPLETED | UNKNOWN |
-    And the table "review.case_suggestions" contains:
-      | source_suggestion_id | case_id  |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id  |
       | <suggestionId>       | <reviewId> |
     When I POST "/api/reviews/<reviewId>/status" with:
       """
@@ -63,4 +63,4 @@ Feature: Review workflow
 
     Examples:
       | reviewId                               | suggestionId | publicId | lemma     |
-      | 00000000-0000-0000-0000-000000000001 | 1            | case001  | jaunvārds |
+      | 00000000-0000-0000-0000-000000000001 | 1            | review001  | jaunvārds |

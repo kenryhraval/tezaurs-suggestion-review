@@ -46,7 +46,7 @@ export function TezaursCheckForm({
   const [searching, setSearching] = useState(false)
   const [searchError, setSearchError] = useState('')
   const [saving, setSaving] = useState(false)
-  const [confirmation, setConfirmation] = useState(false)
+  const [confirmation, setConfirmation] = useState<SaveReviewType | null>(null)
   const pending = readOnly ? null : pendingEntry
   const selectedEntryId = pending?.candidate.id ?? matchedEntryId
   const candidateInResults = candidates.find((candidate) => candidate.id === selectedEntryId)
@@ -96,7 +96,8 @@ export function TezaursCheckForm({
   }
 
   function cancelConfirmation() {
-    setConfirmation(false)
+    if (confirmation?.resetWork) setPendingEntry(null)
+    setConfirmation(null)
     setServerError('')
   }
 
@@ -113,7 +114,7 @@ export function TezaursCheckForm({
       setPendingEntry(null)
       return
     }
-    saveSelection({ type: 'ENTRY', matchedEntryId: null })
+    requestSelection({ type: 'ENTRY', matchedEntryId: null })
   }
 
   function selectMeaningMatch(meaningExists: boolean) {
@@ -122,11 +123,20 @@ export function TezaursCheckForm({
       if (!pending && savedMeaningExists === false) {
         return
       }
-      saveSelection({ type: 'SENSE', matchedEntryId: selectedEntryId })
-      return
     }
-    setServerError('')
-    setConfirmation(true)
+    requestSelection({ type: 'SENSE', matchedEntryId: selectedEntryId, meaningAlreadyExists: meaningExists })
+  }
+
+  function requestSelection(selection: SaveReviewType) {
+    const resetWork = reviewType !== 'UNKNOWN'
+      && (reviewType !== selection.type || matchedEntryId !== selection.matchedEntryId)
+
+    if (resetWork || selection.meaningAlreadyExists) {
+      setServerError('')
+      setConfirmation({ ...selection, resetWork })
+    } else {
+      void saveSelection(selection)
+    }
   }
 
   async function saveSelection(request: SaveReviewType) {
@@ -138,7 +148,7 @@ export function TezaursCheckForm({
     try {
       await onSave(request)
       setPendingEntry(null)
-      setConfirmation(false)
+      setConfirmation(null)
     } catch (cause) {
       setServerError(cause instanceof Error ? cause.message : 'Neizdevās saglabāt izvēli.')
     } finally {
@@ -146,14 +156,8 @@ export function TezaursCheckForm({
     }
   }
 
-  function handleConfirm() {
-    saveSelection({ type: 'SENSE', matchedEntryId: selectedEntryId, meaningAlreadyExists: true })
-  }
-
-  let confirmationMessage = 'Perēklis pāries stāvoklī “Jau ir”. Esošos labojumus veiciet Tēzaurā.'
-  if (confirmation && selectedEntryId !== matchedEntryId) {
-    confirmationMessage += ' Iepriekšējie melnraksti paliks saglabāti pie iepriekšējās šķirkļa izvēles.'
-  }
+  const alreadyExistsMessage = 'Perēklis pāries stāvoklī “Jau ir”. Esošos labojumus veiciet Tēzaurā.'
+  const resetMessage = 'Mainot šķirkļa izvēli, tiks dzēsti visi saglabātie piemēri, nozīmes un melnraksts. Iesūtītie ieteikumi paliks perēklī.'
 
   return (
     <section className={`tezaurs-check review-section${expanded ? ' is-open' : ''}`}>
@@ -251,13 +255,15 @@ export function TezaursCheckForm({
       </details>
       {confirmation && (
         <ConfirmationDialog
-          message=""
+          title={confirmation.resetWork ? 'Mainīt šķirkļa izvēli' : undefined}
+          message={confirmation.resetWork ? resetMessage : alreadyExistsMessage}
           busy={saving}
+          destructive={confirmation.resetWork}
           error={serverError}
-          onConfirm={() => handleConfirm()}
+          onConfirm={() => saveSelection(confirmation)}
           onCancel={cancelConfirmation}
         >
-          <p>{confirmationMessage}</p>
+          {confirmation.resetWork && confirmation.meaningAlreadyExists && <p>{alreadyExistsMessage}</p>}
         </ConfirmationDialog>
       )}
     </section>

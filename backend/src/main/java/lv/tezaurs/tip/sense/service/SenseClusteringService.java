@@ -52,14 +52,13 @@ public class SenseClusteringService {
         Review review = requireEditableReview(reviewId);
         boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
 
-        List<Example> savedExamples = exampleRepository.findForReviewAndCurrentEntry(reviewId, review.getMatchedEntryId());
+        List<Example> savedExamples = exampleRepository.findForReview(reviewId);
         List<ModelExample> submittedExamples = prepareExamplesForClustering(review, savedExamples, usesTezaursModel);
         if (submittedExamples.isEmpty()) {
             throw new ConflictException("Atlasiet vismaz vienu neapstiprinātu piemēru ar meklēto vārdu.");
         }
 
-        List<Sense> savedSenses = senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(
-                reviewId, review.getMatchedEntryId());
+        List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(reviewId);
         String lemma = review.getReviewedTerm();
         var context = ModelSenseInputFormatter.context(savedSenses, savedExamples, lemma);
         List<String> usages = submittedExamples.stream().map(ModelExample::formattedCitation).toList();
@@ -187,8 +186,6 @@ public class SenseClusteringService {
 
         return savedExamples.stream()
                 .filter(example -> !example.isApproved())
-                .filter(example -> example.getSense() == null || Objects.equals(
-                        example.getSense().getTargetEntryId(), review.getMatchedEntryId()))
                 .sorted(Comparator.comparing(SenseClusteringService::hasSenseOrNoiseLabel))
                 .map(example -> new ModelExample(example.getId(), usesTezaursModel
                         ? ModelSenseInputFormatter.markedUsage(example, lemma)

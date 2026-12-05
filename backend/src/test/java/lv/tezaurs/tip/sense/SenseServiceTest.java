@@ -42,7 +42,7 @@ class SenseServiceTest {
     private final ExampleRepository examples = mock(ExampleRepository.class);
     private final SenseService service = new SenseService(senses, reviews, tezaursSenses, flags, examples);
     private final List<Sense> saved = new ArrayList<>();
-    private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "case01");
+    private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
 
     @BeforeEach
     void setUpSenseRepositories() {
@@ -51,7 +51,7 @@ class SenseServiceTest {
         review.setMatchedEntryId(42);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
         when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
-        when(senses.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(review.getId(), 42)).thenReturn(saved);
+        when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId())).thenReturn(saved);
         when(senses.save(any(Sense.class))).thenAnswer(call -> {
             Sense sense = call.getArgument(0);
             if (!saved.contains(sense)) saved.add(sense);
@@ -89,7 +89,6 @@ class SenseServiceTest {
         assertThat(saved).allSatisfy(sense -> {
             assertThat(sense.isApproved()).isFalse();
             assertThat(sense.getExistingSenseId()).isNull();
-            assertThat(sense.getTargetEntryId()).isEqualTo(42);
         });
         saved.getFirst().setGloss("Redaktora labojums");
         service.initializeDraftSenses(review.getId());
@@ -169,7 +168,7 @@ class SenseServiceTest {
     void savesClusteringResults() {
         Example assigned = createExternalExample();
         Example unassigned = createExternalExample();
-        when(examples.findForReviewAndCurrentEntry(review.getId(), 42))
+        when(examples.findForReview(review.getId()))
                 .thenReturn(List.of(assigned, unassigned));
 
         service.applyClusteringResults(review.getId(), 42,
@@ -205,7 +204,7 @@ class SenseServiceTest {
         Example example = createExternalExample();
         example.reassignTo(sense);
         example.setApproved(true);
-        when(examples.findForReviewAndCurrentEntry(eq(review.getId()), any())).thenReturn(List.of(example));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(example));
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
                 new SenseCluster("AI meaning", null, List.of(example.getId()))), List.of()))
@@ -219,7 +218,7 @@ class SenseServiceTest {
         Sense original = addSavedSense("Original", true, null);
         Example example = createExternalExample();
         example.reassignTo(original);
-        when(examples.findForReviewAndCurrentEntry(eq(review.getId()), any())).thenReturn(List.of(example));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(example));
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
                 new SenseCluster("First", null, List.of(example.getId())),
@@ -366,7 +365,7 @@ class SenseServiceTest {
     }
 
     private Sense addSavedSense(String gloss, boolean approved, Integer existingId) {
-        Sense sense = new Sense(UUID.randomUUID(), review.getId(), 42, gloss, existingId, saved.size() + 1);
+        Sense sense = new Sense(UUID.randomUUID(), review.getId(), gloss, existingId, saved.size() + 1);
         sense.setApproved(approved);
         saved.add(sense);
         return sense;

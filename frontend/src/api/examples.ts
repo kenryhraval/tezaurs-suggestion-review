@@ -24,9 +24,11 @@ export async function getExamplesPage(reviewId: string, page: number, size: numb
 export async function searchCorpus(
   reviewId: string, query: string, corpus: string, page: number, includeWordForms: boolean, signal?: AbortSignal,
 ): Promise<CorpusSearchResult> {
-  const parameters = new URLSearchParams({ corpus, query, page: String(page), exactOnly: String(!includeWordForms) })
+  // The corpus endpoint numbers pages from 1. The frontend counts from 0.
+  const parameters = new URLSearchParams({ corpus, query, page: String(page + 1), exactOnly: String(!includeWordForms) })
   const response = await request(`/api/reviews/${reviewId}/examples/search?${parameters}`, { signal })
-  return response.json()
+  const result: CorpusSearchResult = await response.json()
+  return { ...result, page: result.page - 1 }
 }
 
 export async function getExampleCountsBySource(reviewId: string, query: string, signal?: AbortSignal): Promise<ExampleSourceCount[]> {

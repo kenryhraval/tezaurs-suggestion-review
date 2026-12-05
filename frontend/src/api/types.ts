@@ -21,6 +21,7 @@ export type SaveReviewType = {
   type: ReviewType
   matchedEntryId: number | null
   meaningAlreadyExists?: boolean
+  resetWork?: boolean
 }
 
 export type ReviewListItem = {
@@ -96,7 +97,7 @@ export type TezaursEntryCandidate = {
 export type FlagValue = string | string[] | null
 export type FlagMap = Record<string, FlagValue>
 
-export type LexemeDraft = {
+export type Lexeme = {
   id: string | null
   lemma: string
   primary: boolean
@@ -111,7 +112,7 @@ export type LexemeDraft = {
 
 export type EntryType = 'WORD' | 'MULTIWORD_EXPRESSION' | 'WORD_PART'
 
-export type EntryDraft = {
+export type Entry = {
   id: string
   heading: string
   humanKey: string
@@ -122,10 +123,10 @@ export type EntryDraft = {
   source: string | null
   notes: string | null
   flags: FlagMap
-  lexemes: LexemeDraft[]
+  lexemes: Lexeme[]
 }
 
-export type SaveLexemeDraft = {
+export type SaveLexeme = {
   lemma: string
   primary: boolean
   roleId: number
@@ -137,7 +138,7 @@ export type SaveLexemeDraft = {
   flags: FlagMap
 }
 
-export type SaveEntryDraft = {
+export type SaveEntry = {
   heading: string
   type: EntryType
   etymology: string | null

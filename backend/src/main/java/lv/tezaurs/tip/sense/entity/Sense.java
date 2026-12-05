@@ -30,11 +30,9 @@ public class Sense {
     @Id
     private UUID id;
 
-    @Column(name = "case_id", nullable = false, updatable = false)
+    @Column(name = "review_id", nullable = false, updatable = false)
     private UUID reviewId;
 
-    @Column(name = "target_entry_id", updatable = false)
-    private Integer targetEntryId;
 
     @Column(nullable = false)
     @Setter
@@ -89,20 +87,14 @@ public class Sense {
     private Instant updatedAt;
 
     public Sense(UUID reviewId) {
-        this(reviewId, null);
-    }
-
-    public Sense(UUID reviewId, Integer targetEntryId) {
         this.id = UUID.randomUUID();
         this.reviewId = reviewId;
-        this.targetEntryId = targetEntryId;
     }
 
-    public Sense(UUID id, UUID reviewId, Integer targetEntryId, String description,
+    public Sense(UUID id, UUID reviewId, String description,
             Integer existingSenseId, int orderNo) {
         this.id = id;
         this.reviewId = reviewId;
-        this.targetEntryId = targetEntryId;
         this.gloss = description.trim();
         this.approved = false;
         this.existingSenseId = existingSenseId;

@@ -26,7 +26,9 @@ import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.repository.ReviewSuggestionRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
+import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.service.EntryService;
+import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.sense.service.SenseService;
@@ -50,6 +52,8 @@ public class ReviewService {
     private final EntryService entryService;
     private final SenseRepository senseRepository;
     private final SenseService senseService;
+    private final EntryRepository entryRepository;
+    private final ExampleRepository exampleRepository;
     private final SecureRandom random = new SecureRandom();
 
     @Transactional
@@ -198,6 +202,14 @@ public class ReviewService {
         validateTypeChange(review, request);
         boolean selectionChanged = review.getType() != request.type()
                 || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId());
+        if (selectionChanged && review.getType() != ReviewType.UNKNOWN) {
+            if (!Boolean.TRUE.equals(request.resetWork())) {
+                throw new ConflictException("Apstipriniet saglabātā darba dzēšanu.");
+            }
+            exampleRepository.deleteForReview(reviewId);
+            senseRepository.deleteForReview(reviewId);
+            entryRepository.deleteForReview(reviewId);
+        }
 
         Boolean meaningAlreadyExists = request.type() == ReviewType.SENSE
                 ? Boolean.TRUE.equals(request.meaningAlreadyExists()) : null;
@@ -208,7 +220,8 @@ public class ReviewService {
         review.setMeaningAlreadyExists(meaningAlreadyExists);
 
         if (selectionChanged || meaningDecisionChanged) {
-            review.setStage(ReviewStage.CHECKING_USAGE);
+            review.setStage(request.type() == ReviewType.UNKNOWN
+                    ? ReviewStage.CHECKING_TEZAURS : ReviewStage.CHECKING_USAGE);
             review.setUsageDecision(null);
             review.setUsageNote(null);
             review.setUsageDecidedBy(null);
@@ -324,8 +337,7 @@ public class ReviewService {
             }
         }
 
-        List<Sense> senses = senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(
-                review.getId(), review.getMatchedEntryId());
+        List<Sense> senses = senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId());
         if (senses.stream().noneMatch(Sense::isApprovedDraft)) {
             throw new ConflictException("Pievienojiet melnrakstam vismaz vienu jaunu nozīmi.");
         }

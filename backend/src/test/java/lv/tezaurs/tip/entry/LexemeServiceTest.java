@@ -115,7 +115,7 @@ class LexemeServiceTest {
     }
 
     private static Review createEditableEntryReview() {
-        Review review = new Review("jauns vārds", "reviewer", "case01");
+        Review review = new Review("jauns vārds", "reviewer", "review01");
         review.setStatus(ReviewStatus.READY_FOR_REVIEW);
         review.setLastStatusChangedBy("reviewer");
         review.setStatus(ReviewStatus.IN_PROGRESS);

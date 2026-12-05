@@ -38,14 +38,13 @@ public class SenseDefinitionService {
 
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request) {
         Review review = requireEditableReview(reviewId);
-        List<Sense> savedSenses = senseRepository.findAllByReviewIdAndTargetEntryIdOrderByOrderNoAscIdAsc(
-                reviewId, review.getMatchedEntryId());
+        List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(reviewId);
         Sense targetSense = savedSenses.stream()
                 .filter(sense -> sense.getId().equals(senseId))
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
 
-        List<Example> reviewExamples = exampleRepository.findForReviewAndCurrentEntry(reviewId, review.getMatchedEntryId());
+        List<Example> reviewExamples = exampleRepository.findForReview(reviewId);
         List<Example> targetSenseExamples = reviewExamples.stream()
                 .filter(example -> belongsToSense(example, senseId))
                 .filter(Example::isApproved)

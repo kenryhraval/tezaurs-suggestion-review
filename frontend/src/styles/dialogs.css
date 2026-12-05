@@ -48,6 +48,13 @@
   border-color: #a32838;
 }
 
+.destructive-confirmation-message {
+  padding: 8px 10px;
+  border-left: 3px solid #bb7884;
+  background: #faedef;
+  color: #842332;
+}
+
 .wide-dialog, .tall-dialog { max-width: 720px; }
 .tall-dialog .modal-content { max-height: calc(100dvh - 32px); }
 .wide-dialog .modal-header:has(.dialog-close-button),
