@@ -14,11 +14,12 @@ type Props = {
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
   readOnly: boolean
+  canDecide: boolean
   onSaveDecision: (decision: UsageDecision) => Promise<void>
 }
 
 export function UsageCheck({ review, senses, senseLoadState, examplesVersion, onSaveDecision, onExamplesChanged,
-  expanded, onExpandedChange, readOnly }: Props) {
+  expanded, onExpandedChange, readOnly, canDecide }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [addingSource, setAddingSource] = useState(false)
@@ -71,7 +72,7 @@ export function UsageCheck({ review, senses, senseLoadState, examplesVersion, on
   }
 
   async function saveUsageDecision(decision: UsageDecision) {
-    if (readOnly || saving) {
+    if (!canDecide || saving) {
       return
     }
     setSaving(true)
@@ -171,15 +172,15 @@ export function UsageCheck({ review, senses, senseLoadState, examplesVersion, on
           : 'Vai atzīstat, ka vārdu lieto šajā nozīmē?'}</p>
         <div className="intake-choices usage-decision-choices" role="group" aria-label="Lietojuma izvērtējums">
           <button type="button" data-tone="positive" aria-pressed={usageDecision === 'USED'}
-            disabled={readOnly || saving} onClick={() => handleDecisionSelection('USED')}>
+            disabled={!canDecide || saving} onClick={() => handleDecisionSelection('USED')}>
             Atzīstu
           </button>
           <button type="button" data-tone="warning" aria-pressed={usageDecision === 'NOT_CONFIRMED'}
-            disabled={readOnly || saving} onClick={() => handleDecisionSelection('NOT_CONFIRMED')}>
+            disabled={!canDecide || saving} onClick={() => handleDecisionSelection('NOT_CONFIRMED')}>
             Trūkst datu
           </button>
           <button type="button" data-tone="negative" aria-pressed={usageDecision === 'INVENTED'}
-            disabled={readOnly || saving} onClick={() => handleDecisionSelection('INVENTED')}>
+            disabled={!canDecide || saving} onClick={() => handleDecisionSelection('INVENTED')}>
             Izdoma
           </button>
         </div>

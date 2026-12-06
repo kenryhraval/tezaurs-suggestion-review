@@ -17,19 +17,20 @@ public record ReviewResponse(
         String publicId,
         String reviewedTerm,
         ReviewStatus status,
+        List<ReviewStatus> availableStatusActions,
         ReviewStage stage,
         String lastStatusChangedBy,
+        String assignee,
+        boolean editingLocked,
         ReviewType type,
         Integer matchedEntryId,
         Boolean meaningAlreadyExists,
         UsageDecision usageDecision,
         String usageNote,
-        String usageDecidedBy,
-        Instant usageDecidedAt,
         Instant createdAt,
         List<ReviewSuggestionResponse> sources) {
 
-    public static ReviewResponse from(Review review) {
+    public static ReviewResponse from(Review review, List<ReviewStatus> availableStatusActions) {
         List<ReviewSuggestionResponse> suggestions = review.getSuggestions().stream()
                 .sorted(Comparator.comparingInt(link -> link.getSourceSuggestion().getId()))
                 .map(ReviewSuggestionResponse::from)
@@ -40,15 +41,16 @@ public record ReviewResponse(
                 .publicId(review.getPublicId())
                 .reviewedTerm(review.getReviewedTerm())
                 .status(review.getStatus())
+                .availableStatusActions(availableStatusActions)
                 .stage(review.getStage())
                 .lastStatusChangedBy(review.getLastStatusChangedBy())
+                .assignee(review.getAssignee())
+                .editingLocked(review.isEditingLocked())
                 .type(review.getType())
                 .matchedEntryId(review.getMatchedEntryId())
                 .meaningAlreadyExists(review.getMeaningAlreadyExists())
                 .usageDecision(review.getUsageDecision())
                 .usageNote(review.getUsageNote())
-                .usageDecidedBy(review.getUsageDecidedBy())
-                .usageDecidedAt(review.getUsageDecidedAt())
                 .createdAt(review.getCreatedAt())
                 .sources(suggestions)
                 .build();

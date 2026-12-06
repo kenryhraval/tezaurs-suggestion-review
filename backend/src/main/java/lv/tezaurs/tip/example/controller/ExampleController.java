@@ -68,40 +68,51 @@ public class ExampleController {
     }
 
     @PostMapping
-    ExampleResponse saveExample(@PathVariable UUID reviewId, @Valid @RequestBody SaveExampleRequest request,
+    ExampleResponse saveExample(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody SaveExampleRequest request,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return exampleService.saveExample(reviewId, request, authorization);
+        return exampleService.saveExamples(reviewId, List.of(request), authorization, null).getFirst();
     }
 
     @PutMapping("/{exampleId}")
-    ExampleResponse updateExample(@PathVariable UUID reviewId, @PathVariable UUID exampleId,
-            @Valid @RequestBody UpdateExampleRequest request) {
-        return exampleService.updateExample(reviewId, exampleId, request);
+    ExampleResponse updateExample(
+            @PathVariable UUID reviewId,
+            @PathVariable UUID exampleId,
+            @Valid @RequestBody UpdateExampleRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return exampleService.updateExample(reviewId, exampleId, request, authorization);
     }
 
     @DeleteMapping("/{exampleId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteExample(@PathVariable UUID reviewId, @PathVariable UUID exampleId) {
-        exampleService.deleteExample(reviewId, exampleId);
+    void deleteExample(
+            @PathVariable UUID reviewId,
+            @PathVariable UUID exampleId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        exampleService.deleteExample(reviewId, exampleId, authorization);
     }
 
     @DeleteMapping
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void deleteExamplesBySource(@PathVariable UUID reviewId,
+    void deleteExamplesBySource(
+            @PathVariable UUID reviewId,
             @RequestParam(required = false) Corpus corpus,
-            @RequestParam(required = false) ExampleSource source) throws ServletRequestBindingException {
+            @RequestParam(required = false) ExampleSource source,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) throws ServletRequestBindingException {
         boolean corpusSelected = corpus != null && source == null;
         boolean externalSelected = corpus == null && source == ExampleSource.EXTERNAL;
         if (!corpusSelected && !externalSelected) {
             throw new ServletRequestBindingException("Norādiet korpusu vai ārēju avotu.");
         }
 
-        exampleService.deleteUnapprovedExamplesBySource(reviewId, corpus);
+        exampleService.deleteUnapprovedExamplesBySource(reviewId, corpus, authorization);
     }
 
     @PostMapping("/select")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void selectCorpusExamples(@PathVariable UUID reviewId,
+    void selectCorpusExamples(
+            @PathVariable UUID reviewId,
             @Valid @RequestBody SelectCorpusExamplesRequest request,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
         corpusService.selectAndSaveCorpusExamples(reviewId, request, authorization);

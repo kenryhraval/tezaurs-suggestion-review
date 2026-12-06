@@ -11,6 +11,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
+import lv.tezaurs.tip.auth.service.CurrentUserService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
@@ -22,6 +23,7 @@ import lv.tezaurs.tip.entry.entity.Entry;
 import lv.tezaurs.tip.entry.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.repository.LexemeRepository;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.tezaurs.repository.TezaursLexemeRoleRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursParadigmRepository;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
@@ -45,8 +47,8 @@ class LexemeServiceTest {
         TezaursParadigmRepository paradigmRepository = mock(
                 TezaursParadigmRepository.class, withSettings().mockMaker(MockMakers.PROXY));
         TezaursFlagService flagService = mock(TezaursFlagService.class);
-        service = new LexemeService(entryRepository, lexemeRepository, reviewRepository,
-                roleRepository, paradigmRepository, flagService);
+        service = new LexemeService(entryRepository, lexemeRepository,
+                roleRepository, paradigmRepository, flagService, new ReviewEditService(reviewRepository, new CurrentUserService()));
 
         when(roleRepository.existsById(1)).thenReturn(true);
         when(paradigmRepository.existsById(10)).thenReturn(true);
@@ -61,7 +63,7 @@ class LexemeServiceTest {
         Lexeme primary = createLexeme(entry.getId(), "jauns vārds", true, 1);
         stubEntryAndLexemes(review, entry, List.of(primary));
 
-        var response = service.create(review.getId(), createLexemeRequest("jaunvārds", false));
+        var response = service.create(review.getId(), createLexemeRequest("jaunvārds", false), "editor");
 
         assertThat(response.lemma()).isEqualTo("jaunvārds");
         assertThat(response.primary()).isFalse();
@@ -77,7 +79,7 @@ class LexemeServiceTest {
         when(lexemeRepository.findByIdAndEntryId(newPrimary.getId(), entry.getId()))
                 .thenReturn(Optional.of(newPrimary));
 
-        service.update(review.getId(), newPrimary.getId(), createLexemeRequest("jaunvārds", true));
+        service.update(review.getId(), newPrimary.getId(), createLexemeRequest("jaunvārds", true), "editor");
 
         assertThat(oldPrimary.isPrimary()).isFalse();
         assertThat(newPrimary.isPrimary()).isTrue();
@@ -92,13 +94,13 @@ class LexemeServiceTest {
         when(lexemeRepository.findByIdAndEntryId(primary.getId(), entry.getId()))
                 .thenReturn(Optional.of(primary));
 
-        assertThatThrownBy(() -> service.delete(review.getId(), primary.getId()))
+        assertThatThrownBy(() -> service.delete(review.getId(), primary.getId(), "editor"))
                 .isInstanceOf(ConflictException.class);
     }
 
     private void stubEntryAndLexemes(
             Review review, Entry entry, List<Lexeme> lexemes) {
-        when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
+        when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
         when(lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId()))
                 .thenReturn(lexemes);
@@ -109,14 +111,13 @@ class LexemeServiceTest {
         Review review = createEditableEntryReview();
         review.setStatus(ReviewStatus.COMPLETED);
         review.setLastStatusChangedBy("reviewer");
-        when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
-        assertThatThrownBy(() -> service.create(review.getId(), createLexemeRequest("vārds", false)))
+        when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
+        assertThatThrownBy(() -> service.create(review.getId(), createLexemeRequest("vārds", false), "editor"))
                 .isInstanceOf(ConflictException.class);
     }
 
     private static Review createEditableEntryReview() {
-        Review review = new Review("jauns vārds", "reviewer", "review01");
-        review.setStatus(ReviewStatus.READY_FOR_REVIEW);
+        Review review = new Review("jauns vārds", ReviewStatus.READY_FOR_REVIEW, "review01");
         review.setLastStatusChangedBy("reviewer");
         review.setStatus(ReviewStatus.IN_PROGRESS);
         review.setLastStatusChangedBy("reviewer");
@@ -124,8 +125,6 @@ class LexemeServiceTest {
         review.setMatchedEntryId(null);
         review.setStage(ReviewStage.DRAFTING);
         review.setUsageNote(null);
-        review.setUsageDecidedBy("reviewer");
-        review.setUsageDecidedAt(java.time.Instant.now());
         return review;
     }
 

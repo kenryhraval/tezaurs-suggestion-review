@@ -5,11 +5,6 @@ import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.entity.ReviewStage;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
-import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.dto.EntryResponse;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
@@ -17,6 +12,7 @@ import lv.tezaurs.tip.entry.entity.Entry;
 import lv.tezaurs.tip.entry.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.repository.LexemeRepository;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.tezaurs.entity.TezaursEntry;
 import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
@@ -28,13 +24,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class EntryService {
     private final EntryRepository entryRepository;
     private final LexemeRepository lexemeRepository;
-    private final ReviewRepository reviewRepository;
     private final TezaursEntryRepository tezaursEntryRepository;
     private final TezaursFlagService flagService;
+    private final ReviewEditService reviewEdits;
 
     @Transactional(readOnly = true)
     public Optional<EntryResponse> find(UUID reviewId) {
-        getReviewOrThrow(reviewId);
+        reviewEdits.getReview(reviewId);
 
         return entryRepository.findByReviewId(reviewId)
                 .map(entry -> EntryResponse.from(entry,
@@ -59,8 +55,9 @@ public class EntryService {
     }
 
     @Transactional
-    public EntryResponse create(UUID reviewId) {
-        Review review = requireEditableReview(reviewId);
+    public EntryResponse create(UUID reviewId, String authorization) {
+        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        reviewEdits.requireCanEditEntry(review, authorization);
         Optional<Entry> existing = entryRepository.findByReviewId(reviewId);
 
         if (existing.isPresent()) {
@@ -81,8 +78,9 @@ public class EntryService {
     }
 
     @Transactional
-    public EntryResponse update(UUID reviewId, SaveEntryRequest request) {
-        requireEditableReview(reviewId);
+    public EntryResponse update(UUID reviewId, SaveEntryRequest request, String authorization) {
+        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        reviewEdits.requireCanEditEntry(review, authorization);
         Entry entry = entryRepository.findByReviewId(reviewId)
                 .orElseThrow(() -> new NotFoundException("Šķirkļa melnraksts netika atrasts."));
 
@@ -116,24 +114,6 @@ public class EntryService {
                 .orElse(0);
 
         return Math.max(tezaursMaximum, draftMaximum) + 1;
-    }
-
-    private Review requireEditableReview(UUID id) {
-        Review review = getReviewOrThrow(id);
-
-        if (review.getStatus() != ReviewStatus.IN_PROGRESS
-                || review.getType() != ReviewType.ENTRY
-                || review.getStage() != ReviewStage.DRAFTING) {
-            throw new ConflictException(
-                    "Jauna šķirkļa melnrakstu var labot tikai stāvoklī “Apstrādē”, kad vārda lietojums ir apstiprināts.");
-        }
-
-        return review;
-    }
-
-    private Review getReviewOrThrow(UUID reviewId) {
-        return reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new NotFoundException("Perēklis “" + reviewId + "” netika atrasts."));
     }
 
     static String clean(String value) {

@@ -34,7 +34,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   const [changingAssignment, setChangingAssignment] = useState(false)
   const [review, setReview] = useState(initialReview)
 
-  const workflow = getReviewWorkflow(review)
+  const workflow = getReviewWorkflow(review, username)
   const data = useReviewData(review, workflow.research.visible)
   const status = workflow.status
 
@@ -49,7 +49,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
 
   function applyReviewUpdate(updatedReview: Review) {
     const queueChanged = updatedReview.status !== review.status
-      || updatedReview.lastStatusChangedBy !== review.lastStatusChangedBy
+      || updatedReview.assignee !== review.assignee
       || updatedReview.type !== review.type
       || updatedReview.reviewedTerm !== review.reviewedTerm
       || updatedReview.sources.length !== review.sources.length
@@ -81,6 +81,11 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
     applyReviewUpdate(updated)
   }
 
+  async function handleChangeLock(locked: boolean) {
+    const updated = await reviewsApi.changeReviewLock(review.id, locked)
+    applyReviewUpdate(updated)
+  }
+
   async function handleDetach(suggestionId: number) {
     const updated = await reviewsApi.moveSuggestionToNewReview(review.id, suggestionId)
     applyReviewUpdate(updated)
@@ -106,8 +111,10 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
         username={username}
         matchedEntry={data.matchedEntry}
         changingAssignment={changingAssignment}
+        editable={workflow.editable}
         onStatusChange={handleAssignmentChange}
         onTitleChange={handleUpdateReviewTitle}
+        onLockChange={handleChangeLock}
       />
 
       <div className="review-content">
@@ -115,16 +122,15 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
         {(data.sensesError || data.optionsError) && <p className="error" role="alert">{data.sensesError || data.optionsError}</p>}
 
         <ReviewIntake
-          status={status}
-          canStartProcessing={status === 'READY_FOR_REVIEW' && username !== null}
           onStatusChange={handleStatusChange}
           review={review}
           suggestions={sources.length > 0 && (
-            <SuggestionSourcesList sources={sources} onDetach={handleDetach} />
+            <SuggestionSourcesList sources={sources} onDetach={workflow.lockedForCurrentUser ? undefined : handleDetach} />
           )}
-          onMerge={async (sourceIds) => applyReviewUpdate(await reviewsApi.mergeIntoReview(review.id, sourceIds))}
+          onMerge={workflow.lockedForCurrentUser ? undefined : async (sourceIds) => {
+            applyReviewUpdate(await reviewsApi.mergeIntoReview(review.id, sourceIds))
+          }}
           {...sectionExpansion('intake')}
-          readOnly={workflow.intake.readOnly}
         />
 
         {workflow.tezaurs.visible && (
@@ -135,7 +141,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             matchedEntryId={review.matchedEntryId}
             matchedEntry={data.matchedEntry}
             entryLoading={data.matchedEntryLoading}
-            readOnly={!workflow.editable}
+            readOnly={!workflow.canDecide}
             {...sectionExpansion('tezaurs')}
             onSave={handleChangeReviewType}
           />
@@ -149,6 +155,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             examplesVersion={data.examplesVersion}
             onExamplesChanged={data.handleExamplesChanged}
             onSaveDecision={handleUsageDecision}
+            canDecide={workflow.canDecide}
             {...sectionExpansion('usage')}
             readOnly={!workflow.editable}
           />
@@ -209,6 +216,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
         )}
         {workflow.completion.visible && (
           <ReviewCompletion
+            availableStatusActions={review.availableStatusActions}
             {...sectionExpansion('completion')}
             busy={changingAssignment}
             onStatusChange={handleStatusChange}

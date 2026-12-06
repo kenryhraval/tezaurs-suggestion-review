@@ -13,6 +13,7 @@ import lv.tezaurs.tip.sense.dto.MergeSenseRequest;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.sense.service.SenseService;
+import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -20,6 +21,7 @@ import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
+import org.springframework.web.bind.annotation.RequestHeader;
 import org.springframework.web.bind.annotation.RequestMapping;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.ResponseStatus;
@@ -51,26 +53,38 @@ public class SenseController {
     }
 
     @PostMapping
-    SenseResponse create(@PathVariable UUID reviewId, @Valid @RequestBody SaveSenseRequest request) {
-        return service.create(reviewId, request);
+    SenseResponse create(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody SaveSenseRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return service.create(reviewId, request, authorization);
     }
 
     @PutMapping("/{senseId}")
-    SenseResponse update(@PathVariable UUID reviewId, @PathVariable UUID senseId,
-            @Valid @RequestBody SaveSenseRequest request) {
-        return service.update(reviewId, senseId, request);
+    SenseResponse update(
+            @PathVariable UUID reviewId,
+            @PathVariable UUID senseId,
+            @Valid @RequestBody SaveSenseRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return service.update(reviewId, senseId, request, authorization);
     }
 
     @PostMapping("/{senseId}/merge")
-    SenseResponse merge(@PathVariable UUID reviewId, @PathVariable UUID senseId,
-            @Valid @RequestBody MergeSenseRequest request) {
-        return service.merge(reviewId, senseId, request.targetSenseId());
+    SenseResponse merge(
+            @PathVariable UUID reviewId,
+            @PathVariable UUID senseId,
+            @Valid @RequestBody MergeSenseRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return service.merge(reviewId, senseId, request.targetSenseId(), authorization);
     }
 
     @DeleteMapping("/{senseId}")
     @ResponseStatus(HttpStatus.NO_CONTENT)
-    void delete(@PathVariable UUID reviewId, @PathVariable UUID senseId) {
-        service.delete(reviewId, senseId);
+    void delete(
+            @PathVariable UUID reviewId,
+            @PathVariable UUID senseId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        service.delete(reviewId, senseId, authorization);
     }
 
 }

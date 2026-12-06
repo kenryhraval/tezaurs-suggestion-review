@@ -5,13 +5,14 @@ import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 type CompletionStatus = 'NEEDS_EXPERT' | 'COMPLETED'
 
 type Props = {
+  availableStatusActions: Review['availableStatusActions']
   busy: boolean
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
   onStatusChange: (status: CompletionStatus) => Promise<Review>
 }
 
-export function ReviewCompletion({ busy, expanded, onExpandedChange, onStatusChange }: Props) {
+export function ReviewCompletion({ availableStatusActions, busy, expanded, onExpandedChange, onStatusChange }: Props) {
   const [statusAwaitingConfirmation, setStatusAwaitingConfirmation] = useState<CompletionStatus | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -58,13 +59,13 @@ export function ReviewCompletion({ busy, expanded, onExpandedChange, onStatusCha
           <button
             className="btn btn-sm btn-outline-secondary"
             type="button"
-            disabled={isBusy}
+            disabled={isBusy || !availableStatusActions.includes('NEEDS_EXPERT')}
             onClick={() => requestStatusChange('NEEDS_EXPERT')}
           >Jā, vajag</button>
           <button
             className="btn btn-sm btn-outline-secondary"
             type="button"
-            disabled={isBusy}
+            disabled={isBusy || !availableStatusActions.includes('COMPLETED')}
             onClick={() => requestStatusChange('COMPLETED')}
           >Nē, nevajag</button>
         </div>

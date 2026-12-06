@@ -1,25 +1,22 @@
 import { useState, type ReactNode } from 'react'
 import type { Review, ReviewStatus } from '../../api/types'
-import { reviewStatusLabels, reviewStatusTransitions } from '../../review/statuses'
+import { reviewStatusLabels } from '../../review/statuses'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ReviewMergeSearch } from './ReviewMergeSearch'
 
 const intakeChoices: ReviewStatus[] = ['READY_FOR_REVIEW', 'GARBAGE']
 
 type Props = {
-  status: ReviewStatus
   suggestions: ReactNode
-  canStartProcessing: boolean
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
-  readOnly: boolean
   onStatusChange: (status: ReviewStatus) => Promise<Review>
-  review: Review | null
-  onMerge: (sourceIds: string[]) => Promise<void>
+  review: Review
+  onMerge?: (sourceIds: string[]) => Promise<void>
 }
 
-export function ReviewIntake({ status, onStatusChange, review, onMerge, suggestions, canStartProcessing,
-  expanded, onExpandedChange, readOnly }: Props) {
+export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, expanded, onExpandedChange }: Props) {
+  const { status, availableStatusActions } = review
   const [confirmingTrash, setConfirmingTrash] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -31,9 +28,6 @@ export function ReviewIntake({ status, onStatusChange, review, onMerge, suggesti
   }
 
   function handleStatusSelection(nextStatus: ReviewStatus) {
-    if (nextStatus === selectedStatus) {
-      return
-    }
     setError('')
     if (nextStatus === 'GARBAGE') {
       setConfirmingTrash(true)
@@ -68,7 +62,7 @@ export function ReviewIntake({ status, onStatusChange, review, onMerge, suggesti
         {suggestions}
         <h4 className="review-subheading">1.1. Pirmais skatiens</h4>
         <p id="intake-question" className="muted">Vai ieteikumu virzīt izskatīšanai?</p>
-        <fieldset className="review-controls" aria-labelledby="intake-question" disabled={readOnly}>
+        <fieldset className="review-controls" aria-labelledby="intake-question">
           <div className="intake-choices">
             {intakeChoices.map((value) => (
               <button
@@ -76,7 +70,7 @@ export function ReviewIntake({ status, onStatusChange, review, onMerge, suggesti
                 data-tone={value === 'READY_FOR_REVIEW' ? 'positive' : 'negative'}
                 type="button"
                 aria-pressed={selectedStatus === value}
-                disabled={saving || (value !== selectedStatus && !reviewStatusTransitions[status].includes(value))}
+                disabled={saving || value === selectedStatus || !availableStatusActions.includes(value)}
                 onClick={() => handleStatusSelection(value)}
               >
                 {reviewStatusLabels[value]}
@@ -84,13 +78,13 @@ export function ReviewIntake({ status, onStatusChange, review, onMerge, suggesti
             ))}
           </div>
         </fieldset>
-        {review && status !== 'COMPLETED' && (
+        {status !== 'COMPLETED' && onMerge && (
           <div className="intake-merge">
             <h4 className="review-subheading">1.2. Pievienot citus perēkļus</h4>
             <ReviewMergeSearch review={review} onMerge={onMerge} />
           </div>
         )}
-        {canStartProcessing && (
+        {status === 'READY_FOR_REVIEW' && availableStatusActions.includes('IN_PROGRESS') && (
           <>
             <h4 className="review-subheading">1.3. Sākt apstrādi</h4>
             <p className="muted">Lai sāktu apstrādi, nospiediet "Paņemt"</p>

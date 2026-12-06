@@ -12,7 +12,6 @@ import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
@@ -21,9 +20,7 @@ import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.sense.dto.ClusterSensesRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -38,18 +35,18 @@ import org.springframework.stereotype.Service;
 public class SenseClusteringService {
     private static final Set<String> NOISE_CODES = Set.of("NE", "ERR", "MWE", "UNK", "?");
 
-    private final ReviewRepository reviewRepository;
     private final ExampleRepository exampleRepository;
     private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
     private final SenseService senseService;
+    private final ReviewEditService reviewEdits;
 
     private record ModelExample(UUID exampleId, String formattedCitation) {
     }
 
-    public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request) {
-        Review review = requireEditableReview(reviewId);
+    public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String authorization) {
+        Review review = reviewEdits.requireCanRunSenseModel(reviewId, authorization);
         boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
 
         List<Example> savedExamples = exampleRepository.findForReview(reviewId);
@@ -77,7 +74,7 @@ public class SenseClusteringService {
                 modelResponse.noise(), submittedExamples, reportedExampleIds);
 
         return senseService.applyClusteringResults(
-                reviewId, review.getMatchedEntryId(), senseClusters, unassignedExamples);
+                reviewId, review.getMatchedEntryId(), senseClusters, unassignedExamples, authorization);
     }
 
     private List<UnassignedExamples> resolveUnassignedExamples(List<ClusteringResponseFromModel.NoiseCluster> noiseClusters,
@@ -197,19 +194,6 @@ public class SenseClusteringService {
 
     private static boolean hasSenseOrNoiseLabel(Example example) {
         return example.getSense() != null || example.getModelNoiseCode() != null;
-    }
-
-    private Review requireEditableReview(UUID reviewId) {
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new NotFoundException("Perēklis “" + reviewId + "” netika atrasts."));
-        if (review.getStatus() != ReviewStatus.IN_PROGRESS) {
-            throw new ConflictException("Izmaiņas iespējamas tikai stāvoklī “Apstrādē”.");
-        }
-        if (review.getType() == ReviewType.UNKNOWN) {
-            throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
-        }
-
-        return review;
     }
 
     private static SenseModelException rejectedModelResponse(UUID reviewId, String modelId, String reason) {

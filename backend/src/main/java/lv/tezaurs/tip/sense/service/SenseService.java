@@ -12,14 +12,10 @@ import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.entity.ReviewStage;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -35,22 +31,22 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class SenseService {
     private final SenseRepository senseRepository;
-    private final ReviewRepository reviewRepository;
     private final TezaursSenseRepository tezaursSenseRepository;
     private final TezaursFlagService flagService;
     private final ExampleRepository exampleRepository;
+    private final ReviewEditService reviewEdits;
 
     @Transactional(readOnly = true)
     public List<SenseResponse> findAllForReview(UUID reviewId) {
-        getReviewOrThrow(reviewId);
+        reviewEdits.getReview(reviewId);
         List<Sense> senses = findSenses(reviewId);
 
         return senses.stream().map(SenseResponse::from).toList();
     }
 
     @Transactional
-    public void initializeDraftSenses(UUID reviewId) {
-        Review review = requireEditableReview(reviewId);
+    public void initializeDraftSenses(UUID reviewId, String authorization) {
+        Review review = requireEditableReview(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         ensureExistingSenseReferences(review, senses);
         if (senses.stream().anyMatch(sense -> sense.getExistingSenseId() == null)) {
@@ -77,30 +73,30 @@ public class SenseService {
     }
 
     @Transactional
-    public SenseResponse create(UUID reviewId, SaveSenseRequest request) {
-        Review review = requireEditableReview(reviewId);
+    public SenseResponse create(UUID reviewId, SaveSenseRequest request, String authorization) {
+        Review review = requireEditableReview(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = new Sense(reviewId);
         sense.setOrderNo(nextOrderNo(senses));
 
-        return saveSense(review, sense, request, senses);
+        return saveSense(review, sense, request, senses, authorization);
     }
 
     @Transactional
-    public SenseResponse update(UUID reviewId, UUID senseId, SaveSenseRequest request) {
-        Review review = requireEditableReview(reviewId);
+    public SenseResponse update(UUID reviewId, UUID senseId, SaveSenseRequest request, String authorization) {
+        Review review = requireEditableReview(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
             throw new ConflictException("Esošas Tēzaura nozīmes datus labo Tēzaura redaktorā.");
         }
 
-        return saveSense(review, sense, request, senses);
+        return saveSense(review, sense, request, senses, authorization);
     }
 
     @Transactional
-    public void delete(UUID reviewId, UUID senseId) {
-        requireEditableReview(reviewId);
+    public void delete(UUID reviewId, UUID senseId, String authorization) {
+        requireEditableReview(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
@@ -115,8 +111,8 @@ public class SenseService {
     }
 
     @Transactional
-    public SenseResponse merge(UUID reviewId, UUID sourceSenseId, UUID targetSenseId) {
-        requireEditableReview(reviewId);
+    public SenseResponse merge(UUID reviewId, UUID sourceSenseId, UUID targetSenseId, String authorization) {
+        requireEditableReview(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense source = requireSense(sourceSenseId, senses);
         Sense target = requireSense(targetSenseId, senses);
@@ -148,7 +144,8 @@ public class SenseService {
         return SenseResponse.from(target);
     }
 
-    private SenseResponse saveSense(Review review, Sense sense, SaveSenseRequest request, List<Sense> senses) {
+    private SenseResponse saveSense(Review review, Sense sense, SaveSenseRequest request, List<Sense> senses,
+            String authorization) {
         if (request.gloss().isBlank()) {
             throw new ConflictException("Nozīmei jānorāda skaidrojums.");
         }
@@ -157,8 +154,8 @@ public class SenseService {
         if (request.flags() != null) {
             flagService.validate("S", request.flags());
         }
-        if (approved && review.getStage() != ReviewStage.DRAFTING) {
-            throw new ConflictException("Pirms nozīmes apstiprināšanas apstipriniet vārda lietojumu.");
+        if (approved) {
+            reviewEdits.requireCanApproveSense(review, authorization);
         }
         if (!approved && senses.stream().anyMatch(child -> child.isApprovedDraft()
                 && sense.getId().equals(child.getParentSenseId()))) {
@@ -195,8 +192,8 @@ public class SenseService {
 
     @Transactional
     public List<SenseResponse> applyClusteringResults(UUID reviewId, Integer expectedEntryId,
-            List<SenseCluster> senseClusters, List<UnassignedExamples> unassignedExamples) {
-        Review review = requireEditableReview(reviewId);
+            List<SenseCluster> senseClusters, List<UnassignedExamples> unassignedExamples, String authorization) {
+        Review review = requireEditableReview(reviewId, authorization);
         if (!Objects.equals(review.getMatchedEntryId(), expectedEntryId)) {
             throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet klasterēšanu.");
         }
@@ -262,8 +259,8 @@ public class SenseService {
     }
 
     @Transactional
-    public SenseResponse saveGeneratedDefinition(UUID reviewId, Integer expectedEntryId, UUID senseId, String definition) {
-        Review review = requireEditableReview(reviewId);
+    public SenseResponse saveGeneratedDefinition(UUID reviewId, Integer expectedEntryId, UUID senseId, String definition, String authorization) {
+        Review review = requireEditableReview(reviewId, authorization);
         if (!Objects.equals(review.getMatchedEntryId(), expectedEntryId)) {
             throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet skaidrojumu ģenerēšanu.");
         }
@@ -310,24 +307,9 @@ public class SenseService {
                 .orElseThrow(() -> new ConflictException("Nozīme nepieder šim perēklim."));
     }
 
-    private Review requireEditableReview(UUID reviewId) {
-        Review review = lockReview(reviewId);
-        if (review.getStatus() != ReviewStatus.IN_PROGRESS) {
-            throw new ConflictException("Izmaiņas iespējamas tikai stāvoklī “Apstrādē”.");
-        }
-        if (review.getType() == ReviewType.UNKNOWN) {
-            throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
-        }
+    private Review requireEditableReview(UUID reviewId, String authorization) {
+        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        reviewEdits.requireCanEditSenses(review, authorization);
         return review;
-    }
-
-    private Review getReviewOrThrow(UUID reviewId) {
-        return reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new NotFoundException("Perēklis “" + reviewId + "” netika atrasts."));
-    }
-
-    private Review lockReview(UUID reviewId) {
-        return reviewRepository.findLockedById(reviewId)
-                .orElseThrow(() -> new NotFoundException("Perēklis “" + reviewId + "” netika atrasts."));
     }
 }

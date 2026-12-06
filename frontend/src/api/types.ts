@@ -47,15 +47,16 @@ export type Review = {
   publicId: string
   reviewedTerm: string
   status: ReviewStatus
+  availableStatusActions: ReviewStatus[]
   stage: ReviewStage
   lastStatusChangedBy: string | null
+  assignee: string | null
+  editingLocked: boolean
   type: ReviewType
   matchedEntryId: number | null
   meaningAlreadyExists: boolean | null
   usageDecision: UsageDecision | null
   usageNote: string | null
-  usageDecidedBy: string | null
-  usageDecidedAt: string | null
   createdAt: string
   sources: ReviewSource[]
 }

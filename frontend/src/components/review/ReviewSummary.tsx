@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import type { Review, TezaursEntryCandidate } from '../../api/types'
-import { reviewTypeLabels, reviewStatusLabels, reviewStatusTransitions } from '../../review/statuses'
+import { reviewTypeLabels, reviewStatusLabels } from '../../review/statuses'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { EditButton } from '../shared/EditButton'
 import { TezaursEntryLink } from '../tezaurs/TezaursEntryLink'
@@ -10,28 +10,30 @@ type Props = {
   matchedEntry: TezaursEntryCandidate | null
   username: string | null
   changingAssignment: boolean
+  editable: boolean
   onStatusChange: (status: 'IN_PROGRESS' | 'READY_FOR_REVIEW') => Promise<Review>
   onTitleChange: (title: string) => Promise<void>
+  onLockChange: (locked: boolean) => Promise<void>
 }
 
 export function ReviewSummary({
-  review, matchedEntry, username, changingAssignment, onStatusChange, onTitleChange,
+  review, matchedEntry, username, changingAssignment, editable, onStatusChange, onTitleChange, onLockChange,
 }: Props) {
   const [assignmentError, setAssignmentError] = useState('')
+  const [changingLock, setChangingLock] = useState(false)
   const [editingTitle, setEditingTitle] = useState(false)
   const [editedTitle, setEditedTitle] = useState('')
   const [savingTitle, setSavingTitle] = useState(false)
   const [titleError, setTitleError] = useState('')
   const status = review.status
   const reviewInProgress = status === 'IN_PROGRESS'
-  const canTakeForReview = username !== null
-    && (reviewStatusTransitions[status].includes('IN_PROGRESS')
-      || (reviewInProgress && review.lastStatusChangedBy === null))
+  const canTakeForReview = review.availableStatusActions.includes('IN_PROGRESS')
+  const canRelease = reviewInProgress && review.availableStatusActions.includes('READY_FOR_REVIEW')
 
-  const canGiveUpReview = reviewInProgress && username !== null && review.lastStatusChangedBy === username
+  const isAssignee = reviewInProgress && username !== null && review.assignee === username
 
   async function handleAssignmentChange(nextStatus: 'IN_PROGRESS' | 'READY_FOR_REVIEW') {
-    if (changingAssignment) {
+    if (changingAssignment || changingLock) {
       return
     }
     setAssignmentError('')
@@ -39,6 +41,18 @@ export function ReviewSummary({
       await onStatusChange(nextStatus)
     } catch (cause) {
       setAssignmentError(cause instanceof Error ? cause.message : 'Neizdevās mainīt apstrādi.')
+    }
+  }
+
+  async function handleLockChange(locked: boolean) {
+    setAssignmentError('')
+    setChangingLock(true)
+    try {
+      await onLockChange(locked)
+    } catch (cause) {
+      setAssignmentError(cause instanceof Error ? cause.message : 'Neizdevās mainīt piekļuvi perēklim.')
+    } finally {
+      setChangingLock(false)
     }
   }
 
@@ -71,10 +85,12 @@ export function ReviewSummary({
 
   let statusInfo: ReactNode = null
   if (status !== 'NEW') {
-    if (status === 'READY_FOR_REVIEW' || (reviewInProgress && !review.lastStatusChangedBy)) {
+    if (status === 'READY_FOR_REVIEW' || (reviewInProgress && !review.assignee)) {
       statusInfo = 'Perēkli neviens nav paņēmis apstrādē'
     } else if (reviewInProgress) {
-      statusInfo = <>Perēkli paņēma apstrādē <strong>{review.lastStatusChangedBy}</strong></>
+      statusInfo = <>Perēkli paņēma apstrādē <strong>{review.assignee}</strong></>
+    } else if (review.assignee) {
+      statusInfo = <>Atbildīgais redaktors <strong>{review.assignee}</strong></>
     } else if (review.lastStatusChangedBy) {
       statusInfo = <>Stāvokļa maiņu veica lietotājs <strong>{review.lastStatusChangedBy}</strong></>
     }
@@ -87,18 +103,18 @@ export function ReviewSummary({
       </div>
       <div className="review-heading">
         <h2 className="suggestion-title">{review.reviewedTerm}</h2>
-        {reviewInProgress && (
+        {editable && (
           <EditButton label="Labot perēkļa nosaukumu" onClick={openTitleEditor} />
         )}
       </div>
-      {statusInfo && (
+      {(statusInfo || canTakeForReview) && (
         <div className="review-assignment">
-          <div>{statusInfo}</div>
-          {canGiveUpReview ? (
+          {statusInfo && <div>{statusInfo}</div>}
+          {canRelease ? (
             <button
               className="review-assignment-action"
               type="button"
-              disabled={changingAssignment}
+              disabled={changingAssignment || changingLock}
               title="Atteikties no apstrādes"
               aria-label="Atteikties no apstrādes"
               onClick={() => handleAssignmentChange('READY_FOR_REVIEW')}
@@ -117,6 +133,18 @@ export function ReviewSummary({
               Paņemt
             </button>
           )}
+          {isAssignee && (
+            <label>
+              <input
+                type="checkbox"
+                checked={review.editingLocked}
+                disabled={changingAssignment || changingLock}
+                onChange={(event) => void handleLockChange(event.target.checked)}
+              />
+              {' '}Atļaut labot tikai man
+            </label>
+          )}
+          {review.editingLocked && !isAssignee && <p className="muted">Labot var tikai atbildīgais.</p>}
         </div>
       )}
       {assignmentError && <p className="error" role="alert">{assignmentError}</p>}

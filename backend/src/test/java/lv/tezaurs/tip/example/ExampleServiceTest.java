@@ -23,6 +23,7 @@ import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.junit.jupiter.api.BeforeEach;
@@ -32,15 +33,15 @@ class ExampleServiceTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final ExampleRepository exampleRepository = mock(ExampleRepository.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
-    private final CurrentUserService users = mock(CurrentUserService.class);
-    private final ExampleService service = new ExampleService(reviews, exampleRepository, users, senseRepository);
+    private final CurrentUserService currentUserService = spy(new CurrentUserService());
+    private final ExampleService service = new ExampleService(exampleRepository, senseRepository,
+            new ReviewEditService(reviews, currentUserService));
     private Review review;
 
     @BeforeEach
     void prepareReview() {
-        when(users.usernameFrom("authorization")).thenReturn(Optional.of("user"));
-        review = new Review("vārds", "reviewer", "review01");
-        review.setStatus(ReviewStatus.IN_PROGRESS);
+        when(currentUserService.usernameFrom("user")).thenReturn(Optional.of("user"));
+        review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setLastStatusChangedBy("reviewer");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
@@ -51,7 +52,7 @@ class ExampleServiceTest {
 
     @Test
     void deletesUnapprovedExamplesFromTheChosenCorpus() {
-        service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022);
+        service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022, "editor");
 
         verify(exampleRepository).deleteUnapprovedBySource(review.getId(), ExampleSource.CORPUS, Corpus.LVK2022);
     }
@@ -60,7 +61,7 @@ class ExampleServiceTest {
     void rejectsBulkRemovalFromClosedReviews() {
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
         review.setLastStatusChangedBy("editor");
-        assertThatThrownBy(() -> service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022))
+        assertThatThrownBy(() -> service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022, "editor"))
                 .isInstanceOf(ConflictException.class);
         verify(exampleRepository, never()).deleteUnapprovedBySource(any(), any(), any());
     }
@@ -74,7 +75,7 @@ class ExampleServiceTest {
                 .thenReturn(Optional.of(existing));
         when(exampleRepository.countByReviewId(review.getId())).thenReturn(4_999L);
         var responses = service.saveExamples(review.getId(), List.of(request, createExternalExampleRequest("https://example.com")),
-                "authorization");
+                "user", review.getVersion());
 
         assertThat(responses).hasSize(2);
         assertThat(responses.getFirst().id()).isEqualTo(existing.getId());
@@ -89,10 +90,22 @@ class ExampleServiceTest {
 
         var first = createExternalExampleRequest("https://example.com/first");
         var second = createExternalExampleRequest("https://example.com/second");
-        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(first, second), "authorization"))
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(first, second), "user", review.getVersion()))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("līdz 5000");
 
         verify(exampleRepository).save(any());
+    }
+
+    @Test
+    void bulkCorpusSaveRejectsAnEditorAfterTheAssigneeLocksTheReview() {
+        review.setAssignee("reviewer");
+        review.setEditingLocked(true);
+        var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
+                "vārds", "Piemērs", null, null, null, null, null);
+
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), "user", review.getVersion()))
+                .isInstanceOf(ConflictException.class);
+        verify(exampleRepository, never()).save(any());
     }
 
     @Test
@@ -126,14 +139,14 @@ class ExampleServiceTest {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "lemt", "Viņi lemj.", "https://korpuss.lv", null, null, 5, 100);
 
-        assertThatThrownBy(() -> service.saveExample(review.getId(), request, null))
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), null, null))
                 .isInstanceOf(ConflictException.class).hasMessage("Piemēra izcēluma robežas nav derīgas.");
         verify(exampleRepository, never()).save(any());
     }
 
     @Test
     void cannotDeleteAnExampleOutsideTheReview() {
-        assertThatThrownBy(() -> service.deleteExample(review.getId(), UUID.randomUUID()))
+        assertThatThrownBy(() -> service.deleteExample(review.getId(), UUID.randomUUID(), "editor"))
                 .isInstanceOf(NotFoundException.class);
 
         verify(exampleRepository, never()).delete(any());
@@ -142,14 +155,17 @@ class ExampleServiceTest {
     @Test
     void rejectsUnsafeSourceUrlsAndInconsistentCorpusMetadata() {
         for (String url : new String[]{"javascript:alert(1)", "https://", "bad url", "file:///tmp/example"}) {
-            assertThatThrownBy(() -> service.saveExample(review.getId(), createExternalExampleRequest(url), null)).isInstanceOf(ConflictException.class);
+            assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(createExternalExampleRequest(url)), null, null))
+                    .isInstanceOf(ConflictException.class);
         }
-        assertThat(service.saveExample(review.getId(), createExternalExampleRequest("https://example.com"), null).source()).isEqualTo(ExampleSource.EXTERNAL);
-        assertThatThrownBy(() -> service.saveExample(review.getId(), new SaveExampleRequest(
-                ExampleSource.CORPUS, null, null, "vārds", "citāts", "https://example.com", null, null, null, null), null))
+        var savedExamples = service.saveExamples(review.getId(),
+                List.of(createExternalExampleRequest("https://example.com")), null, null);
+        assertThat(savedExamples.getFirst().source()).isEqualTo(ExampleSource.EXTERNAL);
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(new SaveExampleRequest(
+                ExampleSource.CORPUS, null, null, "vārds", "citāts", "https://example.com", null, null, null, null)), null, null))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.saveExample(review.getId(), new SaveExampleRequest(
-                ExampleSource.EXTERNAL, Corpus.LVK2022, null, "vārds", "citāts", "https://example.com", null, null, null, null), null))
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(new SaveExampleRequest(
+                ExampleSource.EXTERNAL, Corpus.LVK2022, null, "vārds", "citāts", "https://example.com", null, null, null, null)), null, null))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -163,8 +179,8 @@ class ExampleServiceTest {
         when(exampleRepository.findByReviewIdAndCorpusAndTokenNumber(review.getId(), Corpus.LVK2022, 123L))
                 .thenReturn(Optional.of(existing));
 
-        assertThat(service.saveExample(review.getId(), existingRequest, null).id()).isEqualTo(existing.getId());
-        assertThat(service.saveExample(review.getId(), otherRequest, null).id()).isNotEqualTo(existing.getId());
+        assertThat(service.saveExamples(review.getId(), List.of(existingRequest), null, null).getFirst().id()).isEqualTo(existing.getId());
+        assertThat(service.saveExamples(review.getId(), List.of(otherRequest), null, null).getFirst().id()).isNotEqualTo(existing.getId());
         verify(exampleRepository).save(any());
     }
 
@@ -175,7 +191,7 @@ class ExampleServiceTest {
         when(senseRepository.findByIdAndReviewId(dictionarySense.getId(), review.getId()))
                 .thenReturn(Optional.of(dictionarySense));
 
-        service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(dictionarySense.getId(), true));
+        service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(dictionarySense.getId(), true), "editor");
 
         assertThat(example.getSense()).isSameAs(dictionarySense);
         assertThat(example.isApproved()).isTrue();
@@ -187,14 +203,14 @@ class ExampleServiceTest {
         Sense sense = new Sense(review.getId());
         when(senseRepository.findByIdAndReviewId(sense.getId(), review.getId())).thenReturn(Optional.of(sense));
 
-        assertThatThrownBy(() -> service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(null, true)))
+        assertThatThrownBy(() -> service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(null, true), "editor"))
                 .isInstanceOf(ConflictException.class);
-        service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(sense.getId(), true));
+        service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(sense.getId(), true), "editor");
         assertThat(example.isApproved()).isTrue();
         assertThat(sense.isApproved()).isFalse();
-        assertThatThrownBy(() -> service.deleteExample(review.getId(), example.getId())).isInstanceOf(ConflictException.class);
-        service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(sense.getId(), false));
-        service.deleteExample(review.getId(), example.getId());
+        assertThatThrownBy(() -> service.deleteExample(review.getId(), example.getId(), "editor")).isInstanceOf(ConflictException.class);
+        service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(sense.getId(), false), "editor");
+        service.deleteExample(review.getId(), example.getId(), "editor");
         verify(exampleRepository).delete(example);
     }
 
@@ -203,7 +219,7 @@ class ExampleServiceTest {
         Example example = savedExternalExample();
         var foreignSense = new UpdateExampleRequest(UUID.randomUUID(), false);
 
-        assertThatThrownBy(() -> service.updateExample(review.getId(), example.getId(), foreignSense))
+        assertThatThrownBy(() -> service.updateExample(review.getId(), example.getId(), foreignSense, "editor"))
                 .isInstanceOf(NotFoundException.class);
         assertThat(example.getSense()).isNull();
     }

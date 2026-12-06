@@ -41,7 +41,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     String QUEUE_FILTERS = """
             WHERE (:status IS NULL OR review.status = :status)
               AND review.type IN :types
-              AND (:assignee IS NULL OR review.lastStatusChangedBy = :assignee)
+              AND (:assignee IS NULL OR review.assignee = :assignee)
               AND (:query = ''
                    OR LOWER(review.reviewedTerm) LIKE CONCAT('%', LOWER(:query), '%')
                    OR EXISTS (
@@ -83,10 +83,10 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             Pageable pageable);
 
     @Query("""
-            SELECT DISTINCT review.lastStatusChangedBy
+            SELECT DISTINCT review.assignee
             FROM Review review
-            WHERE review.lastStatusChangedBy IS NOT NULL
-            ORDER BY review.lastStatusChangedBy
+            WHERE review.assignee IS NOT NULL
+            ORDER BY review.assignee
             """)
     List<String> findAssignees();
 }

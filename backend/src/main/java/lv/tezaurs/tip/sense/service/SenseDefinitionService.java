@@ -16,9 +16,7 @@ import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.sense.entity.Sense;
@@ -29,15 +27,15 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 @Slf4j
 public class SenseDefinitionService {
-    private final ReviewRepository reviewRepository;
     private final ExampleRepository exampleRepository;
     private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
     private final SenseService senseService;
+    private final ReviewEditService reviewEdits;
 
-    public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request) {
-        Review review = requireEditableReview(reviewId);
+    public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String authorization) {
+        Review review = reviewEdits.requireCanRunSenseModel(reviewId, authorization);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(reviewId);
         Sense targetSense = savedSenses.stream()
                 .filter(sense -> sense.getId().equals(senseId))
@@ -68,7 +66,7 @@ public class SenseDefinitionService {
             throw new SenseModelException(new IllegalArgumentException("Definition is blank or exceeds 10000 characters"));
         }
 
-        return senseService.saveGeneratedDefinition(reviewId, review.getMatchedEntryId(), senseId, definition.trim());
+        return senseService.saveGeneratedDefinition(reviewId, review.getMatchedEntryId(), senseId, definition.trim(), authorization);
     }
 
     private DefinitionResponseFromModel defineWithCommercialModel(String modelId, String lemma,
@@ -115,16 +113,4 @@ public class SenseDefinitionService {
         return example.getSense() != null && example.getSense().getId().equals(senseId);
     }
 
-    private Review requireEditableReview(UUID reviewId) {
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new NotFoundException("Perēklis “" + reviewId + "” netika atrasts."));
-        if (review.getStatus() != ReviewStatus.IN_PROGRESS) {
-            throw new ConflictException("Izmaiņas iespējamas tikai stāvoklī “Apstrādē”.");
-        }
-        if (review.getType() == ReviewType.UNKNOWN) {
-            throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
-        }
-
-        return review;
-    }
 }

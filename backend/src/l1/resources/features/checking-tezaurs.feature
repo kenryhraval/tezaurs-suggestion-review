@@ -15,8 +15,8 @@ Feature: Checking Tēzaurs
 
   Scenario Outline: A new sense is drafted next to the existing senses of the entry
     Given the table "review.reviews" contains:
-      | id         | public_id | reviewed_term | status      | type  | matched_entry_id | meaning_already_exists | stage          |
-      | <reviewId> | review001 | lemt          | IN_PROGRESS | SENSE | <legacyEntryId>  | false                  | CHECKING_USAGE |
+      | id         | public_id | reviewed_term | status      | type  | matched_entry_id | meaning_already_exists | stage          | assignee  |
+      | <reviewId> | review001 | lemt          | IN_PROGRESS | SENSE | <legacyEntryId>  | false                  | CHECKING_USAGE | redaktors  |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | 1                    | <reviewId> |
@@ -42,8 +42,8 @@ Feature: Checking Tēzaurs
 
   Scenario Outline: A sense that Tēzaurs already has is marked as existing
     Given the table "review.reviews" contains:
-      | id         | public_id | reviewed_term | status      | type    |
-      | <reviewId> | review001 | lemt          | IN_PROGRESS | UNKNOWN |
+      | id         | public_id | reviewed_term | status      | type    | assignee  |
+      | <reviewId> | review001 | lemt          | IN_PROGRESS | UNKNOWN | redaktors  |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | 1                    | <reviewId> |
@@ -54,7 +54,7 @@ Feature: Checking Tēzaurs
     Then the response status is 200
     And the response contains:
       """
-      {"status": "ALREADY_EXISTS", "type": "SENSE", "matchedEntryId": <legacyEntryId>}
+      {"status": "ALREADY_EXISTS", "type": "SENSE", "matchedEntryId": <legacyEntryId>, "assignee": null, "lastStatusChangedBy": "redaktors"}
       """
 
     Examples:
@@ -63,8 +63,8 @@ Feature: Checking Tēzaurs
 
   Scenario Outline: Confirming that a new word is used starts an entry draft with the next homonym number
     Given the table "review.reviews" contains:
-      | id         | public_id | reviewed_term | status      | type  | stage          |
-      | <reviewId> | review001 | <term>        | IN_PROGRESS | ENTRY | CHECKING_USAGE |
+      | id         | public_id | reviewed_term | status      | type  | stage          | assignee  |
+      | <reviewId> | review001 | <term>        | IN_PROGRESS | ENTRY | CHECKING_USAGE | redaktors  |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | <suggestionId>       | <reviewId> |
@@ -86,8 +86,8 @@ Feature: Checking Tēzaurs
 
   Scenario Outline: A word whose usage cannot be confirmed waits for more data
     Given the table "review.reviews" contains:
-      | id         | public_id | reviewed_term | status      | type  | stage          |
-      | <reviewId> | review002 | jaunvārds     | IN_PROGRESS | ENTRY | CHECKING_USAGE |
+      | id         | public_id | reviewed_term | status      | type  | stage          | assignee  |
+      | <reviewId> | review002 | jaunvārds     | IN_PROGRESS | ENTRY | CHECKING_USAGE | redaktors  |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | 2                    | <reviewId> |
@@ -98,7 +98,7 @@ Feature: Checking Tēzaurs
     Then the response status is 200
     And the response contains:
       """
-      {"status": "INSUFFICIENT_DATA", "usageDecision": "NOT_CONFIRMED", "usageDecidedBy": "redaktors"}
+      {"status": "INSUFFICIENT_DATA", "usageDecision": "NOT_CONFIRMED"}
       """
     And GET "/api/reviews/<reviewId>/entry" returns 204
 

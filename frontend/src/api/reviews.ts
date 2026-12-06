@@ -48,6 +48,14 @@ export async function listAssignees(signal?: AbortSignal): Promise<string[]> {
   return response.json()
 }
 
+export async function changeReviewLock(reviewId: string, locked: boolean): Promise<Review> {
+  const response = await request(`/api/reviews/${reviewId}/lock`, {
+    method: 'POST',
+    body: JSON.stringify({ locked }),
+  })
+  return response.json()
+}
+
 export async function getReviewByPublicId(publicId: string, signal?: AbortSignal): Promise<Review> {
   const response = await request(`/api/reviews/by-public-id/${publicId}`, { signal })
   return response.json()

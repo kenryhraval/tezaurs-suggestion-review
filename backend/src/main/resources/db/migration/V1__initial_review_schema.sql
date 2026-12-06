@@ -5,6 +5,8 @@ CREATE TABLE reviews (
     reviewed_term TEXT NOT NULL,
     status VARCHAR(32) NOT NULL,
     last_status_changed_by VARCHAR(255) CHECK (btrim(last_status_changed_by) <> ''),
+    assignee VARCHAR(255) CHECK (btrim(assignee) <> ''),
+    editing_locked BOOLEAN NOT NULL DEFAULT FALSE CHECK (NOT editing_locked OR (assignee IS NOT NULL AND status = 'IN_PROGRESS')),
     type VARCHAR(16) NOT NULL,
     matched_entry_id INTEGER,
     meaning_already_exists BOOLEAN,
@@ -13,8 +15,6 @@ CREATE TABLE reviews (
     usage_decision VARCHAR(32)
         CHECK (usage_decision IN ('USED', 'NOT_CONFIRMED', 'INVENTED')),
     usage_note TEXT,
-    usage_decided_by VARCHAR(255),
-    usage_decided_at TIMESTAMPTZ,
     version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,

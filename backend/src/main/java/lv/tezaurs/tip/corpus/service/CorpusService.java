@@ -19,11 +19,8 @@ import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.CorpusUnavailableException;
-import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.util.CorpusTextFormatter;
 import lv.tezaurs.tip.common.util.ExampleSourceFormatter;
 import lv.tezaurs.tip.corpus.dto.Corpus;
@@ -33,6 +30,7 @@ import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.service.ExampleService;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.core.JacksonException;
@@ -48,12 +46,14 @@ public class CorpusService {
     private static final String CASE_INSENSITIVE_PREFIX = "(?i)";
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final JsonMapper json = JsonMapper.builder().build();
-
-    private final ReviewRepository reviewRepository;
+    private final ReviewEditService reviewEdits;
     private final ExampleService exampleService;
 
     public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
-        long reviewVersion = requireEditableReview(reviewId).getVersion();
+        Review review = reviewEdits.getReview(reviewId);
+        reviewEdits.requireCanEditExamples(review, authorization);
+        // Reject the save if the review changes while we fetch corpus results without holding its row lock.
+        long reviewVersion = review.getVersion();
 
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
         Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());
@@ -66,16 +66,6 @@ public class CorpusService {
         }
 
         exampleService.saveExamples(reviewId, examplesToSave, authorization, reviewVersion);
-    }
-
-    private Review requireEditableReview(UUID reviewId) {
-        Review review = reviewRepository.findById(reviewId)
-                .orElseThrow(() -> new NotFoundException("Perēklis “" + reviewId + "” netika atrasts."));
-
-        if (review.getStatus() != ReviewStatus.IN_PROGRESS) {
-            throw new ConflictException("Izmaiņas iespējamas tikai stāvoklī “Apstrādē”.");
-        }
-        return review;
     }
 
     private List<SaveExampleRequest> fetchAllUnselectedExamples(SelectCorpusExamplesRequest request,

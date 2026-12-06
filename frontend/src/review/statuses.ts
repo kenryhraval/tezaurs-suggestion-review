@@ -17,23 +17,3 @@ export const reviewStatusLabels: Record<ReviewStatus, string> = {
   INSUFFICIENT_DATA: 'Trūkst datu',
   NEEDS_EXPERT: 'Vajag ekspertu',
 }
-
-export const reviewStatusTransitions: Record<ReviewStatus, ReviewStatus[]> = {
-  NEW: ['READY_FOR_REVIEW', 'IN_PROGRESS', 'GARBAGE'],
-  READY_FOR_REVIEW: ['IN_PROGRESS', 'COMPLETED', 'GARBAGE'],
-  GARBAGE: ['READY_FOR_REVIEW'],
-  IN_PROGRESS: [
-    'INVENTED',
-    'ALREADY_EXISTS',
-    'INSUFFICIENT_DATA',
-    'NEEDS_EXPERT',
-    'COMPLETED',
-    'READY_FOR_REVIEW',
-    'GARBAGE',
-  ],
-  INVENTED: ['IN_PROGRESS', 'GARBAGE'],
-  ALREADY_EXISTS: ['IN_PROGRESS'],
-  INSUFFICIENT_DATA: ['IN_PROGRESS', 'GARBAGE'],
-  NEEDS_EXPERT: ['IN_PROGRESS'],
-  COMPLETED: [],
-}

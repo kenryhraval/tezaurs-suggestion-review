@@ -25,12 +25,15 @@ public class CurrentUserService {
             String credentials = new String(
                     Base64.getDecoder().decode(authorization.substring(BASIC_PREFIX.length()).trim()),
                     StandardCharsets.ISO_8859_1);
+
             int separator = credentials.indexOf(':');
             if (separator <= 0) {
                 return Optional.empty();
             }
+
             String username = credentials.substring(0, separator);
             return username.isBlank() ? Optional.empty() : Optional.of(username);
+
         } catch (IllegalArgumentException exception) {
             return Optional.empty();
         }

@@ -1,8 +1,10 @@
 import type { Review } from '../api/types'
 
-export function getReviewWorkflow(review: Review) {
+export function getReviewWorkflow(review: Review, username: string | null) {
   const status = review.status
-  const editable = status === 'IN_PROGRESS'
+  const lockedForCurrentUser = review.editingLocked && review.assignee !== username
+  const editable = status === 'IN_PROGRESS' && !lockedForCurrentUser
+  const canDecide = status === 'IN_PROGRESS' && username !== null && review.assignee === username
   const intakeOnly = status === 'NEW' || status === 'GARBAGE' || status === 'READY_FOR_REVIEW'
   const showWork = !intakeOnly
   const checkingTezaurs = review.stage === 'CHECKING_TEZAURS'
@@ -12,9 +14,8 @@ export function getReviewWorkflow(review: Review) {
   return {
     status,
     editable,
-    intake: {
-      readOnly: status === 'COMPLETED' || status === 'ALREADY_EXISTS',
-    },
+    canDecide,
+    lockedForCurrentUser,
     tezaurs: {
       visible: showWork,
     },
@@ -30,7 +31,8 @@ export function getReviewWorkflow(review: Review) {
       complete: status === 'NEEDS_EXPERT' || status === 'COMPLETED',
     },
     completion: {
-      visible: editable && drafting,
+      visible: drafting && (review.availableStatusActions.includes('COMPLETED')
+        || review.availableStatusActions.includes('NEEDS_EXPERT')),
     },
   }
 }

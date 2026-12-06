@@ -13,6 +13,7 @@ import lv.tezaurs.tip.review.dto.ReviewPageResponse;
 import lv.tezaurs.tip.review.dto.ReviewResponse;
 import lv.tezaurs.tip.review.dto.ReviewSort;
 import lv.tezaurs.tip.review.dto.DuplicateReviewCandidateResponse;
+import lv.tezaurs.tip.review.dto.UpdateReviewLockRequest;
 import lv.tezaurs.tip.review.dto.UpdateReviewTitleRequest;
 import lv.tezaurs.tip.review.dto.UpdateReviewTypeRequest;
 import lv.tezaurs.tip.review.dto.UpdateStatusRequest;
@@ -55,20 +56,33 @@ public class ReviewController {
     }
 
     @GetMapping("/{reviewId}")
-    ReviewResponse findById(@PathVariable UUID reviewId) {
-        return service.findById(reviewId);
+    ReviewResponse findById(
+            @PathVariable UUID reviewId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return service.findById(reviewId, authorization);
     }
 
     @GetMapping("/by-public-id/{publicId}")
-    ReviewResponse findByPublicId(@PathVariable @Pattern(regexp = "[a-z0-9]{6,}") String publicId) {
-        return service.findByPublicId(publicId);
+    ReviewResponse findByPublicId(
+            @PathVariable @Pattern(regexp = "[a-z0-9]{6,}") String publicId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return service.findByPublicId(publicId, authorization);
     }
 
     @PostMapping("/{reviewId}/status")
     ReviewResponse changeStatus(
-            @PathVariable UUID reviewId, @Valid @RequestBody UpdateStatusRequest request,
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody UpdateStatusRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.changeStatus(reviewId, request, authorization);
+    }
+
+    @PostMapping("/{reviewId}/lock")
+    ReviewResponse changeLock(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody UpdateReviewLockRequest request,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        return service.changeLock(reviewId, request.locked(), authorization);
     }
 
     @GetMapping("/duplicate-candidates")
@@ -79,31 +93,41 @@ public class ReviewController {
     }
 
     @PostMapping("/{reviewId}/merge")
-    ReviewResponse mergeIntoReview(@PathVariable UUID reviewId,
-            @Valid @RequestBody @NotEmpty List<@NotNull UUID> sourceReviewIds) {
-        return service.mergeIntoReview(reviewId, sourceReviewIds);
+    ReviewResponse mergeIntoReview(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody @NotEmpty List<@NotNull UUID> sourceReviewIds,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return service.mergeIntoReview(reviewId, sourceReviewIds, authorization);
     }
 
     @PostMapping("/{reviewId}/term-correction")
-    ReviewResponse updateTitle(@PathVariable UUID reviewId,
-            @Valid @RequestBody UpdateReviewTitleRequest request) {
-        return service.updateTitle(reviewId, request);
+    ReviewResponse updateTitle(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody UpdateReviewTitleRequest request,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return service.updateTitle(reviewId, request, authorization);
     }
 
     @DeleteMapping("/{reviewId}/suggestions/{suggestionId}")
-    ReviewResponse moveSuggestionToNewReview(@PathVariable UUID reviewId, @PathVariable Integer suggestionId) {
-        return service.moveSuggestionToNewReview(reviewId, suggestionId);
+    ReviewResponse moveSuggestionToNewReview(
+            @PathVariable UUID reviewId,
+            @PathVariable Integer suggestionId,
+            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+        return service.moveSuggestionToNewReview(reviewId, suggestionId, authorization);
     }
 
     @PostMapping("/{reviewId}/type")
-    ReviewResponse changeType(@PathVariable UUID reviewId,
-                              @Valid @RequestBody UpdateReviewTypeRequest request,
-                              @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+    ReviewResponse changeType(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody UpdateReviewTypeRequest request,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.changeType(reviewId, request, authorization);
     }
 
     @PostMapping("/{reviewId}/usage/decision")
-    ReviewResponse recordUsageDecision(@PathVariable UUID reviewId, @Valid @RequestBody UsageDecisionRequest request,
+    ReviewResponse recordUsageDecision(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody UsageDecisionRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.recordUsageDecision(reviewId, request, authorization);
     }

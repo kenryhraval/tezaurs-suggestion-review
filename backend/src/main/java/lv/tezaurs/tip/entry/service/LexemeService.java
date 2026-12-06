@@ -5,10 +5,6 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.entity.ReviewStage;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.dto.EntryResponse;
@@ -17,6 +13,7 @@ import lv.tezaurs.tip.entry.entity.Entry;
 import lv.tezaurs.tip.entry.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.repository.LexemeRepository;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.tezaurs.repository.TezaursLexemeRoleRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursParadigmRepository;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
@@ -28,14 +25,15 @@ import org.springframework.transaction.annotation.Transactional;
 public class LexemeService {
     private final EntryRepository entryRepository;
     private final LexemeRepository lexemeRepository;
-    private final ReviewRepository reviewRepository;
     private final TezaursLexemeRoleRepository lexemeRoleRepository;
     private final TezaursParadigmRepository paradigmRepository;
     private final TezaursFlagService flagService;
+    private final ReviewEditService reviewEdits;
 
     @Transactional
-    public EntryResponse.LexemeResponse create(UUID reviewId, SaveLexemeRequest request) {
-        Review review = requireEditableReview(reviewId);
+    public EntryResponse.LexemeResponse create(UUID reviewId, SaveLexemeRequest request, String authorization) {
+        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        reviewEdits.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
 
         validate(request);
@@ -59,8 +57,9 @@ public class LexemeService {
 
     @Transactional
     public EntryResponse.LexemeResponse update(
-            UUID reviewId, UUID lexemeId, SaveLexemeRequest request) {
-        Review review = requireEditableReview(reviewId);
+            UUID reviewId, UUID lexemeId, SaveLexemeRequest request, String authorization) {
+        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        reviewEdits.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
         Lexeme lexeme = requireLexeme(entry.getId(), lexemeId);
 
@@ -82,8 +81,9 @@ public class LexemeService {
     }
 
     @Transactional
-    public void delete(UUID reviewId, UUID lexemeId) {
-        Review review = requireEditableReview(reviewId);
+    public void delete(UUID reviewId, UUID lexemeId, String authorization) {
+        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        reviewEdits.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
         Lexeme lexeme = requireLexeme(entry.getId(), lexemeId);
 
@@ -116,20 +116,6 @@ public class LexemeService {
         if (request.paradigmId() != null && !paradigmRepository.existsById(request.paradigmId())) {
             throw new ConflictException("Izvēlētā locīšanas paradigma nav pieejama.");
         }
-    }
-
-    private Review requireEditableReview(UUID id) {
-        Review review = reviewRepository.findById(id)
-                .orElseThrow(() -> new NotFoundException("Perēklis “" + id + "” netika atrasts."));
-
-        if (review.getStatus() != ReviewStatus.IN_PROGRESS
-                || review.getType() != ReviewType.ENTRY
-                || review.getStage() != ReviewStage.DRAFTING) {
-            throw new ConflictException(
-                    "Jauna šķirkļa melnrakstu var labot tikai stāvoklī “Apstrādē”, kad vārda lietojums ir apstiprināts.");
-        }
-
-        return review;
     }
 
     private Entry requireEntry(Review review) {

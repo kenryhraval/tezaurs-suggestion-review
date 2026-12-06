@@ -9,6 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
+import lv.tezaurs.tip.auth.service.CurrentUserService;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
@@ -26,6 +27,7 @@ import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
+import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
@@ -40,8 +42,10 @@ class SenseDefinitionServiceTest {
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final SenseService senses = mock(SenseService.class);
-    private final SenseDefinitionService definitions = new SenseDefinitionService(reviews, examples, model, tezaursModel, senseRepository, senses);
-    private final Review review = new Review("vārds", "editor", "review01");
+    private final CurrentUserService currentUserService = spy(new CurrentUserService());
+    private final SenseDefinitionService definitions = new SenseDefinitionService(examples, model, tezaursModel, senseRepository, senses,
+                    new ReviewEditService(reviews, currentUserService));
+    private final Review review = new Review("vārds", ReviewStatus.NEW, "review01");
     private final Sense target = createSense("Jauna nozīme", null);
     private final Sense other = createSense("Cita nozīme", null);
     private final Sense dictionarySense = createSense("Esošā nozīme", 7);
@@ -49,6 +53,7 @@ class SenseDefinitionServiceTest {
 
     @BeforeEach
     void setUpReview() {
+        when(currentUserService.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review.setStatus(ReviewStatus.IN_PROGRESS);
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
@@ -65,14 +70,14 @@ class SenseDefinitionServiceTest {
         when(examples.findForReview(review.getId())).thenReturn(List.of(selected, unapproved, dictionaryExample));
         when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel(" Jaunais skaidrojums "));
 
-        definitions.generateSenseDefinition(review.getId(), target.getId(), request);
+        definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor");
 
         var targetInput = new DefinitionRequestForModel.Sense(target.getGloss(), List.of(selected.getCitation()));
         var context = List.of(
                 new DefinitionRequestForModel.Sense(other.getGloss(), List.of()),
                 new DefinitionRequestForModel.Sense(dictionarySense.getGloss(), List.of("«Vārds» ir lietots citā nozīmē.")));
         verify(model).define(null, new DefinitionRequestForModel("vārds", targetInput, context));
-        verify(senses).saveGeneratedDefinition(review.getId(), 100, target.getId(), "Jaunais skaidrojums");
+        verify(senses).saveGeneratedDefinition(review.getId(), 100, target.getId(), "Jaunais skaidrojums", "editor");
     }
 
     @Test
@@ -86,7 +91,7 @@ class SenseDefinitionServiceTest {
         when(tezaursModel.define(eq(modelId), any())).thenReturn(new DefinitionResponseFromModel("Skaidrojums"));
 
         definitions.generateSenseDefinition(review.getId(), target.getId(),
-                new GenerateDefinitionRequest(modelId));
+                new GenerateDefinitionRequest(modelId), "editor");
 
         var input = ArgumentCaptor.forClass(SenseRequestForModel.class);
         verify(tezaursModel).define(eq(modelId), input.capture());
@@ -102,38 +107,38 @@ class SenseDefinitionServiceTest {
                 .thenReturn(new DefinitionResponseFromModel(" "), new DefinitionResponseFromModel("a".repeat(10001)));
 
         for (int attempt = 0; attempt < 2; attempt++) {
-            assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
+            assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
                     .isInstanceOf(SenseModelException.class);
         }
-        verify(senses, never()).saveGeneratedDefinition(any(), any(), any(), any());
+        verify(senses, never()).saveGeneratedDefinition(any(), any(), any(), any(), any());
     }
 
     @Test
     void requiresAnApprovedExampleOfTheRequestedSense() {
         when(examples.findForReview(review.getId())).thenReturn(List.of(createExample(other, "Vārds tekstā.", true)));
 
-        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(model, tezaursModel);
     }
 
     @Test
     void rejectsAnUnknownSenseBeforeCallingAModel() {
-        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), UUID.randomUUID(), request))
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), UUID.randomUUID(), request, "editor"))
                 .isInstanceOf(NotFoundException.class);
         verifyNoInteractions(examples, model, tezaursModel);
     }
 
     @Test
     void requiresAnEditableReview() {
-        assertThatThrownBy(() -> definitions.generateSenseDefinition(UUID.randomUUID(), target.getId(), request))
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(UUID.randomUUID(), target.getId(), request, "editor"))
                 .isInstanceOf(NotFoundException.class);
         review.setType(ReviewType.UNKNOWN);
-        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
                 .isInstanceOf(ConflictException.class);
         review.setType(ReviewType.SENSE);
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
-        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request))
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(model, tezaursModel);
     }

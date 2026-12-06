@@ -46,6 +46,12 @@ public class Review {
     @Setter
     private String lastStatusChangedBy;
 
+    @Setter
+    private String assignee;
+
+    @Setter
+    private boolean editingLocked;
+
     @Enumerated(EnumType.STRING)
     @Column(nullable = false, length = 16)
     @Setter
@@ -72,14 +78,6 @@ public class Review {
     @Setter
     private String usageNote;
 
-    @Column(name = "usage_decided_by")
-    @Setter
-    private String usageDecidedBy;
-
-    @Column(name = "usage_decided_at")
-    @Setter
-    private Instant usageDecidedAt;
-
     @Version
     @Column(nullable = false)
     private long version;
@@ -95,14 +93,6 @@ public class Review {
     @OneToMany(mappedBy = "review", fetch = FetchType.LAZY)
     @BatchSize(size = 100)
     private List<ReviewSuggestion> suggestions = new ArrayList<>();
-
-    public Review(String submittedTerm, String username, String publicId) {
-        this(submittedTerm, ReviewStatus.NEW, publicId);
-        if (username == null || username.isBlank()) {
-            throw new IllegalArgumentException("A status author is required");
-        }
-        this.lastStatusChangedBy = username;
-    }
 
     public Review(String submittedTerm, ReviewStatus initialStatus, String publicId) {
         this.id = UUID.randomUUID();
