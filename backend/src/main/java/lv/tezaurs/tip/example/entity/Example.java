@@ -12,17 +12,19 @@ import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.UUID;
 import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import lombok.Setter;
-import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.corpus.dto.Corpus;
-import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.sense.entity.Sense;
 
 @Entity
 @Table(name = "examples", schema = "review")
 @Getter
+@Builder
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @NoArgsConstructor(access = AccessLevel.PROTECTED)
 public class Example {
     @Id
@@ -32,6 +34,7 @@ public class Example {
 
     @ManyToOne(fetch = FetchType.LAZY)
     @JoinColumn(name = "sense_id")
+    @Setter
     private Sense sense;
 
     @Column(nullable = false)
@@ -69,45 +72,8 @@ public class Example {
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 
-    public Example(UUID reviewId, SaveExampleRequest request, String username) {
-        id = UUID.randomUUID();
-        this.reviewId = reviewId;
-        source = request.source();
-        corpus = request.corpus();
-        tokenNumber = request.tokenNumber();
-        query = request.query().trim();
-        citation = request.citation().trim();
-        matchStart = request.matchStart();
-        matchEnd = request.matchEnd();
-        url = source == ExampleSource.EXTERNAL ? request.url().trim() : null;
-        reference = request.reference();
-        note = request.note();
-        createdBy = username;
-        createdAt = Instant.now();
-    }
-
-    public void reassignTo(Sense targetSense) {
-        if (targetSense != null && !reviewId.equals(targetSense.getReviewId())) {
-            throw new ConflictException("Piemēram un nozīmei jāpieder vienam perēklim.");
-        }
-        setModelNoise(null, null);
-        if (sense == targetSense) {
-            return;
-        }
-
-        if (sense != null) {
-            sense.getExamples().remove(this);
-        }
-        sense = targetSense;
-        approved = false;
-        if (targetSense != null && !targetSense.getExamples().contains(this)) {
-            targetSense.getExamples().add(this);
-        }
-    }
-
     public void setModelNoise(String code, String reason) {
         modelNoiseCode = code;
         modelNoiseReason = reason;
     }
-
 }

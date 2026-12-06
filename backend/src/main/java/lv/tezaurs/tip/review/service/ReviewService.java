@@ -328,7 +328,7 @@ public class ReviewService {
             }
             return;
         }
-        if (!currentStatus.canTransitionTo(newStatus)) {
+        if (!reviewEdits.canTransitionStatus(currentStatus, newStatus)) {
             throw new ConflictException("Izvēlētā darbība nav atļauta pašreizējā stāvoklī.");
         }
         if (newStatus == ReviewStatus.ALREADY_EXISTS) {

@@ -28,6 +28,7 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
@@ -148,9 +149,9 @@ class SenseDefinitionServiceTest {
     }
 
     private Example createExample(Sense sense, String citation, boolean approved) {
-        Example example = new Example(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
+        Example example = ExampleService.createExample(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
                 "vārds", citation, "https://example.com", null, null, null, null), "editor");
-        example.reassignTo(sense);
+        ExampleService.assignToSense(example, sense);
         example.setApproved(approved);
         return example;
     }

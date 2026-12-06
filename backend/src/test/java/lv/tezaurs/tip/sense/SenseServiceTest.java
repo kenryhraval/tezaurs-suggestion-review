@@ -22,6 +22,7 @@ import lv.tezaurs.tip.review.entity.ReviewSuggestion;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.UnassignedExamples;
@@ -123,7 +124,7 @@ class SenseServiceTest {
         Sense sense = addSavedSense("Meaning", false, null);
         sense.setFlags(Map.of("Lietojums", List.of("Sarunvaloda")));
         Example example = createExternalExample();
-        example.reassignTo(sense);
+        ExampleService.assignToSense(example, sense);
 
         var edited = service.update(review.getId(), sense.getId(), createSenseRequest("Edited", null, true), "editor");
 
@@ -205,7 +206,7 @@ class SenseServiceTest {
     void clusteringCannotMoveAnExampleApprovedWhileTheModelWasRunning() {
         Sense sense = addSavedSense("Human meaning", true, null);
         Example example = createExternalExample();
-        example.reassignTo(sense);
+        ExampleService.assignToSense(example, sense);
         example.setApproved(true);
         when(examples.findForReview(review.getId())).thenReturn(List.of(example));
 
@@ -220,7 +221,7 @@ class SenseServiceTest {
     void clusteringValidatesAllExamplesBeforeMovingAnyAndRejectsOtherEntryBranches() {
         Sense original = addSavedSense("Original", true, null);
         Example example = createExternalExample();
-        example.reassignTo(original);
+        ExampleService.assignToSense(example, original);
         when(examples.findForReview(review.getId())).thenReturn(List.of(example));
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
@@ -275,10 +276,10 @@ class SenseServiceTest {
         Sense child = addSavedSense("Child wording", true, null);
         child.setParentSenseId(source.getId());
         Example moved = createExternalExample();
-        moved.reassignTo(source);
+        ExampleService.assignToSense(moved, source);
         moved.setApproved(true);
         Example retained = createExternalExample();
-        retained.reassignTo(target);
+        ExampleService.assignToSense(retained, target);
         retained.setApproved(true);
 
         var merged = service.merge(review.getId(), source.getId(), target.getId(), "editor");
@@ -331,7 +332,7 @@ class SenseServiceTest {
     void deletingASenseReleasesExamplesButDoesNotDeleteThem() {
         Sense sense = addSavedSense("Meaning", false, null);
         Example example = createExternalExample();
-        example.reassignTo(sense);
+        ExampleService.assignToSense(example, sense);
         example.setApproved(true);
         service.delete(review.getId(), sense.getId(), "editor");
         assertThat(example.getSense()).isNull();
@@ -375,7 +376,7 @@ class SenseServiceTest {
     }
 
     private Example createExternalExample() {
-        return new Example(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
+        return ExampleService.createExample(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
                 "vārds", "Example", "https://example.com", null, null, null, null), "reviewer");
     }
 

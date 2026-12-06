@@ -70,7 +70,7 @@ class ExampleServiceTest {
     void batchSavingReusesExistingOccurrencesAndKeepsSourceMetadata() {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "vārds", "Piemērs", "https://korpuss.lv/search", "Avots", null, null, null);
-        Example existing = new Example(review.getId(), request, "editor");
+        Example existing = ExampleService.createExample(review.getId(), request, "editor");
         when(exampleRepository.findByReviewIdAndCorpusAndTokenNumber(review.getId(), Corpus.LVK2022, 123L))
                 .thenReturn(Optional.of(existing));
         when(exampleRepository.countByReviewId(review.getId())).thenReturn(4_999L);
@@ -113,7 +113,7 @@ class ExampleServiceTest {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "vārds", "<p>Pirmais.</p><p>Otrais &amp; trešais.</p>",
                 "https://korpuss.lv", null, null, null, null);
-        Example saved = new Example(review.getId(), request, "reviewer");
+        Example saved = ExampleService.createExample(review.getId(), request, "reviewer");
         givenSavedExample(saved);
 
         assertThat(getFirstExamplePage()).singleElement().satisfies(response ->
@@ -126,7 +126,7 @@ class ExampleServiceTest {
     void preservesTheExactCorpusMatchWhenReloadingSavedExamples() {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "lemt", "Viņi lemj šodien.", "https://korpuss.lv", null, null, 5, 9);
-        Example saved = new Example(review.getId(), request, "reviewer");
+        Example saved = ExampleService.createExample(review.getId(), request, "reviewer");
         givenSavedExample(saved);
 
         assertThat(getFirstExamplePage()).singleElement().satisfies(response -> {
@@ -175,7 +175,7 @@ class ExampleServiceTest {
                 "vārds", "Tas pats teikums.", "https://example.com", null, null, null, null);
         var otherRequest = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 456L,
                 "vārds", "Tas pats teikums.", "https://example.com", null, null, null, null);
-        var existing = new Example(review.getId(), existingRequest, "editor");
+        var existing = ExampleService.createExample(review.getId(), existingRequest, "editor");
         when(exampleRepository.findByReviewIdAndCorpusAndTokenNumber(review.getId(), Corpus.LVK2022, 123L))
                 .thenReturn(Optional.of(existing));
 
@@ -225,7 +225,7 @@ class ExampleServiceTest {
     }
 
     private Example savedExternalExample() {
-        var example = new Example(review.getId(), createExternalExampleRequest("https://example.com"), "editor");
+        var example = ExampleService.createExample(review.getId(), createExternalExampleRequest("https://example.com"), "editor");
         when(exampleRepository.findByIdAndReviewId(example.getId(), review.getId())).thenReturn(Optional.of(example));
         return example;
     }

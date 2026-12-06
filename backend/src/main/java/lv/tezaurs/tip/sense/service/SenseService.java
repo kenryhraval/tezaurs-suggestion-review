@@ -16,6 +16,7 @@ import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -106,7 +107,7 @@ public class SenseService {
             throw new ConflictException("Pirms pamatnozīmes dzēšanas pārvietojiet vai dzēsiet tās apakšnozīmes.");
         }
 
-        List.copyOf(sense.getExamples()).forEach(example -> example.reassignTo(null));
+        List.copyOf(sense.getExamples()).forEach(example -> ExampleService.assignToSense(example, null));
         senseRepository.delete(sense);
     }
 
@@ -138,7 +139,7 @@ public class SenseService {
         for (Sense child : children) {
             child.setParentSenseId(targetSenseId);
         }
-        List.copyOf(source.getExamples()).forEach(example -> example.reassignTo(target));
+        List.copyOf(source.getExamples()).forEach(example -> ExampleService.assignToSense(example, target));
         senseRepository.delete(source);
 
         return SenseResponse.from(target);
@@ -235,7 +236,7 @@ public class SenseService {
             }
 
             for (UUID exampleId : cluster.exampleIds()) {
-                examplesById.get(exampleId).reassignTo(targetSense);
+                ExampleService.assignToSense(examplesById.get(exampleId), targetSense);
             }
         }
 

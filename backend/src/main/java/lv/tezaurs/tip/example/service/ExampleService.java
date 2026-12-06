@@ -1,6 +1,7 @@
 package lv.tezaurs.tip.example.service;
 
 import java.net.URI;
+import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
@@ -165,7 +166,7 @@ public class ExampleService {
                 throw new ConflictException("Perēklim var pievienot līdz " + MAX_EXAMPLES_PER_REVIEW + " piemēriem.");
             }
 
-            Example savedExample = exampleRepository.save(new Example(reviewId, request, username));
+            Example savedExample = exampleRepository.save(createExample(reviewId, request, username));
             savedExamples.add(ExampleResponse.from(savedExample));
             savedExampleCount++;
         }
@@ -209,9 +210,49 @@ public class ExampleService {
             throw new ConflictException("Pirms piemēra apstiprināšanas piesaistiet to nozīmei.");
         }
 
-        example.reassignTo(target);
+        assignToSense(example, target);
         example.setApproved(request.approved());
         return ExampleResponse.from(example);
+    }
+
+    public static Example createExample(UUID reviewId, SaveExampleRequest request, String username) {
+        return Example.builder()
+                .id(UUID.randomUUID())
+                .reviewId(reviewId)
+                .source(request.source())
+                .corpus(request.corpus())
+                .tokenNumber(request.tokenNumber())
+                .query(request.query().trim())
+                .citation(request.citation().trim())
+                .matchStart(request.matchStart())
+                .matchEnd(request.matchEnd())
+                .url(request.source() == ExampleSource.EXTERNAL ? request.url().trim() : null)
+                .reference(request.reference())
+                .note(request.note())
+                .createdBy(username)
+                .createdAt(Instant.now())
+                .build();
+    }
+
+    public static void assignToSense(Example example, Sense target) {
+        if (target != null && !example.getReviewId().equals(target.getReviewId())) {
+            throw new ConflictException("Piemēram un nozīmei jāpieder vienam perēklim.");
+        }
+
+        example.setModelNoise(null, null);
+        Sense previous = example.getSense();
+        if (previous == target) {
+            return;
+        }
+
+        if (previous != null) {
+            previous.getExamples().remove(example);
+        }
+        example.setSense(target);
+        example.setApproved(false);
+        if (target != null && !target.getExamples().contains(example)) {
+            target.getExamples().add(example);
+        }
     }
 
     @Transactional(readOnly = true)

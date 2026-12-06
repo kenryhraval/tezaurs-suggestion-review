@@ -6,13 +6,13 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import java.util.UUID;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.entity.Sense;
-import lv.tezaurs.tip.example.entity.ExampleSource;
 import org.junit.jupiter.api.Test;
 
 class ExampleTest {
     private Example createExternalExample(UUID reviewId, String citation) {
-        return new Example(reviewId, new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
+        return ExampleService.createExample(reviewId, new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
                 "vārds", citation, "https://example.com", null, null, null, null), "editor");
     }
 
@@ -24,9 +24,9 @@ class ExampleTest {
         Example second = createExternalExample(reviewId, "Otrais piemērs");
         assertThat(first.getSense()).isNull();
 
-        first.reassignTo(sense);
-        second.reassignTo(sense);
-        first.reassignTo(sense);
+        ExampleService.assignToSense(first, sense);
+        ExampleService.assignToSense(second, sense);
+        ExampleService.assignToSense(first, sense);
 
         assertThat(sense.getExamples()).containsExactly(first, second);
         assertThat(first.getSense()).isSameAs(sense);
@@ -41,8 +41,8 @@ class ExampleTest {
         Example example = createExternalExample(reviewId, "Piemērs");
         firstSense.setApproved(true);
         secondSense.setApproved(true);
-        example.reassignTo(firstSense);
-        example.reassignTo(secondSense);
+        ExampleService.assignToSense(example, firstSense);
+        ExampleService.assignToSense(example, secondSense);
 
         assertThat(example.getSense()).isSameAs(secondSense);
         assertThat(firstSense.getExamples()).isEmpty();
@@ -54,15 +54,15 @@ class ExampleTest {
         UUID reviewId = UUID.randomUUID();
         Sense sense = new Sense(reviewId);
         Example example = createExternalExample(reviewId, "Piemērs");
-        example.reassignTo(sense);
+        ExampleService.assignToSense(example, sense);
 
-        example.reassignTo(null);
+        ExampleService.assignToSense(example, null);
 
         assertThat(sense.getExamples()).isEmpty();
         assertThat(example.getSense()).isNull();
         assertThat(example.getCitation()).isEqualTo("Piemērs");
         Sense nextSense = new Sense(reviewId);
-        example.reassignTo(nextSense);
+        ExampleService.assignToSense(example, nextSense);
         assertThat(example.getSense()).isSameAs(nextSense);
     }
 
@@ -71,7 +71,7 @@ class ExampleTest {
         Sense sense = new Sense(UUID.randomUUID());
         Example example = createExternalExample(UUID.randomUUID(), "Piemērs");
 
-        assertThatThrownBy(() -> example.reassignTo(sense)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> ExampleService.assignToSense(example, sense)).isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isNull();
         assertThat(sense.getExamples()).isEmpty();
     }

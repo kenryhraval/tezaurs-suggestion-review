@@ -25,6 +25,7 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.ClusterSensesRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -106,12 +107,12 @@ class SenseClusteringServiceTest {
     @Test
     void prioritizesUnassignedExamplesAndSkipsApprovedOnes() {
         var assignedExample = example("Vārds ar nozīmi.");
-        assignedExample.reassignTo(existingSense);
+        ExampleService.assignToSense(assignedExample, existingSense);
         var noiseExample = example("Vārds bez konteksta.");
         noiseExample.setModelNoise("UNK", "Nepietiek konteksta.");
         var unassignedExample = example("Vārds teikumā.");
         var approvedExample = example("Apstiprināts vārds teikumā.");
-        approvedExample.reassignTo(existingSense);
+        ExampleService.assignToSense(approvedExample, existingSense);
         approvedExample.setApproved(true);
 
         when(examples.findForReview(review.getId()))
@@ -181,7 +182,7 @@ class SenseClusteringServiceTest {
     }
 
     private Example example(String citation) {
-        return new Example(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
+        return ExampleService.createExample(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
                 "vārds", citation, "https://example.com", null, null, null, null), "editor");
     }
 

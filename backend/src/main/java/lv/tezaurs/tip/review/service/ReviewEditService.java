@@ -2,6 +2,7 @@ package lv.tezaurs.tip.review.service;
 
 import java.util.Arrays;
 import java.util.List;
+import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.auth.service.CurrentUserService;
@@ -95,7 +96,7 @@ public class ReviewEditService {
         }
 
         return Arrays.stream(ReviewStatus.values())
-                .filter(nextStatus -> status.canTransitionTo(nextStatus) && canChangeStatus(review, nextStatus, username))
+                .filter(nextStatus -> canTransitionStatus(status, nextStatus) && canChangeStatus(review, nextStatus, username))
                 .toList();
     }
 
@@ -119,6 +120,22 @@ public class ReviewEditService {
         String username = currentUser.requireUsername(authorization);
         requireCanEditExamplesAndSenses(review, username);
         return review;
+    }
+
+    boolean canTransitionStatus(ReviewStatus current, ReviewStatus target) {
+        return transitions(current).contains(target);
+    }
+
+    private Set<ReviewStatus> transitions(ReviewStatus current) {
+        return switch (current) {
+            case NEW -> Set.of(ReviewStatus.READY_FOR_REVIEW, ReviewStatus.IN_PROGRESS, ReviewStatus.GARBAGE);
+            case READY_FOR_REVIEW -> Set.of(ReviewStatus.IN_PROGRESS, ReviewStatus.GARBAGE);
+            case GARBAGE -> Set.of(ReviewStatus.READY_FOR_REVIEW);
+            case IN_PROGRESS -> Set.of(ReviewStatus.INVENTED, ReviewStatus.ALREADY_EXISTS, ReviewStatus.INSUFFICIENT_DATA,
+                    ReviewStatus.NEEDS_EXPERT, ReviewStatus.COMPLETED, ReviewStatus.READY_FOR_REVIEW, ReviewStatus.GARBAGE);
+            case INVENTED, INSUFFICIENT_DATA, NEEDS_EXPERT, ALREADY_EXISTS -> Set.of(ReviewStatus.IN_PROGRESS);
+            case COMPLETED -> Set.of();
+        };
     }
 
     private boolean canChangeStatus(Review review, ReviewStatus nextStatus, String username) {
