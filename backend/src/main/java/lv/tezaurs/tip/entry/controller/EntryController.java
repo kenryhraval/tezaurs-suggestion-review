@@ -32,7 +32,7 @@ public class EntryController {
     EntryResponse update(
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveEntryRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.update(reviewId, request, authorization);
     }
 }

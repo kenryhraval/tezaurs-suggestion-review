@@ -71,7 +71,7 @@ public class ExampleController {
     ExampleResponse saveExample(
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveExampleRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return exampleService.saveExamples(reviewId, List.of(request), authorization, null).getFirst();
     }
 
@@ -80,7 +80,7 @@ public class ExampleController {
             @PathVariable UUID reviewId,
             @PathVariable UUID exampleId,
             @Valid @RequestBody UpdateExampleRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return exampleService.updateExample(reviewId, exampleId, request, authorization);
     }
 
@@ -89,7 +89,7 @@ public class ExampleController {
     void deleteExample(
             @PathVariable UUID reviewId,
             @PathVariable UUID exampleId,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         exampleService.deleteExample(reviewId, exampleId, authorization);
     }
 
@@ -99,7 +99,7 @@ public class ExampleController {
             @PathVariable UUID reviewId,
             @RequestParam(required = false) Corpus corpus,
             @RequestParam(required = false) ExampleSource source,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) throws ServletRequestBindingException {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) throws ServletRequestBindingException {
         boolean corpusSelected = corpus != null && source == null;
         boolean externalSelected = corpus == null && source == ExampleSource.EXTERNAL;
         if (!corpusSelected && !externalSelected) {
@@ -114,7 +114,7 @@ public class ExampleController {
     void selectCorpusExamples(
             @PathVariable UUID reviewId,
             @Valid @RequestBody SelectCorpusExamplesRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         corpusService.selectAndSaveCorpusExamples(reviewId, request, authorization);
     }
 }

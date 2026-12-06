@@ -28,7 +28,7 @@ public class LexemeController {
     LexemeResponse create(
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveLexemeRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.create(reviewId, request, authorization);
     }
 
@@ -37,7 +37,7 @@ public class LexemeController {
             @PathVariable UUID reviewId,
             @PathVariable UUID lexemeId,
             @Valid @RequestBody SaveLexemeRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.update(reviewId, lexemeId, request, authorization);
     }
 
@@ -46,7 +46,7 @@ public class LexemeController {
     void delete(
             @PathVariable UUID reviewId,
             @PathVariable UUID lexemeId,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         service.delete(reviewId, lexemeId, authorization);
     }
 }

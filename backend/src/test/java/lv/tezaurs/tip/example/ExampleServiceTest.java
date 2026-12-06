@@ -35,7 +35,7 @@ class ExampleServiceTest {
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
     private final ExampleService service = new ExampleService(exampleRepository, senseRepository,
-            new ReviewEditService(reviews, currentUserService));
+            new ReviewEditService(reviews, currentUserService), currentUserService);
     private Review review;
 
     @BeforeEach

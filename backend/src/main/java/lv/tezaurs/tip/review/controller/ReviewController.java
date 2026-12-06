@@ -9,6 +9,8 @@ import jakarta.validation.constraints.Pattern;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
+import lv.tezaurs.tip.review.dto.ReviewHistoryPageResponse;
 import lv.tezaurs.tip.review.dto.ReviewPageResponse;
 import lv.tezaurs.tip.review.dto.ReviewResponse;
 import lv.tezaurs.tip.review.dto.ReviewSort;
@@ -20,6 +22,7 @@ import lv.tezaurs.tip.review.dto.UpdateStatusRequest;
 import lv.tezaurs.tip.review.dto.UsageDecisionRequest;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
+import lv.tezaurs.tip.review.service.ReviewHistoryService;
 import lv.tezaurs.tip.review.service.ReviewService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.web.bind.annotation.DeleteMapping;
@@ -37,6 +40,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class ReviewController {
     private final ReviewService service;
+    private final ReviewHistoryService history;
 
     @GetMapping
     ReviewPageResponse list(
@@ -69,6 +73,11 @@ public class ReviewController {
         return service.findByPublicId(publicId, authorization);
     }
 
+    @GetMapping("/{reviewId}/history")
+    ReviewHistoryPageResponse getHistory(@PathVariable UUID reviewId, @RequestParam(required = false) @Min(1) Long before) {
+        return history.getHistory(reviewId, before);
+    }
+
     @PostMapping("/{reviewId}/status")
     ReviewResponse changeStatus(
             @PathVariable UUID reviewId,
@@ -96,7 +105,7 @@ public class ReviewController {
     ReviewResponse mergeIntoReview(
             @PathVariable UUID reviewId,
             @Valid @RequestBody @NotEmpty List<@NotNull UUID> sourceReviewIds,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.mergeIntoReview(reviewId, sourceReviewIds, authorization);
     }
 
@@ -104,7 +113,7 @@ public class ReviewController {
     ReviewResponse updateTitle(
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateReviewTitleRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.updateTitle(reviewId, request, authorization);
     }
 
@@ -112,7 +121,7 @@ public class ReviewController {
     ReviewResponse moveSuggestionToNewReview(
             @PathVariable UUID reviewId,
             @PathVariable Integer suggestionId,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.moveSuggestionToNewReview(reviewId, suggestionId, authorization);
     }
 
@@ -122,6 +131,14 @@ public class ReviewController {
             @Valid @RequestBody UpdateReviewTypeRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.changeType(reviewId, request, authorization);
+    }
+
+    @PostMapping("/{reviewId}/tezaurs-meaning")
+    ReviewResponse recordTezaursMeaningCheck(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody MeaningDecisionRequest request,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        return service.recordTezaursMeaningCheck(reviewId, request, authorization);
     }
 
     @PostMapping("/{reviewId}/usage/decision")

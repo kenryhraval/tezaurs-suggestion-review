@@ -11,6 +11,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
+import lv.tezaurs.tip.auth.service.CurrentUserService;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.corpus.dto.Corpus;
@@ -40,6 +41,7 @@ public class ExampleService {
     private final ExampleRepository exampleRepository;
     private final SenseRepository senseRepository;
     private final ReviewEditService reviewEdits;
+    private final CurrentUserService currentUser;
 
     @Transactional(readOnly = true)
     public SavedExamplePage getExamplesPage(UUID reviewId, ExampleSource source, Corpus corpus, String query,
@@ -140,8 +142,9 @@ public class ExampleService {
     public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String authorization,
             Long expectedReviewVersion) {
 
-        Review review = reviewEdits.getReviewForUpdate(reviewId);
-        String username = reviewEdits.requireCanEditExamples(review, authorization);
+        Review review = reviewEdits.lockRequiredReview(reviewId);
+        String username = currentUser.usernameFrom(authorization).orElse(null);
+        reviewEdits.requireCanEditExamplesAs(review, username);
 
         if (expectedReviewVersion != null && review.getVersion() != expectedReviewVersion) {
             throw new ConflictException("Perēklis ir mainījies. Atkārtojiet piemēru atlasi.");

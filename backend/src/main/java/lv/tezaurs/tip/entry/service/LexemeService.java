@@ -32,7 +32,7 @@ public class LexemeService {
 
     @Transactional
     public EntryResponse.LexemeResponse create(UUID reviewId, SaveLexemeRequest request, String authorization) {
-        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        Review review = reviewEdits.lockRequiredReview(reviewId);
         reviewEdits.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
 
@@ -58,7 +58,7 @@ public class LexemeService {
     @Transactional
     public EntryResponse.LexemeResponse update(
             UUID reviewId, UUID lexemeId, SaveLexemeRequest request, String authorization) {
-        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        Review review = reviewEdits.lockRequiredReview(reviewId);
         reviewEdits.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
         Lexeme lexeme = requireLexeme(entry.getId(), lexemeId);
@@ -82,7 +82,7 @@ public class LexemeService {
 
     @Transactional
     public void delete(UUID reviewId, UUID lexemeId, String authorization) {
-        Review review = reviewEdits.getReviewForUpdate(reviewId);
+        Review review = reviewEdits.lockRequiredReview(reviewId);
         reviewEdits.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
         Lexeme lexeme = requireLexeme(entry.getId(), lexemeId);

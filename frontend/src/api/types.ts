@@ -20,8 +20,11 @@ export type ReviewType = 'UNKNOWN' | 'ENTRY' | 'SENSE'
 export type SaveReviewType = {
   type: ReviewType
   matchedEntryId: number | null
-  meaningAlreadyExists?: boolean
-  resetWork?: boolean
+}
+
+export type SaveMeaningDecision = {
+  matchedEntryId: number
+  meaningAlreadyExists: boolean
 }
 
 export type ReviewListItem = {
@@ -47,6 +50,7 @@ export type Review = {
   publicId: string
   reviewedTerm: string
   status: ReviewStatus
+  canBeMergeSource: boolean
   availableStatusActions: ReviewStatus[]
   stage: ReviewStage
   lastStatusChangedBy: string | null
@@ -59,6 +63,29 @@ export type Review = {
   usageNote: string | null
   createdAt: string
   sources: ReviewSource[]
+}
+
+export type ReviewHistoryItem = {
+  id: number
+  changedBy: string
+  changedAt: string
+  previousStatus: ReviewStatus
+  newStatus: ReviewStatus
+  previousStage: ReviewStage
+  newStage: ReviewStage
+  previousType: ReviewType
+  newType: ReviewType
+  previousAssignee: string | null
+  newAssignee: string | null
+  mergedSuggestion: {
+    submittedTerm: string | null
+    submittedAt: string | null
+  } | null
+}
+
+export type ReviewHistoryPage = {
+  items: ReviewHistoryItem[]
+  nextBefore: number | null
 }
 
 export type ReviewSource = {
@@ -78,6 +105,7 @@ export type DuplicateReviewCandidate = {
   publicId: string
   reviewedTerm: string
   status: ReviewStatus
+  canBeMergeSource: boolean
   sourceCount: number
 }
 

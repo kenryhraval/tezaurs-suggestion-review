@@ -22,21 +22,24 @@ public class ReviewEditService {
     private final ReviewRepository reviews;
     private final CurrentUserService currentUser;
 
-    public Review getReview(UUID reviewId) {
+    public Review getRequiredReview(UUID reviewId) {
         return reviews.findById(reviewId).orElseThrow(() -> reviewNotFound(reviewId));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public Review getReviewForUpdate(UUID reviewId) {
+    public Review lockRequiredReview(UUID reviewId) {
         return reviews.findLockedById(reviewId).orElseThrow(() -> reviewNotFound(reviewId));
     }
 
-    public String requireEditLockAllowsChanges(Review review, String authorization) {
-        String username = currentUser.usernameFrom(authorization).orElse(null);
-        if (review.isEditingLocked() && !isAssignee(review, username)) {
-            throw new ConflictException("Perēkli var labot tikai redaktors, kurš to slēdzis.");
+    public boolean canBeMergeSource(ReviewStatus status) {
+        return status == ReviewStatus.NEW || status == ReviewStatus.READY_FOR_REVIEW || status == ReviewStatus.GARBAGE;
+    }
+
+    public void requireCanMergeIntoReview(Review review, String username) {
+        requireEditLockAllowsChanges(review, username);
+        if (review.getStatus() == ReviewStatus.COMPLETED) {
+            throw new ConflictException("Gatavam perēklim nevar pievienot citus perēkļus.");
         }
-        return username;
     }
 
     public void requireInProgress(Review review) {
@@ -46,24 +49,28 @@ public class ReviewEditService {
     }
 
     public void requireReviewWithKnownType(UUID reviewId) {
-        requireKnownType(getReview(reviewId));
+        requireKnownType(getRequiredReview(reviewId));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void lockReviewForExampleEdit(UUID reviewId, String authorization) {
-        requireCanEditExamples(getReviewForUpdate(reviewId), authorization);
+        requireCanEditExamples(lockRequiredReview(reviewId), authorization);
     }
 
-    public String requireCanEditExamples(Review review, String authorization) {
-        return requireCanEditExamplesAndSenses(review, authorization);
+    public void requireCanEditExamples(Review review, String authorization) {
+        requireCanEditExamplesAs(review, currentUser.usernameFrom(authorization).orElse(null));
+    }
+
+    public void requireCanEditExamplesAs(Review review, String username) {
+        requireCanEditExamplesAndSenses(review, username);
     }
 
     public void requireCanEditSenses(Review review, String authorization) {
-        requireCanEditExamplesAndSenses(review, authorization);
+        requireCanEditExamplesAndSenses(review, currentUser.usernameFrom(authorization).orElse(null));
     }
 
     public void requireCanEditEntry(Review review, String authorization) {
-        requireEditLockAllowsChanges(review, authorization);
+        requireEditLockAllowsChanges(review, currentUser.usernameFrom(authorization).orElse(null));
         if (!isInProgressAndDrafting(review) || review.getType() != ReviewType.ENTRY) {
             throw new ConflictException(
                     "Jauna šķirkļa melnrakstu var labot tikai stāvoklī “Apstrādē”, kad vārda lietojums ir apstiprināts.");
@@ -77,8 +84,7 @@ public class ReviewEditService {
         }
     }
 
-    public List<ReviewStatus> availableStatusActions(Review review, String authorization) {
-        String username = currentUser.usernameFrom(authorization).orElse(null);
+    public List<ReviewStatus> availableStatusActions(Review review, String username) {
         if (username == null) {
             return List.of();
         }
@@ -93,29 +99,25 @@ public class ReviewEditService {
                 .toList();
     }
 
-    public String requireCanChangeStatus(Review review, ReviewStatus nextStatus, String authorization) {
-        String username = currentUser.requireUsername(authorization);
+    public void requireCanEditStatus(Review review, ReviewStatus nextStatus, String username) {
         if (!canChangeStatus(review, nextStatus, username)) {
             throw new ConflictException(nextStatus == ReviewStatus.IN_PROGRESS
                     ? "Perēklis jau ir paņemts apstrādē."
                     : "Šo darbību var veikt tikai atbildīgais redaktors.");
         }
-        return username;
     }
 
-    public String requireActiveAssignee(Review review, String authorization) {
+    public void requireActiveAssignee(Review review, String username) {
         requireInProgress(review);
-        String username = currentUser.requireUsername(authorization);
         if (!isAssignee(review, username)) {
             throw new ConflictException("Šo darbību var veikt tikai atbildīgais redaktors.");
         }
-        return username;
     }
 
-    public Review requireCanRunSenseModel(UUID reviewId, String authorization) {
-        Review review = getReview(reviewId);
-        currentUser.requireUsername(authorization);
-        requireCanEditSenses(review, authorization);
+    public Review getReviewAndRequireSenseModelAccess(UUID reviewId, String authorization) {
+        Review review = getRequiredReview(reviewId);
+        String username = currentUser.requireUsername(authorization);
+        requireCanEditExamplesAndSenses(review, username);
         return review;
     }
 
@@ -125,15 +127,20 @@ public class ReviewEditService {
                 || (nextStatus == ReviewStatus.IN_PROGRESS && review.getAssignee() == null);
     }
 
+    public void requireEditLockAllowsChanges(Review review, String username) {
+        if (review.isEditingLocked() && !isAssignee(review, username)) {
+            throw new ConflictException("Perēkli var labot tikai redaktors, kurš to slēdzis.");
+        }
+    }
+
     private boolean isAssignee(Review review, String username) {
         return username != null && username.equals(review.getAssignee());
     }
 
-    private String requireCanEditExamplesAndSenses(Review review, String authorization) {
-        String username = requireEditLockAllowsChanges(review, authorization);
+    private void requireCanEditExamplesAndSenses(Review review, String username) {
+        requireEditLockAllowsChanges(review, username);
         requireInProgress(review);
         requireKnownType(review);
-        return username;
     }
 
     private void requireKnownType(Review review) {

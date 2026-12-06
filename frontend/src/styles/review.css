@@ -153,6 +153,37 @@
   font-size: .875rem;
 }
 
+.review-history {
+  margin-top: 16px;
+  padding-top: 12px;
+  border-top: 1px solid #e5e5e5;
+  font-size: .875rem;
+  overflow-wrap: anywhere;
+}
+
+.review-history summary {
+  cursor: pointer;
+  font-weight: 600;
+}
+
+.review-history-list,
+.review-history p {
+  margin: 8px 0;
+}
+
+.review-history-list {
+  list-style: none;
+  padding: 0 6px 0 0;
+  max-height: 45vh;
+  overflow-y: auto;
+}
+
+.review-history-list li + li {
+  margin-top: 8px;
+  padding-top: 8px;
+  border-top: 1px solid #e5e5e5;
+}
+
 .intake-choices {
   display: inline-grid;
   width: min(100%, 16rem);

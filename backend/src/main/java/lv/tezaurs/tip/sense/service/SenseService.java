@@ -38,7 +38,7 @@ public class SenseService {
 
     @Transactional(readOnly = true)
     public List<SenseResponse> findAllForReview(UUID reviewId) {
-        reviewEdits.getReview(reviewId);
+        reviewEdits.getRequiredReview(reviewId);
         List<Sense> senses = findSenses(reviewId);
 
         return senses.stream().map(SenseResponse::from).toList();
@@ -46,7 +46,7 @@ public class SenseService {
 
     @Transactional
     public void initializeDraftSenses(UUID reviewId, String authorization) {
-        Review review = requireEditableReview(reviewId, authorization);
+        Review review = lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         ensureExistingSenseReferences(review, senses);
         if (senses.stream().anyMatch(sense -> sense.getExistingSenseId() == null)) {
@@ -74,7 +74,7 @@ public class SenseService {
 
     @Transactional
     public SenseResponse create(UUID reviewId, SaveSenseRequest request, String authorization) {
-        Review review = requireEditableReview(reviewId, authorization);
+        Review review = lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = new Sense(reviewId);
         sense.setOrderNo(nextOrderNo(senses));
@@ -84,7 +84,7 @@ public class SenseService {
 
     @Transactional
     public SenseResponse update(UUID reviewId, UUID senseId, SaveSenseRequest request, String authorization) {
-        Review review = requireEditableReview(reviewId, authorization);
+        Review review = lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
@@ -96,7 +96,7 @@ public class SenseService {
 
     @Transactional
     public void delete(UUID reviewId, UUID senseId, String authorization) {
-        requireEditableReview(reviewId, authorization);
+        lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
@@ -112,7 +112,7 @@ public class SenseService {
 
     @Transactional
     public SenseResponse merge(UUID reviewId, UUID sourceSenseId, UUID targetSenseId, String authorization) {
-        requireEditableReview(reviewId, authorization);
+        lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense source = requireSense(sourceSenseId, senses);
         Sense target = requireSense(targetSenseId, senses);
@@ -193,7 +193,7 @@ public class SenseService {
     @Transactional
     public List<SenseResponse> applyClusteringResults(UUID reviewId, Integer expectedEntryId,
             List<SenseCluster> senseClusters, List<UnassignedExamples> unassignedExamples, String authorization) {
-        Review review = requireEditableReview(reviewId, authorization);
+        Review review = lockReviewForSenseEdit(reviewId, authorization);
         if (!Objects.equals(review.getMatchedEntryId(), expectedEntryId)) {
             throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet klasterēšanu.");
         }
@@ -260,7 +260,7 @@ public class SenseService {
 
     @Transactional
     public SenseResponse saveGeneratedDefinition(UUID reviewId, Integer expectedEntryId, UUID senseId, String definition, String authorization) {
-        Review review = requireEditableReview(reviewId, authorization);
+        Review review = lockReviewForSenseEdit(reviewId, authorization);
         if (!Objects.equals(review.getMatchedEntryId(), expectedEntryId)) {
             throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet skaidrojumu ģenerēšanu.");
         }
@@ -307,8 +307,8 @@ public class SenseService {
                 .orElseThrow(() -> new ConflictException("Nozīme nepieder šim perēklim."));
     }
 
-    private Review requireEditableReview(UUID reviewId, String authorization) {
-        Review review = reviewEdits.getReviewForUpdate(reviewId);
+    private Review lockReviewForSenseEdit(UUID reviewId, String authorization) {
+        Review review = reviewEdits.lockRequiredReview(reviewId);
         reviewEdits.requireCanEditSenses(review, authorization);
         return review;
     }

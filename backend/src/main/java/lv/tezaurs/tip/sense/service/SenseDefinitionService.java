@@ -35,7 +35,7 @@ public class SenseDefinitionService {
     private final ReviewEditService reviewEdits;
 
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String authorization) {
-        Review review = reviewEdits.requireCanRunSenseModel(reviewId, authorization);
+        Review review = reviewEdits.getReviewAndRequireSenseModelAccess(reviewId, authorization);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(reviewId);
         Sense targetSense = savedSenses.stream()
                 .filter(sense -> sense.getId().equals(senseId))

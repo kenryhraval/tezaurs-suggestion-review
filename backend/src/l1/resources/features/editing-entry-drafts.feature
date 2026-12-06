@@ -64,12 +64,12 @@ Feature: Editing entry drafts
       | 00000000-0000-0000-0000-000000000401 | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | true     | EXTERNAL | jaunvārds    | Te lietots jaunvārds. | https://example.lv |
     When I POST "/api/reviews/00000000-0000-0000-0000-000000000001/type" with:
       """
-      {"type": "SENSE", "matchedEntryId": 100, "resetWork": true}
+      {"type": "SENSE", "matchedEntryId": 100}
       """
     Then the response status is 200
     And the response contains:
       """
-      {"type": "SENSE", "matchedEntryId": 100, "stage": "CHECKING_USAGE", "usageDecision": null, "sources": [{"id": 1}]}
+      {"type": "SENSE", "matchedEntryId": 100, "stage": "CHECKING_TEZAURS", "meaningAlreadyExists": null, "usageDecision": null, "sources": [{"id": 1}]}
       """
     And GET "/api/reviews/00000000-0000-0000-0000-000000000001/entry" returns 204
     And GET "/api/reviews/00000000-0000-0000-0000-000000000001/senses" returns 200

@@ -1,6 +1,7 @@
 import { useState, type ReactNode } from 'react'
 import type { Review, TezaursEntryCandidate } from '../../api/types'
 import { reviewTypeLabels, reviewStatusLabels } from '../../review/statuses'
+import { ReviewHistory } from './ReviewHistory'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { EditButton } from '../shared/EditButton'
 import { TezaursEntryLink } from '../tezaurs/TezaursEntryLink'
@@ -8,6 +9,7 @@ import { TezaursEntryLink } from '../tezaurs/TezaursEntryLink'
 type Props = {
   review: Review
   matchedEntry: TezaursEntryCandidate | null
+  historyRevision: number
   username: string | null
   changingAssignment: boolean
   editable: boolean
@@ -17,7 +19,7 @@ type Props = {
 }
 
 export function ReviewSummary({
-  review, matchedEntry, username, changingAssignment, editable, onStatusChange, onTitleChange, onLockChange,
+  review, matchedEntry, historyRevision, username, changingAssignment, editable, onStatusChange, onTitleChange, onLockChange,
 }: Props) {
   const [assignmentError, setAssignmentError] = useState('')
   const [changingLock, setChangingLock] = useState(false)
@@ -154,6 +156,7 @@ export function ReviewSummary({
           {matchedEntry.heading} <TezaursEntryLink humanKey={matchedEntry.humanKey} />
         </div>}
       </div>}
+      <ReviewHistory review={review} revision={historyRevision} />
       {editingTitle && (
         <ConfirmationDialog
           title="Labot perēkļa nosaukumu"

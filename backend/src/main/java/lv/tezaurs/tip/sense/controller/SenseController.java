@@ -56,7 +56,7 @@ public class SenseController {
     SenseResponse create(
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveSenseRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.create(reviewId, request, authorization);
     }
 
@@ -65,7 +65,7 @@ public class SenseController {
             @PathVariable UUID reviewId,
             @PathVariable UUID senseId,
             @Valid @RequestBody SaveSenseRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.update(reviewId, senseId, request, authorization);
     }
 
@@ -74,7 +74,7 @@ public class SenseController {
             @PathVariable UUID reviewId,
             @PathVariable UUID senseId,
             @Valid @RequestBody MergeSenseRequest request,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.merge(reviewId, senseId, request.targetSenseId(), authorization);
     }
 
@@ -83,7 +83,7 @@ public class SenseController {
     void delete(
             @PathVariable UUID reviewId,
             @PathVariable UUID senseId,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         service.delete(reviewId, senseId, authorization);
     }
 

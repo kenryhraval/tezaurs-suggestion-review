@@ -5,6 +5,7 @@ import type {
   Review,
   ReviewSource,
   ReviewStatus,
+  SaveMeaningDecision,
   SaveReviewType,
   UsageDecision,
 } from '../../api/types'
@@ -33,6 +34,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   const [expandedSections, setExpandedSections] = useState<Partial<Record<ReviewSection, boolean>>>({})
   const [changingAssignment, setChangingAssignment] = useState(false)
   const [review, setReview] = useState(initialReview)
+  const [historyRevision, setHistoryRevision] = useState(0)
 
   const workflow = getReviewWorkflow(review, username)
   const data = useReviewData(review, workflow.research.visible)
@@ -94,7 +96,13 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   async function handleChangeReviewType(selection: SaveReviewType) {
     const updated = await reviewsApi.changeReviewType(review.id, selection)
     applyReviewUpdate(updated)
-    if (selection.resetWork) data.handleExamplesChanged()
+    if (updated.type !== review.type || updated.matchedEntryId !== review.matchedEntryId) {
+      data.handleExamplesChanged()
+    }
+  }
+
+  async function handleTezaursMeaningCheck(decision: SaveMeaningDecision) {
+    applyReviewUpdate(await reviewsApi.recordTezaursMeaningCheck(review.id, decision))
   }
 
   async function handleUsageDecision(decision: UsageDecision) {
@@ -110,6 +118,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
         review={review}
         username={username}
         matchedEntry={data.matchedEntry}
+        historyRevision={historyRevision}
         changingAssignment={changingAssignment}
         editable={workflow.editable}
         onStatusChange={handleAssignmentChange}
@@ -129,6 +138,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
           )}
           onMerge={workflow.lockedForCurrentUser ? undefined : async (sourceIds) => {
             applyReviewUpdate(await reviewsApi.mergeIntoReview(review.id, sourceIds))
+            setHistoryRevision((revision) => revision + 1)
           }}
           {...sectionExpansion('intake')}
         />
@@ -143,7 +153,8 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             entryLoading={data.matchedEntryLoading}
             readOnly={!workflow.canDecide}
             {...sectionExpansion('tezaurs')}
-            onSave={handleChangeReviewType}
+            onSaveSelection={handleChangeReviewType}
+            onSaveMeaningDecision={handleTezaursMeaningCheck}
           />
         )}
 

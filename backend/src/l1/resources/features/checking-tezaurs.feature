@@ -40,7 +40,7 @@ Feature: Checking Tēzaurs
       | reviewId                               | legacyEntryId | existingParentSenseId | existingChildSenseId | parentGloss     | childGloss            | newGloss         |
       | 00000000-0000-0000-0000-000000000001 | 100           | 300                   | 301                  | Pieņemt lēmumu. | Pieņemt lēmumu tiesā. | Izšķirt likteni. |
 
-  Scenario Outline: A sense that Tēzaurs already has is marked as existing
+  Scenario Outline: Selecting an existing Tēzaurs entry leaves its meaning to be checked
     Given the table "review.reviews" contains:
       | id         | public_id | reviewed_term | status      | type    | assignee  |
       | <reviewId> | review001 | lemt          | IN_PROGRESS | UNKNOWN | redaktors  |
@@ -49,7 +49,28 @@ Feature: Checking Tēzaurs
       | 1                    | <reviewId> |
     When I POST "/api/reviews/<reviewId>/type" with:
       """
-      {"type": "SENSE", "matchedEntryId": <legacyEntryId>, "meaningAlreadyExists": true}
+      {"type": "SENSE", "matchedEntryId": <legacyEntryId>}
+      """
+    Then the response status is 200
+    And the response contains:
+      """
+      {"stage": "CHECKING_TEZAURS", "type": "SENSE", "matchedEntryId": <legacyEntryId>, "meaningAlreadyExists": null}
+      """
+
+    Examples:
+      | reviewId                               | legacyEntryId |
+      | 00000000-0000-0000-0000-000000000001 | 100           |
+
+  Scenario Outline: A sense that Tēzaurs already has is marked as existing
+    Given the table "review.reviews" contains:
+      | id         | public_id | reviewed_term | status      | type  | matched_entry_id | stage            | assignee  |
+      | <reviewId> | review001 | lemt          | IN_PROGRESS | SENSE | <legacyEntryId>  | CHECKING_TEZAURS | redaktors |
+    And the table "review.review_suggestions" contains:
+      | source_suggestion_id | review_id  |
+      | 1                    | <reviewId> |
+    When I POST "/api/reviews/<reviewId>/tezaurs-meaning" with:
+      """
+      {"matchedEntryId": <legacyEntryId>, "meaningAlreadyExists": true}
       """
     Then the response status is 200
     And the response contains:

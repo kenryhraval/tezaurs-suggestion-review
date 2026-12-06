@@ -17,6 +17,7 @@ public record ReviewResponse(
         String publicId,
         String reviewedTerm,
         ReviewStatus status,
+        boolean canBeMergeSource,
         List<ReviewStatus> availableStatusActions,
         ReviewStage stage,
         String lastStatusChangedBy,
@@ -30,7 +31,7 @@ public record ReviewResponse(
         Instant createdAt,
         List<ReviewSuggestionResponse> sources) {
 
-    public static ReviewResponse from(Review review, List<ReviewStatus> availableStatusActions) {
+    public static ReviewResponse from(Review review, List<ReviewStatus> availableStatusActions, boolean canBeMergeSource) {
         List<ReviewSuggestionResponse> suggestions = review.getSuggestions().stream()
                 .sorted(Comparator.comparingInt(link -> link.getSourceSuggestion().getId()))
                 .map(ReviewSuggestionResponse::from)
@@ -41,6 +42,7 @@ public record ReviewResponse(
                 .publicId(review.getPublicId())
                 .reviewedTerm(review.getReviewedTerm())
                 .status(review.getStatus())
+                .canBeMergeSource(canBeMergeSource)
                 .availableStatusActions(availableStatusActions)
                 .stage(review.getStage())
                 .lastStatusChangedBy(review.getLastStatusChangedBy())

@@ -46,7 +46,7 @@ public class SenseClusteringService {
     }
 
     public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String authorization) {
-        Review review = reviewEdits.requireCanRunSenseModel(reviewId, authorization);
+        Review review = reviewEdits.getReviewAndRequireSenseModelAccess(reviewId, authorization);
         boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
 
         List<Example> savedExamples = exampleRepository.findForReview(reviewId);

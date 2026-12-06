@@ -9,10 +9,12 @@ public record DuplicateReviewCandidateResponse(
         String publicId,
         String reviewedTerm,
         ReviewStatus status,
+        boolean canBeMergeSource,
         long sourceCount) {
 
-    public static DuplicateReviewCandidateResponse from(Review review, long sourceCount) {
+    public static DuplicateReviewCandidateResponse from(Review review, boolean canBeMergeSource, long sourceCount) {
         return new DuplicateReviewCandidateResponse(
-                review.getId(), review.getPublicId(), review.getReviewedTerm(), review.getStatus(), sourceCount);
+                review.getId(), review.getPublicId(), review.getReviewedTerm(),
+                review.getStatus(), canBeMergeSource, sourceCount);
     }
 }

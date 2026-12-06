@@ -2,10 +2,12 @@ import { request } from './request'
 import type {
   DuplicateReviewCandidate,
   Review,
+  ReviewHistoryPage,
   ReviewPageResponse,
   ReviewSort,
   ReviewStatus,
   ReviewType,
+  SaveMeaningDecision,
   SaveReviewType,
   UsageDecision,
 } from './types'
@@ -61,6 +63,14 @@ export async function getReviewByPublicId(publicId: string, signal?: AbortSignal
   return response.json()
 }
 
+export async function getReviewHistory(
+  reviewId: string, before: number | null, signal?: AbortSignal,
+): Promise<ReviewHistoryPage> {
+  const page = before === null ? '' : `?before=${before}`
+  const response = await request(`/api/reviews/${reviewId}/history${page}`, { signal })
+  return response.json()
+}
+
 export async function getDuplicateReviewCandidates(
   query: string,
   excludedReviewId: string,
@@ -109,6 +119,14 @@ export async function changeReviewType(reviewId: string, selection: SaveReviewTy
   const response = await request(`/api/reviews/${reviewId}/type`, {
     method: 'POST',
     body: JSON.stringify(selection),
+  })
+  return response.json()
+}
+
+export async function recordTezaursMeaningCheck(reviewId: string, decision: SaveMeaningDecision): Promise<Review> {
+  const response = await request(`/api/reviews/${reviewId}/tezaurs-meaning`, {
+    method: 'POST',
+    body: JSON.stringify(decision),
   })
   return response.json()
 }

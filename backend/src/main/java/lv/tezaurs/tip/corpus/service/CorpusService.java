@@ -50,7 +50,7 @@ public class CorpusService {
     private final ExampleService exampleService;
 
     public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
-        Review review = reviewEdits.getReview(reviewId);
+        Review review = reviewEdits.getRequiredReview(reviewId);
         reviewEdits.requireCanEditExamples(review, authorization);
         // Reject the save if the review changes while we fetch corpus results without holding its row lock.
         long reviewVersion = review.getVersion();
