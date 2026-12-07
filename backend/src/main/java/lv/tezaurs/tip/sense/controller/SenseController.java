@@ -9,6 +9,7 @@ import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.example.dto.SavedExampleCounts;
 import lv.tezaurs.tip.example.dto.SavedExamplePage;
 import lv.tezaurs.tip.example.service.ExampleService;
+import lv.tezaurs.tip.review.service.ReviewService;
 import lv.tezaurs.tip.sense.dto.MergeSenseRequest;
 import lv.tezaurs.tip.sense.dto.MoveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
@@ -32,6 +33,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class SenseController {
     private final SenseService service;
     private final ExampleService exampleService;
+    private final ReviewService reviewService;
 
     @GetMapping
     List<SenseResponse> findAll(@PathVariable UUID reviewId) {
@@ -84,6 +86,14 @@ public class SenseController {
             @Valid @RequestBody MoveSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         return service.move(reviewId, senseId, request.adjacentSenseId(), authorization);
+    }
+
+    @PostMapping("/{senseId}/detach")
+    List<SenseResponse> moveToNewReview(
+            @PathVariable UUID reviewId,
+            @PathVariable UUID senseId,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        return reviewService.moveSenseToNewReview(reviewId, senseId, authorization);
     }
 
     @DeleteMapping("/{senseId}")

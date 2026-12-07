@@ -10,8 +10,12 @@ const submissionDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short' })
 const historyActions = new Intl.ListFormat('lv-LV')
 
 function describeChanges(item: ReviewHistoryItem) {
+  if (item.newTitle !== null) {
+    return `pārdēvēja perēkli no “${item.previousTitle}” uz “${item.newTitle}”`
+  }
+
   if (item.suggestionChange) {
-    const { action, submittedTerm, submittedAt, relatedReviewPublicId, relatedReviewTerm } = item.suggestionChange
+    const { action, submittedTerm, submittedAt, relatedReviewPublicId, relatedReviewTerm, senseGloss } = item.suggestionChange
     const term = submittedTerm ? ` “${submittedTerm}”` : ''
     const date = submittedAt ? ` (iesniegts ${submissionDate.format(new Date(submittedAt))})` : ''
 
@@ -23,9 +27,12 @@ function describeChanges(item: ReviewHistoryItem) {
       ? <Link to={reviewPath(relatedReviewPublicId)}>“{relatedReviewTerm}”</Link>
       : <>“{relatedReviewTerm}”</>
 
-    return action === 'DETACHED'
-      ? <>atdalīja ieteikumu{term}{date} uz perēkli {related}</>
-      : <>izveidoja no ieteikuma{term}{date}, kas atdalīts no {related}</>
+    switch (action) {
+      case 'DETACHED': return <>atdalīja ieteikumu{term}{date} uz {related}</>
+      case 'CREATED_FROM_DETACH': return <>izveidoja no ieteikuma{term}{date}, kas atdalīts no {related}</>
+      case 'SENSE_DETACHED': return <>atdalīja nozīmi “{senseGloss}” uz {related}</>
+      case 'CREATED_FROM_SENSE': return <>izveidoja no nozīmes “{senseGloss}”, kas atdalīta no {related}</>
+    }
   }
 
   if (item.newStatus === 'GARBAGE' && item.previousStatus !== 'GARBAGE') {

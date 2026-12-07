@@ -281,10 +281,10 @@ class ReviewServiceTest {
                     new UpdateReviewTypeRequest(type, entryId), username);
         }
 
-        private void saveUsageDecision(Review review, UsageDecision decision, String note, String username) {
+        private void saveUsageDecision(Review review, UsageDecision decision, String username) {
             stubReviewLookup(review);
             service.recordUsageDecision(review.getId(),
-                    new UsageDecisionRequest(decision, note), username);
+                    new UsageDecisionRequest(decision), username);
         }
 
         private void updateReviewTitle(Review review, String title) {
@@ -298,7 +298,7 @@ class ReviewServiceTest {
 
             changeReviewType(review, ReviewType.SENSE, 42, "reviewer");
 
-            assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.USED, null, "reviewer"))
+            assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.USED, "reviewer"))
                     .isInstanceOf(ConflictException.class);
             assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(99, true), "reviewer"))
                     .isInstanceOf(ConflictException.class);
@@ -379,7 +379,7 @@ class ReviewServiceTest {
         void closingAsAlreadyExistingStillRequiresAMatchingEntry() {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
-            saveUsageDecision(review, lv.tezaurs.tip.review.entity.UsageDecision.USED, null, "reviewer");
+            saveUsageDecision(review, lv.tezaurs.tip.review.entity.UsageDecision.USED, "reviewer");
 
             assertThatThrownBy(() -> changeReviewStatus(review, ReviewStatus.ALREADY_EXISTS, "reviewer"))
                     .isInstanceOf(ConflictException.class)
@@ -493,7 +493,7 @@ class ReviewServiceTest {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.SENSE, 42, "reviewer");
             service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, false), "reviewer");
-            saveUsageDecision(review, UsageDecision.USED, null, "reviewer");
+            saveUsageDecision(review, UsageDecision.USED, "reviewer");
 
             when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                     .thenReturn(List.of(createApprovedSense(review.getId())));
@@ -510,7 +510,7 @@ class ReviewServiceTest {
         void canStartOverAfterTrashingAReview() {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
-            saveUsageDecision(review, UsageDecision.USED, null, "reviewer");
+            saveUsageDecision(review, UsageDecision.USED, "reviewer");
 
             var trashed = service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.GARBAGE), "reviewer");
 
@@ -530,7 +530,7 @@ class ReviewServiceTest {
         void takingAnAlreadyActiveReviewKeepsTheUsageAnswer() {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
-            saveUsageDecision(review, UsageDecision.USED, null, "reviewer");
+            saveUsageDecision(review, UsageDecision.USED, "reviewer");
 
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "reviewer");
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "reviewer");
@@ -543,14 +543,14 @@ class ReviewServiceTest {
         void usageDecisionCanChangeOnlyAfterResumingAPausedReview(UsageDecision previousDecision) {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
-            saveUsageDecision(review, previousDecision, null, "reviewer");
+            saveUsageDecision(review, previousDecision, "reviewer");
 
-            assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.USED, null, "editor"))
+            assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.USED, "editor"))
                     .isInstanceOf(ConflictException.class);
             assertThat(review.getUsageDecision()).isEqualTo(previousDecision);
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "editor");
             assertThat(review.getUsageDecision()).isEqualTo(previousDecision);
-            saveUsageDecision(review, UsageDecision.USED, null, "editor");
+            saveUsageDecision(review, UsageDecision.USED, "editor");
 
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
             assertThat(review.getUsageDecision()).isEqualTo(UsageDecision.USED);
@@ -567,7 +567,7 @@ class ReviewServiceTest {
                     .isInstanceOf(ConflictException.class);
             assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, true), "editor"))
                     .isInstanceOf(ConflictException.class);
-            assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.INVENTED, null, "editor"))
+            assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.INVENTED, "editor"))
                     .isInstanceOf(ConflictException.class);
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
             assertThat(review.getAssignee()).isEqualTo("reviewer");
@@ -583,7 +583,7 @@ class ReviewServiceTest {
                     .isInstanceOf(ConflictException.class);
             assertThatThrownBy(() -> changeReviewType(review, ReviewType.SENSE, 42, "other"))
                     .isInstanceOf(ConflictException.class);
-            assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.USED, null, "other"))
+            assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.USED, "other"))
                     .isInstanceOf(ConflictException.class);
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
         }
@@ -597,14 +597,13 @@ class ReviewServiceTest {
             Review review = createInProgressReview();
             review.setType(ReviewType.ENTRY);
             review.setStage(ReviewStage.CHECKING_USAGE);
-            saveUsageDecision(review, decision, "Saved assessment", "reviewer");
+            saveUsageDecision(review, decision, "reviewer");
             review.setStatus(status);
             review.setAssignee(null);
 
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "editor");
 
             assertThat(review.getUsageDecision()).isEqualTo(decision);
-            assertThat(review.getUsageNote()).isEqualTo("Saved assessment");
         }
 
         private static Sense createApprovedSense(UUID reviewId) {
@@ -697,6 +696,15 @@ class ReviewServiceTest {
             verifyNoInteractions(entries, senses);
         }
 
+        @Test
+        void finishingSavesTheTrimmedCompletionNote() {
+            Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
+
+            service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.NEEDS_EXPERT, " Vajag pārbaudīt. "), "reviewer");
+
+            assertThat(review.getCompletionNote()).isEqualTo("Vajag pārbaudīt.");
+        }
+
         private void assertCompletionRejected(Review review, String message) {
             assertThatThrownBy(() -> service.changeStatus(review.getId(),
                     new UpdateStatusRequest(ReviewStatus.COMPLETED), "reviewer"))
@@ -753,11 +761,10 @@ class ReviewServiceTest {
         @ParameterizedTest
         @CsvSource({"USED, IN_PROGRESS", "NOT_CONFIRMED, INSUFFICIENT_DATA", "INVENTED, INVENTED"})
         void recordsTheUsageAssessment(UsageDecision decision, ReviewStatus status) {
-            service.recordUsageDecision(review.getId(), new UsageDecisionRequest(decision, "Editor note"), "editor");
+            service.recordUsageDecision(review.getId(), new UsageDecisionRequest(decision), "editor");
 
             assertThat(review.getStatus()).isEqualTo(status);
             assertThat(review.getUsageDecision()).isEqualTo(decision);
-            assertThat(review.getUsageNote()).isEqualTo("Editor note");
             if (decision == UsageDecision.USED) {
                 verify(entries).create(review.getId(), "editor");
             } else {
@@ -771,7 +778,7 @@ class ReviewServiceTest {
             review.setStatus(status);
 
             assertThatThrownBy(() -> service.recordUsageDecision(review.getId(),
-                    new UsageDecisionRequest(UsageDecision.USED, null), "editor"))
+                    new UsageDecisionRequest(UsageDecision.USED), "editor"))
                     .isInstanceOf(ConflictException.class);
             assertThat(review.getStatus()).isEqualTo(status);
             assertThat(review.getUsageDecision()).isNull();
@@ -784,7 +791,7 @@ class ReviewServiceTest {
             review.setMatchedEntryId(100);
 
             var result = service.recordUsageDecision(review.getId(),
-                    new UsageDecisionRequest(UsageDecision.USED, null), "editor");
+                    new UsageDecisionRequest(UsageDecision.USED), "editor");
 
             assertThat(result.stage()).isEqualTo(ReviewStage.DRAFTING);
             verifyNoInteractions(entries);

@@ -209,6 +209,19 @@ class SenseServiceTest {
     }
 
     @Test
+    void movingASenseToAnotherReviewTakesItsExamplesAndClosesTheGap() {
+        Sense moved = addSavedSense("Homonym", true, null);
+        Sense remaining = addSavedSense("Remaining", true, null);
+        UUID target = UUID.randomUUID();
+
+        assertThat(service.moveToReview(review.getId(), moved.getId(), target)).isEqualTo("Homonym");
+
+        assertThat(remaining.getOrderNo()).isEqualTo(1);
+        verify(examples).moveSenseExamplesToReview(moved.getId(), target);
+        verify(senses).moveToReview(moved.getId(), target);
+    }
+
+    @Test
     void savesClusteringResults() {
         Example assigned = createExternalExample();
         Example unassigned = createExternalExample();

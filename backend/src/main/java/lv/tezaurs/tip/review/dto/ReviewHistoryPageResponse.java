@@ -31,12 +31,14 @@ public record ReviewHistoryPageResponse(List<Item> items, Long nextBefore) {
             ReviewType newType,
             String previousAssignee,
             String newAssignee,
+            String previousTitle,
+            String newTitle,
             SuggestionChange suggestionChange) {
 
         static Item from(ReviewHistory history) {
             SuggestionChange suggestion = history.getSuggestionAction() == null ? null : new SuggestionChange(
                     history.getSuggestionAction(), history.getSuggestionTerm(), history.getSuggestionSubmittedAt(),
-                    history.getRelatedReviewPublicId(), history.getRelatedReviewTerm());
+                    history.getRelatedReviewPublicId(), history.getRelatedReviewTerm(), history.getSenseGloss());
 
             return Item.builder()
                     .id(history.getId())
@@ -50,6 +52,8 @@ public record ReviewHistoryPageResponse(List<Item> items, Long nextBefore) {
                     .newType(history.getNewType())
                     .previousAssignee(history.getPreviousAssignee())
                     .newAssignee(history.getNewAssignee())
+                    .previousTitle(history.getPreviousTitle())
+                    .newTitle(history.getNewTitle())
                     .suggestionChange(suggestion)
                     .build();
         }
@@ -60,6 +64,7 @@ public record ReviewHistoryPageResponse(List<Item> items, Long nextBefore) {
             String submittedTerm,
             Instant submittedAt,
             String relatedReviewPublicId,
-            String relatedReviewTerm) {
+            String relatedReviewTerm,
+            String senseGloss) {
     }
 }

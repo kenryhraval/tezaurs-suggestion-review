@@ -2,6 +2,7 @@ import type { Sense, SenseOrigin } from '../../api/types'
 import chevronDown from '../../assets/icons/chevron-down.svg'
 import eyeIcon from '../../assets/icons/eye.svg'
 import eyeOffIcon from '../../assets/icons/eye-off.svg'
+import unlinkIcon from '../../assets/icons/unlink.svg'
 import { Icon } from '../shared/Icon'
 import { TezaursGloss } from '../tezaurs/TezaursGloss'
 
@@ -25,11 +26,11 @@ type Props = {
   onOpen: () => void
   onMove: (adjacent: Sense) => void
   onToggleApproval: () => void
+  onDetach: () => void
 }
 
-// One sense: order arrows (approved new senses), its gloss with labels, and the show-in-draft toggle.
 export function SenseRow({ sense, number, exampleCount, approvedExampleCount, editable, disabled, previous, next,
-  onOpen, onMove, onToggleApproval }: Props) {
+  onOpen, onMove, onToggleApproval, onDetach }: Props) {
   const existing = sense.existingSenseId !== null
   const canEdit = editable && !existing
   const origin = sense.origin ? originLabels[sense.origin] : null
@@ -61,6 +62,17 @@ export function SenseRow({ sense, number, exampleCount, approvedExampleCount, ed
         </span>}
       </span>
     </button>
+    {!existing && <button
+      type="button"
+      className="sense-detach icon-button"
+      aria-haspopup="dialog"
+      disabled={!editable || disabled}
+      title="Atdalīt uz jaunu perēkli"
+      aria-label="Atdalīt uz jaunu perēkli"
+      onClick={onDetach}
+    >
+      <Icon src={unlinkIcon} />
+    </button>}
     {!existing && <button
       type="button"
       className="sense-visibility icon-button"

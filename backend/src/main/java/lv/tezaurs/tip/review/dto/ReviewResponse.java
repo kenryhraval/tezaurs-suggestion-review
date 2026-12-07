@@ -26,7 +26,7 @@ public record ReviewResponse(
         Integer matchedEntryId,
         Boolean meaningAlreadyExists,
         UsageDecision usageDecision,
-        String usageNote,
+        String completionNote,
         Instant createdAt,
         List<ReviewSuggestionResponse> sources) {
 
@@ -50,7 +50,7 @@ public record ReviewResponse(
                 .matchedEntryId(review.getMatchedEntryId())
                 .meaningAlreadyExists(review.getMeaningAlreadyExists())
                 .usageDecision(review.getUsageDecision())
-                .usageNote(review.getUsageNote())
+                .completionNote(review.getCompletionNote())
                 .createdAt(review.getCreatedAt())
                 .sources(suggestions)
                 .build();

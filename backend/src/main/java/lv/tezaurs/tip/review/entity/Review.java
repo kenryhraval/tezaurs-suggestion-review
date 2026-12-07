@@ -70,9 +70,9 @@ public class Review {
     @Setter
     private UsageDecision usageDecision;
 
-    @Column(name = "usage_note", columnDefinition = "text")
+    @Column(name = "completion_note", columnDefinition = "text")
     @Setter
-    private String usageNote;
+    private String completionNote;
 
     @Version
     @Column(nullable = false)

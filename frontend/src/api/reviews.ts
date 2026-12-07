@@ -82,13 +82,15 @@ export async function getDuplicateReviewCandidates(
   return response.json()
 }
 
+// completionNote is saved only when finishing the review
 export async function changeReviewStatus(
   id: string,
   status: ReviewStatus,
+  completionNote?: string,
 ): Promise<Review> {
   const response = await request(`/api/reviews/${id}/status`, {
     method: 'POST',
-    body: JSON.stringify({ status }),
+    body: JSON.stringify({ status, completionNote }),
   })
   return response.json()
 }

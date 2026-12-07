@@ -74,7 +74,7 @@ export function ExampleClustering({ reviewId, disabled, onRunningChange, onClust
       progressMessage="Klasterē piemērus…"
       error={error}
       title="Klasterēt piemērus"
-      message="Modelis klasterēs neapstiprinātos piemērus un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne modeļa atzīmes."
+      message="Modelis klasterēs līdz 200 neapstiprinātiem piemēriem un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne modeļa atzīmes. Artūra modeļiem nosūta tikai piemērus ar skaidri atzīmētu meklēto vārdu."
       onConfirm={handleCluster}
       onCancel={() => { setConfirming(false); setError('') }}
     />}

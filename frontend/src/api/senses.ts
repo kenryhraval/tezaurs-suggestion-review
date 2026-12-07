@@ -36,6 +36,11 @@ export async function moveSense(reviewId: string, senseId: string, adjacentSense
   return response.json()
 }
 
+export async function detachSense(reviewId: string, senseId: string): Promise<Sense[]> {
+  const response = await request(`/api/reviews/${reviewId}/senses/${senseId}/detach`, { method: 'POST' })
+  return response.json()
+}
+
 export async function deleteSense(reviewId: string, senseId: string): Promise<Sense[]> {
   const response = await request(`/api/reviews/${reviewId}/senses/${senseId}`, { method: 'DELETE' })
   return response.json()

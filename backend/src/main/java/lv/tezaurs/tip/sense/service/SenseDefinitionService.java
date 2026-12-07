@@ -27,6 +27,9 @@ import org.springframework.stereotype.Service;
 @RequiredArgsConstructor
 @Slf4j
 public class SenseDefinitionService {
+    // Approved examples of the sense sent to any model when generating its definition.
+    private static final int MAX_DEFINITION_USAGES = 10;
+
     private final ExampleRepository exampleRepository;
     private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
@@ -58,7 +61,7 @@ public class SenseDefinitionService {
         String lemma = review.getReviewedTerm();
         DefinitionResponseFromModel modelResponse = tezaursModelService.hasModel(request.modelId())
                 ? defineWithTezaurs(request.modelId(), lemma, targetSenseExamples, otherSenses)
-                : defineWithCommercialModel(request.modelId(), lemma, targetSense, targetSenseExamples, otherSenses, reviewExamples);
+                : defineWithCommercialModel(request.modelId(), lemma, targetSense, targetSenseExamples, otherSenses);
 
         String definition = modelResponse == null ? null : modelResponse.definition();
         if (definition == null || definition.isBlank() || definition.length() > 10000) {
@@ -69,24 +72,16 @@ public class SenseDefinitionService {
         return senseService.saveGeneratedDefinition(reviewId, review.getMatchedEntryId(), senseId, definition.trim(), authorization);
     }
 
+    // Same input as for Artūrs models: up to MAX_DEFINITION_USAGES examples, other senses only by their gloss.
     private DefinitionResponseFromModel defineWithCommercialModel(String modelId, String lemma,
-            Sense targetSense,
-            List<Example> targetSenseExamples, List<Sense> otherSenses, List<Example> reviewExamples) {
+            Sense targetSense, List<Example> targetSenseExamples, List<Sense> otherSenses) {
         List<String> targetExamples = targetSenseExamples.stream()
                 .map(example -> ModelSenseInputFormatter.formatUsage(example, lemma))
+                .limit(MAX_DEFINITION_USAGES)
                 .toList();
         var target = new DefinitionRequestForModel.Sense(targetSense.getGloss(), targetExamples);
-
         List<DefinitionRequestForModel.Sense> context = otherSenses.stream()
-                .map(sense -> {
-                    List<String> examples = reviewExamples.stream()
-                            .filter(example -> belongsToSense(example, sense.getId()))
-                            .filter(Example::isApproved)
-                            .map(example -> ModelSenseInputFormatter.formatUsage(example, lemma))
-                            .toList();
-
-                    return new DefinitionRequestForModel.Sense(sense.getGloss(), examples);
-                })
+                .map(sense -> new DefinitionRequestForModel.Sense(sense.getGloss(), List.of()))
                 .toList();
 
         return commercialModelService.define(modelId, new DefinitionRequestForModel(lemma, target, context));
@@ -97,7 +92,7 @@ public class SenseDefinitionService {
         List<String> usages = targetSenseExamples.stream()
                 .map(example -> ModelSenseInputFormatter.markedUsage(example, lemma))
                 .filter(Objects::nonNull)
-                .limit(TezaursModelService.MAX_DEFINITION_USAGES)
+                .limit(MAX_DEFINITION_USAGES)
                 .toList();
 
         if (usages.isEmpty()) {

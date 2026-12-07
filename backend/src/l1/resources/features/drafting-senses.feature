@@ -203,3 +203,32 @@ Feature: Drafting senses
     Examples:
       | reviewId                             | newSenseId                           | gloss           |
       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000304 | Papildu nozīme. |
+
+  Scenario Outline: A homonym sense moves with its examples to a new review
+    Given the table "review.examples" contains:
+      | id                                   | review_id  | sense_id   | approved | source   | search_query | citation   | url                |
+      | 00000000-0000-0000-0000-000000000402 | <reviewId> | <senseId>  | true     | EXTERNAL | lemt         | Viņi lemj. | https://example.lv |
+    When I POST "/api/reviews/<reviewId>/senses/<senseId>/detach" with:
+      """
+      {}
+      """
+    Then the response status is 200
+    And the response contains:
+      """
+      [{"existingSenseId": 300}, {"existingSenseId": 301}]
+      """
+    And GET "/api/reviews/<reviewId>/examples" returns 200
+    And the response contains:
+      """
+      {"total": 1, "items": [{"id": "00000000-0000-0000-0000-000000000401"}]}
+      """
+
+    And GET "/api/reviews?status=READY_FOR_REVIEW&types=SENSE&query=lemt" returns 200
+    And the response contains:
+      """
+      {"items": [{"reviewedTerm": "lemt", "status": "READY_FOR_REVIEW"}]}
+      """
+
+    Examples:
+      | reviewId                             | senseId                              |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 |

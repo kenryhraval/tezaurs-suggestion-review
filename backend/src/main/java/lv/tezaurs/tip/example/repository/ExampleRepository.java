@@ -127,6 +127,14 @@ public interface ExampleRepository extends JpaRepository<Example, UUID> {
             """)
     void deleteUnapprovedBySource(UUID reviewId, ExampleSource source, Corpus corpus);
 
+    @Modifying(flushAutomatically = true)
+    @Query("""
+            UPDATE Example example
+            SET example.reviewId = :targetReviewId, example.approved = false
+            WHERE example.sense.id = :senseId
+            """)
+    void moveSenseExamplesToReview(UUID senseId, UUID targetReviewId);
+
     @Modifying
     @Query("DELETE FROM Example example WHERE example.reviewId = :reviewId")
     void deleteForReview(UUID reviewId);

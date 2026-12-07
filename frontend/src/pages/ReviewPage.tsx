@@ -12,8 +12,8 @@ export function ReviewPage() {
   const currentUser = useRouteLoaderData<CurrentUser>('root')
   const context = useOutletContext<ReviewPageContext>()
 
-  function handleChangeReviewStatus(status: ReviewStatus): Promise<Review> {
-    return reviewsApi.changeReviewStatus(review.id, status)
+  function handleChangeReviewStatus(status: ReviewStatus, completionNote?: string): Promise<Review> {
+    return reviewsApi.changeReviewStatus(review.id, status, completionNote)
   }
 
   return <ReviewDetails

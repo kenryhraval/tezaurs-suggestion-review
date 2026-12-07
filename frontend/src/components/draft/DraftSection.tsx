@@ -16,6 +16,7 @@ type Props = {
   onSenseUpdated: (sense: Sense) => void
   onSensesReplaced: (senses: Sense[]) => void
   onExamplesChanged: () => void
+  onHistoryChanged: () => void
   editable: boolean
   expanded: boolean
   onExpandedChange: (expanded: boolean) => void
@@ -23,7 +24,7 @@ type Props = {
 
 // Step 4 of a review: cluster examples, prepare senses, then the entry draft and completion.
 export function DraftSection({ review, senses, exampleCounts, exampleCountsError, examplesVersion, options, children,
-  loading, readError, editable, expanded, onExpandedChange, onSenseUpdated, onSensesReplaced, onExamplesChanged }: Props) {
+  loading, readError, editable, expanded, onExpandedChange, onSenseUpdated, onSensesReplaced, onExamplesChanged, onHistoryChanged }: Props) {
   const [clustering, setClustering] = useState(false)
 
   function handleClustered(updatedSenses: Sense[]) {
@@ -60,6 +61,7 @@ export function DraftSection({ review, senses, exampleCounts, exampleCountsError
         onSenseUpdated={onSenseUpdated}
         onSensesReplaced={onSensesReplaced}
         onExamplesChanged={onExamplesChanged}
+        onHistoryChanged={onHistoryChanged}
       />
 
       {children}

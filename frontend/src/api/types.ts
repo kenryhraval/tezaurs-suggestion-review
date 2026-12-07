@@ -59,7 +59,7 @@ export type Review = {
   matchedEntryId: number | null
   meaningAlreadyExists: boolean | null
   usageDecision: UsageDecision | null
-  usageNote: string | null
+  completionNote: string | null
   createdAt: string
   sources: ReviewSource[]
 }
@@ -76,12 +76,15 @@ export type ReviewHistoryItem = {
   newType: ReviewType
   previousAssignee: string | null
   newAssignee: string | null
+  previousTitle: string | null
+  newTitle: string | null
   suggestionChange: {
-    action: 'MERGED' | 'DETACHED' | 'CREATED_FROM_DETACH'
+    action: 'MERGED' | 'DETACHED' | 'CREATED_FROM_DETACH' | 'SENSE_DETACHED' | 'CREATED_FROM_SENSE'
     submittedTerm: string | null
     submittedAt: string | null
     relatedReviewPublicId: string | null
     relatedReviewTerm: string | null
+    senseGloss: string | null
   } | null
 }
 

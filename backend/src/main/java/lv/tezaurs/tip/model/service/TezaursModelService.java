@@ -25,7 +25,6 @@ import tools.jackson.databind.node.ObjectNode;
 @Slf4j
 public class TezaursModelService {
     public static final int MAX_CLUSTERING_USAGES = 200;
-    public static final int MAX_DEFINITION_USAGES = 10;
 
     private static final Duration CLUSTERING_TIMEOUT = Duration.ofMinutes(3);
     private static final Duration DEFINITION_TIMEOUT = Duration.ofSeconds(90);

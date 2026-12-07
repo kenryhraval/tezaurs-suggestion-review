@@ -30,6 +30,7 @@ import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.service.EntryService;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.sense.service.SenseService;
@@ -124,9 +125,32 @@ public class ReviewService {
         }
 
         applyStatusChange(review, nextStatus, username);
+        if (nextStatus == ReviewStatus.COMPLETED || nextStatus == ReviewStatus.NEEDS_EXPERT) {
+            String note = request.completionNote() == null ? "" : request.completionNote().trim();
+            review.setCompletionNote(note.isEmpty() ? null : note);
+        }
 
         reviewHistory.recordWorkflowChange(review, previous, username);
         return toResponse(review, username);
+    }
+
+    // Homonyms: moves a new sense and its examples to a new review with the same term.
+    @Transactional
+    public List<SenseResponse> moveSenseToNewReview(UUID reviewId, UUID senseId, String authorization) {
+        Review review = reviewEdits.lockRequiredReview(reviewId);
+        String username = currentUser.requireUsername(authorization);
+        reviewEdits.requireCanDetachSense(review, authorization);
+
+        Review newReview = createFromSuggestion(review.getReviewedTerm(), ReviewStatus.READY_FOR_REVIEW);
+        newReview.setType(review.getType());
+        newReview.setMatchedEntryId(review.getMatchedEntryId());
+        newReview.setMeaningAlreadyExists(review.getMeaningAlreadyExists());
+        newReview.setStage(ReviewStage.CHECKING_USAGE);
+
+        String gloss = senseService.moveToReview(reviewId, senseId, newReview.getId());
+        reviewHistory.recordSenseDetach(review, newReview, gloss, username);
+
+        return senseService.findAllForReview(reviewId);
     }
 
     @Transactional
@@ -210,11 +234,13 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse updateTitle(UUID reviewId, UpdateReviewTitleRequest request, String authorization) {
-        String username = currentUser.usernameFrom(authorization).orElse(null);
+        String username = currentUser.requireUsername(authorization);
         Review review = lockEditableReview(reviewId, username);
         reviewEdits.requireInProgress(review);
 
+        String previousTitle = review.getReviewedTerm();
         review.setReviewedTerm(request.reviewedTerm().trim());
+        reviewHistory.recordTitleChange(review, previousTitle, username);
 
         return toResponse(review, username);
     }
@@ -231,7 +257,7 @@ public class ReviewService {
                 || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId());
 
         if (selectionChanged && review.getType() != ReviewType.UNKNOWN) {
-            deleteReviewWork(reviewId);
+            deleteReviewWork(review);
         }
 
         if (selectionChanged) {
@@ -291,7 +317,6 @@ public class ReviewService {
         }
 
         review.setUsageDecision(request.decision());
-        review.setUsageNote(request.note());
 
         if (request.decision() == UsageDecision.USED) {
             boolean startingDraft = review.getStage() != ReviewStage.DRAFTING;
@@ -335,7 +360,7 @@ public class ReviewService {
         }
 
         if (newStatus == ReviewStatus.GARBAGE) {
-            deleteReviewWork(review.getId());
+            deleteReviewWork(review);
             review.setType(ReviewType.UNKNOWN);
             review.setMatchedEntryId(null);
             review.setMeaningAlreadyExists(null);
@@ -351,16 +376,16 @@ public class ReviewService {
         }
     }
 
-    private void deleteReviewWork(UUID reviewId) {
-        exampleRepository.deleteForReview(reviewId);
-        senseRepository.deleteForReview(reviewId);
-        entryRepository.deleteForReview(reviewId);
+    private void deleteReviewWork(Review review) {
+        exampleRepository.deleteForReview(review.getId());
+        senseRepository.deleteForReview(review.getId());
+        entryRepository.deleteForReview(review.getId());
+        review.setCompletionNote(null);
     }
 
     private void resetUsageCheck(Review review, ReviewStage stage) {
         review.setStage(stage);
         review.setUsageDecision(null);
-        review.setUsageNote(null);
     }
 
     private void validateTypeChange(UpdateReviewTypeRequest request) {
