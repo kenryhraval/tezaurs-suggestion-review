@@ -1,5 +1,4 @@
 import type { Sense } from '../../api/types'
-import { TezaursGloss } from '../tezaurs/TezaursGloss'
 
 type Props = {
   gloss: string
@@ -7,18 +6,14 @@ type Props = {
   parentOptions: Sense[]
   busy: boolean
   editable: boolean
-  glossReadOnly?: boolean
   onGlossChange: (gloss: string) => void
   onParentChange: (parentSenseId: string) => void
 }
 
-export function SenseFields({ gloss, parentSenseId, parentOptions, busy, editable, glossReadOnly = false,
+export function SenseFields({ gloss, parentSenseId, parentOptions, busy, editable,
   onGlossChange, onParentChange }: Props) {
   return <>
-    {glossReadOnly ? <div className="sense-dialog-gloss">
-      Skaidrojums
-      <p><TezaursGloss gloss={gloss} /></p>
-    </div> : <label className="sense-dialog-gloss">
+    <label className="sense-dialog-gloss">
       Skaidrojums
       <textarea
         className="form-control form-control-sm"
@@ -30,8 +25,8 @@ export function SenseFields({ gloss, parentSenseId, parentOptions, busy, editabl
         value={gloss}
         onChange={(event) => onGlossChange(event.target.value)}
       />
-    </label>}
-    {!glossReadOnly && (parentOptions.length > 0 || parentSenseId) && <label>
+    </label>
+    {(parentOptions.length > 0 || parentSenseId) && <label>
       Virsnozīme
       <select
         className="custom-select custom-select-sm"

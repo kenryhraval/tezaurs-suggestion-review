@@ -6,7 +6,8 @@ export async function listSenses(reviewId: string, signal?: AbortSignal): Promis
   return response.json()
 }
 
-export async function saveSense(reviewId: string, sense: SaveSense): Promise<Sense> {
+// Changes return all senses of the review, in display order, because they can renumber siblings.
+export async function saveSense(reviewId: string, sense: SaveSense): Promise<Sense[]> {
   const path = `/api/reviews/${reviewId}/senses`
   const response = await request(sense.id ? `${path}/${sense.id}` : path, {
     method: sense.id ? 'PUT' : 'POST',
@@ -20,15 +21,24 @@ export async function saveSense(reviewId: string, sense: SaveSense): Promise<Sen
   return response.json()
 }
 
-export async function mergeSenses(reviewId: string, sourceSenseId: string, targetSenseId: string): Promise<Sense> {
+export async function mergeSenses(reviewId: string, sourceSenseId: string, targetSenseId: string): Promise<Sense[]> {
   const response = await request(`/api/reviews/${reviewId}/senses/${sourceSenseId}/merge`, {
     method: 'POST', body: JSON.stringify({ targetSenseId }),
   })
   return response.json()
 }
 
-export async function deleteSense(reviewId: string, senseId: string): Promise<void> {
-  await request(`/api/reviews/${reviewId}/senses/${senseId}`, { method: 'DELETE' })
+export async function moveSense(reviewId: string, senseId: string, adjacentSenseId: string): Promise<Sense[]> {
+  const response = await request(`/api/reviews/${reviewId}/senses/${senseId}/move`, {
+    method: 'POST',
+    body: JSON.stringify({ adjacentSenseId }),
+  })
+  return response.json()
+}
+
+export async function deleteSense(reviewId: string, senseId: string): Promise<Sense[]> {
+  const response = await request(`/api/reviews/${reviewId}/senses/${senseId}`, { method: 'DELETE' })
+  return response.json()
 }
 
 export async function getSenseExamplesPage(reviewId: string, senseId: string, page: number, size: number,

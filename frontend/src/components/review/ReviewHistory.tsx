@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
+import { Link } from 'react-router'
 import { getReviewHistory } from '../../api/reviews'
 import type { Review, ReviewHistoryItem, ReviewHistoryPage } from '../../api/types'
+import { reviewPath } from '../../review/links'
 import { reviewStatusLabels, reviewTypeLabels } from '../../review/statuses'
 
 const historyDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short', timeStyle: 'short' })
@@ -8,35 +10,58 @@ const submissionDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short' })
 const historyActions = new Intl.ListFormat('lv-LV')
 
 function describeChanges(item: ReviewHistoryItem) {
-  if (item.mergedSuggestion) {
-    const { submittedTerm, submittedAt } = item.mergedSuggestion
+  if (item.suggestionChange) {
+    const { action, submittedTerm, submittedAt, relatedReviewPublicId, relatedReviewTerm } = item.suggestionChange
     const term = submittedTerm ? ` “${submittedTerm}”` : ''
     const date = submittedAt ? ` (iesniegts ${submissionDate.format(new Date(submittedAt))})` : ''
-    return `apvienojot pievienoja ieteikumu${term}${date}`
+
+    if (action === 'MERGED') {
+      return `pievienoja ieteikumu${term}${date}`
+    }
+
+    const related = relatedReviewPublicId
+      ? <Link to={reviewPath(relatedReviewPublicId)}>“{relatedReviewTerm}”</Link>
+      : <>“{relatedReviewTerm}”</>
+
+    return action === 'DETACHED'
+      ? <>atdalīja ieteikumu{term}{date} uz perēkli {related}</>
+      : <>izveidoja no ieteikuma{term}{date}, kas atdalīts no {related}</>
+  }
+
+  if (item.newStatus === 'GARBAGE' && item.previousStatus !== 'GARBAGE') {
+    const clearedWork = item.previousType !== item.newType || item.previousStage !== item.newStage
+    return clearedWork
+      ? 'pārvietoja uz atkritumiem un dzēsa saglabāto darbu'
+      : 'pārvietoja uz atkritumiem'
   }
 
   const changes = []
-  if (item.newStatus !== item.previousStatus) {
-    changes.push(`mainīja perēkļa stāvokli uz “${reviewStatusLabels[item.newStatus]}”`)
+  const assigneeChanged = item.newAssignee !== item.previousAssignee
+  const tookReview = assigneeChanged && item.newAssignee === item.changedBy
+  const releasedReview = assigneeChanged && item.newAssignee === null && item.newStatus === 'READY_FOR_REVIEW'
+
+  if (item.newStatus !== item.previousStatus
+    && !(tookReview && item.newStatus === 'IN_PROGRESS') && !releasedReview) {
+    changes.push(`mainīja stāvokli uz “${reviewStatusLabels[item.newStatus]}”`)
   }
   if (item.newStage !== item.previousStage) {
     const stage = item.newStage === 'CHECKING_TEZAURS' ? 'Pārbaude Tēzaurā'
       : item.newStage === 'CHECKING_USAGE' ? 'Lietojuma pārbaude'
       : 'Melnraksta sagatavošana'
-    changes.push(`mainīja apstrādes stadiju uz “${stage}”`)
+    changes.push(`mainīja stadiju uz “${stage}”`)
   }
   if (item.newType !== item.previousType) {
-    changes.push(`mainīja perēkļa veidu uz “${reviewTypeLabels[item.newType]}”`)
+    changes.push(`mainīja veidu uz “${reviewTypeLabels[item.newType]}”`)
   }
-  if (item.newAssignee !== item.previousAssignee) {
-    if (item.newAssignee === item.changedBy) {
-      changes.push('paņēma perēkli apstrādē')
-    } else if (item.newAssignee === null && item.newStatus === 'READY_FOR_REVIEW') {
-      changes.push('atteicās no perēkļa apstrādes')
+  if (assigneeChanged) {
+    if (tookReview) {
+      changes.push('paņēma apstrādē')
+    } else if (releasedReview) {
+      changes.push('atteicās no apstrādes')
     } else if (item.newAssignee === null) {
-      changes.push('noņēma perēkļa piesaisti redaktoram')
+      changes.push('noņēma piesaisti redaktoram')
     } else {
-      changes.push(`uzdeva perēkļa apstrādi lietotājam “${item.newAssignee}”`)
+      changes.push(`uzdeva apstrādi lietotājam “${item.newAssignee}”`)
     }
   }
   return historyActions.format(changes)
@@ -72,6 +97,14 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
     setPageRequest({ before: history.nextBefore })
   }
 
+  function showLatest() {
+    const latest = history.items[0]
+    if (!latest) return
+
+    setError('')
+    setHistory({ items: [latest], nextBefore: latest.id })
+  }
+
   if (!pageRequest && !error && history.items.length === 0) return null
 
   return <section className="review-history" aria-label="Apstrādes vēsture">
@@ -79,8 +112,8 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
       <ol className="review-history-list">
         {history.items.map((item) => (
           <li key={item.id}>
-            <time className="muted" dateTime={item.changedAt}>{historyDate.format(new Date(item.changedAt))}</time>
-            <div><strong>{item.changedBy}</strong> {describeChanges(item)}.</div>
+            <time dateTime={item.changedAt}>{historyDate.format(new Date(item.changedAt))}</time>
+            {' '}{item.changedBy} {describeChanges(item)}.
           </li>
         ))}
       </ol>
@@ -88,8 +121,13 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
     {pageRequest && <p className="muted" role="status">Ielādē vēsturi…</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {!pageRequest && history.nextBefore !== null && (
-      <button className="text-action" type="button" onClick={loadMore}>
+      <button className="text-action disclosure-toggle" data-direction="down" type="button" onClick={loadMore}>
         Rādīt vēl
+      </button>
+    )}
+    {!pageRequest && history.items.length > 1 && (
+      <button className="text-action disclosure-toggle" data-direction="up" type="button" onClick={showLatest}>
+        Rādīt mazāk
       </button>
     )}
   </section>

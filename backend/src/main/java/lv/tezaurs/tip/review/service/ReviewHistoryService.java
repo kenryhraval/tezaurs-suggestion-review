@@ -5,6 +5,7 @@ import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.dto.ReviewHistoryPageResponse;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewHistory;
+import lv.tezaurs.tip.review.entity.ReviewSuggestionAction;
 import lv.tezaurs.tip.review.entity.ReviewWorkflowState;
 import lv.tezaurs.tip.review.repository.ReviewHistoryRepository;
 import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
@@ -40,6 +41,27 @@ public class ReviewHistoryService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void recordMerge(Review target, IncubatorSuggestion suggestion, String username) {
-        reviewHistoryRepository.save(ReviewHistory.fromMerge(target, suggestion, username));
+        recordSuggestionChange(target, suggestion, username, ReviewSuggestionAction.MERGED, null);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void recordDetach(Review source, Review target, IncubatorSuggestion suggestion, String username) {
+        recordSuggestionChange(source, suggestion, username, ReviewSuggestionAction.DETACHED, target);
+        recordSuggestionChange(target, suggestion, username, ReviewSuggestionAction.CREATED_FROM_DETACH, source);
+    }
+
+    private void recordSuggestionChange(Review review, IncubatorSuggestion suggestion, String username,
+            ReviewSuggestionAction action, Review relatedReview) {
+        ReviewWorkflowState state = ReviewWorkflowState.from(review);
+        ReviewHistory history = new ReviewHistory(review.getId(), username, state, state);
+        history.setSuggestionAction(action);
+        history.setSuggestionId(suggestion.getId());
+        history.setSuggestionTerm(suggestion.getLemma());
+        history.setSuggestionSubmittedAt(suggestion.getCreatedAt());
+        if (relatedReview != null) {
+            history.setRelatedReviewPublicId(relatedReview.getPublicId());
+            history.setRelatedReviewTerm(relatedReview.getReviewedTerm());
+        }
+        reviewHistoryRepository.save(history);
     }
 }

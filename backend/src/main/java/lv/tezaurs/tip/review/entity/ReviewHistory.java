@@ -13,7 +13,7 @@ import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
-import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
+import lombok.Setter;
 import org.hibernate.annotations.CreationTimestamp;
 
 @Entity
@@ -62,12 +62,28 @@ public class ReviewHistory {
     private String previousAssignee;
     private String newAssignee;
 
-    private Integer mergedSuggestionId;
+    @Setter
+    @Enumerated(EnumType.STRING)
+    @Column(length = 24)
+    private ReviewSuggestionAction suggestionAction;
 
+    @Setter
+    private Integer suggestionId;
+
+    @Setter
     @Column(columnDefinition = "text")
-    private String mergedSuggestionTerm;
+    private String suggestionTerm;
 
-    private Instant mergedSuggestionSubmittedAt;
+    @Setter
+    private Instant suggestionSubmittedAt;
+
+    @Setter
+    @Column(columnDefinition = "text")
+    private String relatedReviewPublicId;
+
+    @Setter
+    @Column(columnDefinition = "text")
+    private String relatedReviewTerm;
 
     public ReviewHistory(UUID reviewId, String changedBy, ReviewWorkflowState previous, ReviewWorkflowState current) {
         this.reviewId = reviewId;
@@ -82,12 +98,4 @@ public class ReviewHistory {
         this.newAssignee = current.assignee();
     }
 
-    public static ReviewHistory fromMerge(Review target, IncubatorSuggestion suggestion, String changedBy) {
-        ReviewWorkflowState state = ReviewWorkflowState.from(target);
-        ReviewHistory history = new ReviewHistory(target.getId(), changedBy, state, state);
-        history.mergedSuggestionId = suggestion.getId();
-        history.mergedSuggestionTerm = suggestion.getLemma();
-        history.mergedSuggestionSubmittedAt = suggestion.getCreatedAt();
-        return history;
-    }
 }

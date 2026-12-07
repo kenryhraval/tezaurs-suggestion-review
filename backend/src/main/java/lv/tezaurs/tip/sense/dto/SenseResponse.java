@@ -15,7 +15,7 @@ public record SenseResponse(
         Integer existingSenseId,
         SenseOrigin origin,
         UUID parentSenseId,
-        int orderNo,
+        Integer orderNo,
         Map<String, Object> flags,
         String modelReason,
         String modelSenseType,

@@ -14,7 +14,7 @@ function AdditionalInformation({ source }: { source: ReviewSource }) {
 
   return (
     <details className="suggestion-additional">
-      <summary>Papildu informācija</summary>
+      <summary className="disclosure-toggle">Papildu informācija</summary>
       {source.source && <div><strong>Avots:</strong> {source.source}</div>}
       {source.flagInfo && <div><strong>Joma/stils:</strong> {source.flagInfo}</div>}
       {source.notes && <div><strong>Piezīmes:</strong> {source.notes}</div>}
@@ -76,9 +76,9 @@ export function SuggestionSourcesList({ sources, onDetach }: Props) {
           </li>
         ))}
       </ul>
-      {sources.length > visibleCount && <button className="text-action" type="button"
+      {sources.length > visibleCount && <button className="text-action disclosure-toggle" data-direction="down" type="button"
         onClick={() => setVisibleCount((count) => count + suggestionsPerPage)}>Rādīt vēl</button>}
-      {visibleCount > suggestionsPerPage && sources.length > suggestionsPerPage && <button className="text-action" type="button"
+      {visibleCount > suggestionsPerPage && sources.length > suggestionsPerPage && <button className="text-action disclosure-toggle" data-direction="up" type="button"
         onClick={() => setVisibleCount(suggestionsPerPage)}>Rādīt mazāk</button>}
       {detaching && (
         <ConfirmationDialog

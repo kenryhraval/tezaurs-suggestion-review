@@ -20,8 +20,8 @@ Feature: Drafting senses
     And the table "review.senses" contains:
       | id                                   | review_id                            | parent_sense_id                      | gloss                 | existing_sense_id | order_no | origin    |
       | 00000000-0000-0000-0000-000000000301 | 00000000-0000-0000-0000-000000000001 |                                      | Pieņemt lēmumu.       | 300               | 1        |           |
-      | 00000000-0000-0000-0000-000000000302 | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | Pieņemt lēmumu tiesā. | 301               | 2        |           |
-      | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000001 |                                      | Izšķirt likteni.      |                   | 3        | SUGGESTED |
+      | 00000000-0000-0000-0000-000000000302 | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | Pieņemt lēmumu tiesā. | 301               | 1        |           |
+      | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000001 |                                      | Izšķirt likteni.      |                   |          | SUGGESTED |
     And the table "review.examples" contains:
       | id                                   | review_id                            | source   | search_query | citation                    | url                |
       | 00000000-0000-0000-0000-000000000401 | 00000000-0000-0000-0000-000000000001 | EXTERNAL | lemt         | Viņš lēma par mūsu likteni. | https://example.lv |
@@ -189,7 +189,7 @@ Feature: Drafting senses
   Scenario Outline: A review with an approved new sense can be completed
     Given the table "review.senses" contains:
       | id           | review_id  | gloss   | approved | order_no | origin    |
-      | <newSenseId> | <reviewId> | <gloss> | true     | 4        | MANUAL    |
+      | <newSenseId> | <reviewId> | <gloss> | true     | 2        | MANUAL    |
     When I POST "/api/reviews/<reviewId>/status" with:
       """
       {"status": "COMPLETED"}

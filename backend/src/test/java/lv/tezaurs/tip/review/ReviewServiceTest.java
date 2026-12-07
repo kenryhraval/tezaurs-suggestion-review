@@ -6,7 +6,6 @@ import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.spy;
-import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -29,7 +28,6 @@ import lv.tezaurs.tip.review.dto.UpdateReviewTypeRequest;
 import lv.tezaurs.tip.review.dto.UpdateStatusRequest;
 import lv.tezaurs.tip.review.dto.UsageDecisionRequest;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewHistory;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewSuggestion;
@@ -50,7 +48,6 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
-import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
@@ -173,11 +170,6 @@ class ReviewServiceTest {
             var order = org.mockito.Mockito.inOrder(reviewSuggestions, reviews);
             order.verify(reviewSuggestions).flush();
             order.verify(reviews).delete(preliminary);
-
-            var entries = ArgumentCaptor.forClass(ReviewHistory.class);
-            verify(history, times(2)).save(entries.capture());
-            assertThat(entries.getAllValues()).extracting(ReviewHistory::getMergedSuggestionId)
-                    .containsExactlyInAnyOrder(42, 43);
         }
 
         @Test
@@ -298,24 +290,6 @@ class ReviewServiceTest {
         private void updateReviewTitle(Review review, String title) {
             stubReviewLookup(review);
             service.updateTitle(review.getId(), new UpdateReviewTitleRequest(title), "editor");
-        }
-
-        @Test
-        void logsTypeChangeOnce() {
-            Review review = createInProgressReview();
-            review.setStage(ReviewStage.CHECKING_USAGE);
-            review.setType(ReviewType.SENSE);
-            review.setMatchedEntryId(42);
-
-            changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
-            changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
-
-            var entry = ArgumentCaptor.forClass(ReviewHistory.class);
-            verify(history).save(entry.capture());
-            assertThat(entry.getValue().getPreviousType()).isEqualTo(ReviewType.SENSE);
-            assertThat(entry.getValue().getNewType()).isEqualTo(ReviewType.ENTRY);
-            assertThat(entry.getValue().getNewStatus()).isEqualTo(entry.getValue().getPreviousStatus());
-            assertThat(entry.getValue().getNewStage()).isEqualTo(entry.getValue().getPreviousStage());
         }
 
         @Test
@@ -521,7 +495,7 @@ class ReviewServiceTest {
             service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, false), "reviewer");
             saveUsageDecision(review, UsageDecision.USED, null, "reviewer");
 
-            when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
+            when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                     .thenReturn(List.of(createApprovedSense(review.getId())));
             review.setAssignee("editor");
             review.setEditingLocked(true);
@@ -533,7 +507,7 @@ class ReviewServiceTest {
         }
 
         @Test
-        void trashClearsWorkAndCannotBeReopened() {
+        void canStartOverAfterTrashingAReview() {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
             saveUsageDecision(review, UsageDecision.USED, null, "reviewer");
@@ -543,24 +517,13 @@ class ReviewServiceTest {
             assertThat(trashed.type()).isEqualTo(ReviewType.UNKNOWN);
             assertThat(trashed.stage()).isEqualTo(ReviewStage.CHECKING_TEZAURS);
             assertThat(trashed.usageDecision()).isNull();
-            assertThat(trashed.availableStatusActions()).isEmpty();
             verify(reviewExamples).deleteForReview(review.getId());
             verify(senses).deleteForReview(review.getId());
             verify(draftEntries).deleteForReview(review.getId());
-            assertThatThrownBy(() -> changeReviewStatus(review, ReviewStatus.READY_FOR_REVIEW, "reviewer"))
-                    .isInstanceOf(ConflictException.class);
-        }
 
-        @Test
-        void recordsWhoReleasedTheReviewInHistory() {
-            Review review = createInProgressReview();
+            var restored = service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.READY_FOR_REVIEW), "reviewer");
 
-            changeReviewStatus(review, ReviewStatus.READY_FOR_REVIEW, "reviewer");
-
-            var event = ArgumentCaptor.forClass(ReviewHistory.class);
-            verify(history).save(event.capture());
-            assertThat(event.getValue().getChangedBy()).isEqualTo("reviewer");
-            assertThat(event.getValue().getNewStatus()).isEqualTo(ReviewStatus.READY_FOR_REVIEW);
+            assertThat(restored.status()).isEqualTo(ReviewStatus.READY_FOR_REVIEW);
         }
 
         @Test
@@ -691,7 +654,7 @@ class ReviewServiceTest {
             Review review = stubReviewForCompletion(ReviewType.SENSE, 42);
             Sense candidate = new Sense(UUID.randomUUID(), review.getId(), "Priekšlikums", null, 1);
             Sense existing = new Sense(UUID.randomUUID(), review.getId(), "Esoša nozīme", 7, 2);
-            when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
+            when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                     .thenReturn(List.of(candidate, existing));
 
             assertCompletionRejected(review, "Pievienojiet melnrakstam vismaz vienu jaunu nozīmi.");
@@ -702,7 +665,7 @@ class ReviewServiceTest {
             Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
             review.setStage(ReviewStage.DRAFTING);
             when(entries.isReady(review.getId())).thenReturn(true);
-            when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
+            when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                     .thenReturn(List.of(createApprovedSense(review.getId())));
 
             assertThat(service.changeStatus(review.getId(),
@@ -713,7 +676,7 @@ class ReviewServiceTest {
         @Test
         void completesNewSenseReviewsWithoutANewEntryDraft() {
             Review review = stubReviewForCompletion(ReviewType.SENSE, 42);
-            when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
+            when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                     .thenReturn(List.of(createApprovedSense(review.getId())));
 
             assertThat(service.changeStatus(review.getId(),

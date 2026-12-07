@@ -203,6 +203,7 @@ public class ReviewService {
 
         Review newReview = createFromSuggestion(link.getSourceSuggestion().getLemma(), ReviewStatus.NEW);
         link.reassignTo(newReview);
+        reviewHistory.recordDetach(review, newReview, link.getSourceSuggestion(), username);
 
         return toResponse(review, username);
     }
@@ -396,7 +397,7 @@ public class ReviewService {
             }
         }
 
-        List<Sense> senses = senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId());
+        List<Sense> senses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId());
         if (senses.stream().noneMatch(Sense::isApprovedDraft)) {
             throw new ConflictException("Pievienojiet melnrakstam vismaz vienu jaunu nozīmi.");
         }

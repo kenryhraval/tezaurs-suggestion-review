@@ -1,6 +1,6 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import * as modelsApi from '../../api/models'
-import * as senseResearchApi from '../../api/senseResearch'
+import * as senseModelsApi from '../../api/senseModels'
 import type { Example, ModelOptionResponse, Sense, FlagMap, TezaursFormOptions } from '../../api/types'
 import { Dialog } from '../shared/Dialog'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
@@ -23,7 +23,6 @@ type Props = {
   sense: Sense
   options: TezaursFormOptions | null
   senses: Sense[]
-  initialModelId: string
   loading: boolean
   editable: boolean
   onSave: (gloss: string, approved: boolean, parentSenseId: string | null, flags?: FlagMap) => Promise<void>
@@ -35,10 +34,10 @@ type Props = {
 }
 
 export function SenseDialog({
-  reviewId, examplesVersion, exampleCount, sense, options, senses, initialModelId, loading, editable: reviewEditable,
+  reviewId, examplesVersion, exampleCount, sense, options, senses, loading, editable: reviewEditable,
   onSave, onDelete, onMerge, onUpdateExample, onDefinitionGenerated, onClose,
 }: Props) {
-  const [tab, setTab] = useState<'sense' | 'examples'>('sense')
+  const [selectedTab, setTab] = useState<'sense' | 'examples'>('sense')
   const tabsId = useId()
   const [gloss, setGloss] = useState(sense.gloss)
   const [flags, setFlags] = useState(sense.flags)
@@ -52,8 +51,11 @@ export function SenseDialog({
   const [definitionModelId, setDefinitionModelId] = useState('')
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null)
   const existing = sense.existingSenseId !== null
+  const hasClusteringResult = Boolean(sense.modelReason || sense.modelSenseType || sense.modelConfidence !== null)
+  const showSenseTab = !existing || reviewEditable || Boolean(generatedDefinition) || hasClusteringResult
+  const tab = showSenseTab ? selectedTab : 'examples'
   const definitionModels = definitionCatalog?.models
-  const selectedModel = definitionModels?.find((model) => model.id === (definitionModelId || initialModelId))
+  const selectedModel = definitionModels?.find((model) => model.id === definitionModelId)
     ?? definitionModels?.[0]
   const busy = saving || loading
   const mergeTargets = senses.filter((item) => item.id !== sense.id)
@@ -80,6 +82,7 @@ export function SenseDialog({
   }, [reviewEditable])
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
+    if (!showSenseTab) return
     let nextTab: 'sense' | 'examples'
     if (event.key === 'ArrowLeft' || event.key === 'Home') {
       nextTab = 'sense'
@@ -139,7 +142,7 @@ export function SenseDialog({
     if (!selectedModel) return
 
     return runAction(async () => {
-      const updated = await senseResearchApi.generateSenseDefinition(reviewId, sense.id, selectedModel.id)
+      const updated = await senseModelsApi.generateSenseDefinition(reviewId, sense.id, selectedModel.id)
       onDefinitionGenerated(updated)
       setConfirmingDefinition(false)
     })
@@ -156,7 +159,7 @@ export function SenseDialog({
     size="wide"
     showCloseButton
     headerActions={<div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
-      <button
+      {showSenseTab && <button
         type="button"
         role="tab"
         id={`${tabsId}-sense`}
@@ -166,7 +169,7 @@ export function SenseDialog({
         disabled={busy}
         onClick={() => setTab('sense')}
         onKeyDown={handleTabKeyDown}
-      >Nozīme</button>
+      >Nozīme</button>}
       <button
         type="button"
         role="tab"
@@ -188,22 +191,19 @@ export function SenseDialog({
       aria-labelledby={`${tabsId}-sense`}
       hidden={tab !== 'sense'}
     >
-      <section className="sense-dialog-section" aria-labelledby={`${tabsId}-details`}>
+      {!existing && <section className="sense-dialog-section" aria-labelledby={`${tabsId}-details`}>
         <h4 className="review-subheading" id={`${tabsId}-details`}>Nozīmes dati</h4>
-        <p className="review-subtitle">{existing
-          ? 'Pārskatiet Tēzaurā publicēto skaidrojumu.'
-          : 'Precizējiet skaidrojumu un, ja vajadzīgs, izvēlieties virsnozīmi.'}</p>
+        <p className="review-subtitle">Precizējiet skaidrojumu un, ja vajadzīgs, izvēlieties virsnozīmi.</p>
         <SenseFields
           gloss={gloss}
           parentSenseId={parentSenseId}
           parentOptions={parentOptions}
           busy={busy}
           editable={reviewEditable}
-          glossReadOnly={existing}
           onGlossChange={setGloss}
           onParentChange={setParentSenseId}
         />
-      </section>
+      </section>}
       {sense.approved && !existing && options && <section className="sense-dialog-section" aria-labelledby={`${tabsId}-flags`}>
         <h4 className="review-subheading" id={`${tabsId}-flags`}>Pazīmes</h4>
         <p className="review-subtitle">Norādiet nozīmes pazīmes melnrakstam.</p>
@@ -211,7 +211,7 @@ export function SenseDialog({
           <FlagEditor definitions={options.flags} flags={flags} onChange={setFlags} scope="S" />
         </fieldset>
       </section>}
-      {(sense.modelReason || sense.modelSenseType || sense.modelConfidence !== null) && (
+      {hasClusteringResult && (
         <section className="sense-dialog-section" aria-labelledby={`${tabsId}-clustering`}>
           <h4 className="review-subheading" id={`${tabsId}-clustering`}>Klasterēšanas rezultāts</h4>
           <p className="review-subtitle">Modeļa vērtējums, grupējot piemērus šai nozīmei.</p>
@@ -223,7 +223,7 @@ export function SenseDialog({
       {(reviewEditable || generatedDefinition) && <section className="sense-dialog-section" aria-labelledby={`${tabsId}-definition`}>
         <h4 className="review-subheading" id={`${tabsId}-definition`}>Skaidrojuma ieteikums</h4>
         <p className="review-subtitle">Piedāvātais skaidrojums tiek saglabāts atsevišķi.</p>
-        {reviewEditable && <div className="sense-research-actions">
+        {reviewEditable && <div className="model-controls">
           <ModelSelector
             models={definitionModels ?? []}
             value={selectedModel?.id ?? ''}
@@ -231,7 +231,7 @@ export function SenseDialog({
             onChange={setDefinitionModelId}
           />
           {definitionCatalog?.error && <span className="error" role="alert">{definitionCatalog.error}</span>}
-          <div className="sense-model-actions">
+          <div className="model-buttons">
             <button
               className="text-action"
               type="button"

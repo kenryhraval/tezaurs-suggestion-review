@@ -6,6 +6,7 @@ import lombok.Builder;
 import lv.tezaurs.tip.review.entity.ReviewHistory;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
+import lv.tezaurs.tip.review.entity.ReviewSuggestionAction;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import org.springframework.data.domain.Slice;
 
@@ -30,11 +31,12 @@ public record ReviewHistoryPageResponse(List<Item> items, Long nextBefore) {
             ReviewType newType,
             String previousAssignee,
             String newAssignee,
-            MergedSuggestion mergedSuggestion) {
+            SuggestionChange suggestionChange) {
 
         static Item from(ReviewHistory history) {
-            MergedSuggestion merged = history.getMergedSuggestionId() == null ? null
-                    : new MergedSuggestion(history.getMergedSuggestionTerm(), history.getMergedSuggestionSubmittedAt());
+            SuggestionChange suggestion = history.getSuggestionAction() == null ? null : new SuggestionChange(
+                    history.getSuggestionAction(), history.getSuggestionTerm(), history.getSuggestionSubmittedAt(),
+                    history.getRelatedReviewPublicId(), history.getRelatedReviewTerm());
 
             return Item.builder()
                     .id(history.getId())
@@ -48,11 +50,16 @@ public record ReviewHistoryPageResponse(List<Item> items, Long nextBefore) {
                     .newType(history.getNewType())
                     .previousAssignee(history.getPreviousAssignee())
                     .newAssignee(history.getNewAssignee())
-                    .mergedSuggestion(merged)
+                    .suggestionChange(suggestion)
                     .build();
         }
     }
 
-    public record MergedSuggestion(String submittedTerm, Instant submittedAt) {
+    public record SuggestionChange(
+            ReviewSuggestionAction action,
+            String submittedTerm,
+            Instant submittedAt,
+            String relatedReviewPublicId,
+            String relatedReviewTerm) {
     }
 }

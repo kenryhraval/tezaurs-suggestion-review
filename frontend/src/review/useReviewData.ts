@@ -131,22 +131,15 @@ export function useReviewData(review: Review, showExampleCounts: boolean) {
     return () => controller.abort()
   }, [knownType])
 
-  function handleSenseSaved(sense: Sense) {
+  // Replaces one sense in place; used for changes that cannot affect order, like a generated definition.
+  function handleSenseUpdated(sense: Sense) {
     setSaved((data) => data?.selection === selection ? { ...data,
-      senses: data.senses.some((item) => item.id === sense.id)
-        ? data.senses.map((item) => item.id === sense.id ? sense : item) : [...data.senses, sense],
+      senses: data.senses.map((item) => item.id === sense.id ? sense : item),
     } : data)
   }
 
   function replaceSenses(senses: Sense[]) {
     setSaved((data) => data?.selection === selection ? { ...data, senses } : data)
-  }
-
-  function handleSenseRemoved(senseId: string) {
-    setSaved((data) => data?.selection === selection ? { ...data,
-      senses: data.senses.filter((sense) => sense.id !== senseId),
-    } : data)
-    handleExamplesChanged()
   }
 
   return {
@@ -162,8 +155,7 @@ export function useReviewData(review: Review, showExampleCounts: boolean) {
     exampleCountsError: exampleCounts?.error ?? '',
     formOptions,
     optionsError,
-    handleSenseSaved,
+    handleSenseUpdated,
     replaceSenses,
-    handleSenseRemoved,
   }
 }

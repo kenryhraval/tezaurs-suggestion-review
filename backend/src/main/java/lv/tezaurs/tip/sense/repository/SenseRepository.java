@@ -10,7 +10,7 @@ import org.springframework.data.jpa.repository.Query;
 
 public interface SenseRepository extends JpaRepository<Sense, UUID> {
     Optional<Sense> findByIdAndReviewId(UUID id, UUID reviewId);
-    List<Sense> findAllByReviewIdOrderByOrderNoAscIdAsc(UUID reviewId);
+    List<Sense> findAllByReviewIdOrderByCreatedAtAscIdAsc(UUID reviewId);
 
     @Modifying
     @Query("DELETE FROM Sense sense WHERE sense.reviewId = :reviewId")

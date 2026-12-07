@@ -95,8 +95,8 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
         <ConfirmationDialog
           title="Pārvietot uz atkritumiem"
           message={warnAboutWork
-            ? 'Saglabātie piemēri, nozīmes un melnraksts tiks neatgriezeniski dzēsti. Iesniegtie ieteikumi paliks. Perēkli vairs nevarēs atjaunot.'
-            : 'Perēklis tiks atzīmēts kā “Atkritums”, un to vairs nevarēs atjaunot.'}
+            ? 'Saglabātie piemēri, nozīmes un melnraksts tiks neatgriezeniski dzēsti.'
+            : 'Perēklis tiks atzīmēts kā “Atkritums”.'}
           destructive={warnAboutWork}
           busy={saving}
           error={error}

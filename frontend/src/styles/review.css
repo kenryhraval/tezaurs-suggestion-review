@@ -51,7 +51,6 @@
   font-size: .8rem;
 }
 
-.suggestion-additional summary { color: var(--theme-color-dark); }
 .suggestion-additional > div {
   margin-top: 4px;
   white-space: pre-wrap;
@@ -80,10 +79,8 @@
 }
 
 .review-assignment .text-action { margin-top: 8px; }
-.review-lock-control {
-  display: block;
-  margin: 8px 0 0;
-}
+.review-lock-control { color: #387446; }
+.review-lock-control[aria-pressed="true"] { color: #a83b48; }
 
 .review-section {
   border-left: 5px solid #bbb;
@@ -92,7 +89,6 @@
 
 .review-section[open], .review-section.is-open { border-left-color: var(--theme-color-dark); }
 .section-title {
-  list-style: none;
   text-transform: uppercase;
   font-weight: 700;
   padding: 8px 10px;
@@ -100,11 +96,39 @@
 }
 
 .section-title[aria-disabled="true"] { cursor: default; }
-.section-title::-webkit-details-marker { display: none; }
+.section-title, summary.disclosure-toggle { list-style: none; }
+
+.disclosure-toggle {
+  color: #59545a;
+  font-weight: 600;
+}
+
+.disclosure-toggle:hover:not(:disabled) { opacity: .8; }
+
+summary.section-title::after, .disclosure-toggle::after {
+  content: '';
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  margin-inline-start: .4em;
+  vertical-align: -.1em;
+  background: currentColor;
+  mask: url('../assets/icons/chevron-down.svg') center / contain no-repeat;
+  transform: rotate(-90deg);
+}
+
+details[open] > summary.section-title::after,
+details[open] > summary.disclosure-toggle::after,
+.disclosure-toggle[aria-expanded="true"]::after,
+.disclosure-toggle[data-direction="down"]::after {
+  transform: none;
+}
+
+.disclosure-toggle[data-direction="up"]::after { transform: rotate(180deg); }
 
 .tezaurs-check,
 .meaning-existence-check,
-.sense-research {
+.draft-section {
   margin-top: 16px;
   border-top: 1px solid #ccc;
   padding-top: 12px;
@@ -154,11 +178,14 @@
 }
 
 .review-history-list {
+  color: #666;
   list-style: none;
   padding: 0 6px 0 0;
   max-height: 45vh;
   overflow-y: auto;
 }
+
+.review-history > .text-action + .text-action { margin-inline-start: 12px; }
 
 .review-history-list li + li {
   margin-top: 8px;

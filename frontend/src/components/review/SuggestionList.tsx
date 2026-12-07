@@ -59,7 +59,7 @@ export function SuggestionList({
   return (
     <aside aria-label="Ieteikumu saraksts">
       <details className="suggestion-filter-panel">
-        <summary className="suggestion-count">
+        <summary className="suggestion-count disclosure-toggle">
           <span role="status">{loading ? 'Ielādē...' : `${totalItems} atbilstoši ieraksti`}</span>
           <span> ({status === null ? 'Visi' : reviewStatusLabels[status]}{assignee && ` · ${assignee}`})</span>
         </summary>

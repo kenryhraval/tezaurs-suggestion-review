@@ -55,7 +55,7 @@ public class SenseClusteringService {
             throw new ConflictException("Atlasiet vismaz vienu neapstiprinātu piemēru ar meklēto vārdu.");
         }
 
-        List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(reviewId);
+        List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
         String lemma = review.getReviewedTerm();
         var context = ModelSenseInputFormatter.context(savedSenses, savedExamples, lemma);
         List<String> usages = submittedExamples.stream().map(ModelExample::formattedCitation).toList();

@@ -2,6 +2,9 @@ import { useState } from 'react'
 import type { Review, TezaursEntryCandidate } from '../../api/types'
 import { tezaursEntryUrl } from '../../config/tezaurs'
 import { reviewStatusLabels, reviewTypeLabels } from '../../review/statuses'
+import lockedIcon from '../../assets/icons/lock.svg'
+import unlockedIcon from '../../assets/icons/lock-open.svg'
+import { Icon } from '../shared/Icon'
 import { ReviewHistory } from './ReviewHistory'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { EditButton } from '../shared/EditButton'
@@ -35,6 +38,7 @@ export function ReviewSummary({
   const canRelease = reviewInProgress && review.availableStatusActions.includes('READY_FOR_REVIEW')
 
   const isAssignee = reviewInProgress && username !== null && review.assignee === username
+  const lockLabel = review.editingLocked ? 'Atslēgt perēkli' : 'Aizslēgt perēkli'
 
   async function handleAssignmentChange(nextStatus: 'IN_PROGRESS' | 'READY_FOR_REVIEW') {
     if (changingAssignment || changingLock) {
@@ -100,6 +104,21 @@ export function ReviewSummary({
         {editable && (
           <EditButton label="Labot perēkļa nosaukumu" onClick={openTitleEditor} />
         )}
+        {isAssignee && <button
+          type="button"
+          className="icon-button review-lock-control"
+          aria-pressed={review.editingLocked}
+          aria-haspopup="dialog"
+          aria-label={lockLabel}
+          title={lockLabel}
+          disabled={changingAssignment || changingLock}
+          onClick={() => {
+            setLockError('')
+            setLockConfirmation(!review.editingLocked)
+          }}
+        >
+          <Icon src={review.editingLocked ? lockedIcon : unlockedIcon} />
+        </button>}
       </div>
       {review.type !== 'UNKNOWN' && <div className="review-summary-type">
         {review.type === 'SENSE' && matchedEntry
@@ -136,20 +155,6 @@ export function ReviewSummary({
             >
               Paņemt
             </button>
-          )}
-          {isAssignee && (
-            <label className="review-lock-control">
-              <input
-                type="checkbox"
-                checked={review.editingLocked}
-                disabled={changingAssignment || changingLock}
-                onChange={(event) => {
-                  setLockError('')
-                  setLockConfirmation(event.target.checked)
-                }}
-              />
-              {' '}Aizslēgt perēkli
-            </label>
           )}
           {review.editingLocked && !isAssignee && <p className="muted">Labot var tikai atbildīgais.</p>}
         </div>

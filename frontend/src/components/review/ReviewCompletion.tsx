@@ -5,13 +5,14 @@ import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 type CompletionStatus = 'NEEDS_EXPERT' | 'COMPLETED'
 
 type Props = {
+  sectionNumber: string
   status: Review['status']
   availableStatusActions: Review['availableStatusActions']
   busy: boolean
   onStatusChange: (status: CompletionStatus) => Promise<Review>
 }
 
-export function ReviewCompletion({ status, availableStatusActions, busy, onStatusChange }: Props) {
+export function ReviewCompletion({ sectionNumber, status, availableStatusActions, busy, onStatusChange }: Props) {
   const [statusAwaitingConfirmation, setStatusAwaitingConfirmation] = useState<CompletionStatus | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -46,7 +47,7 @@ export function ReviewCompletion({ status, availableStatusActions, busy, onStatu
 
   return (
     <>
-      <h4 className="review-subheading">4.4. Darba pabeigšana</h4>
+      <h4 className="review-subheading">{sectionNumber} Darba pabeigšana</h4>
       <p className="review-subtitle">Vai nepieciešams eksperta apstiprinājums?</p>
       <div className="intake-choices" role="group" aria-label="Vai nepieciešams eksperta apstiprinājums?">
         <button

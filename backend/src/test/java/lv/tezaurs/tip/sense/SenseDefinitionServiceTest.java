@@ -59,7 +59,7 @@ class SenseDefinitionServiceTest {
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
-        when(senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId()))
+        when(senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                 .thenReturn(List.of(target, other, dictionarySense));
     }
 

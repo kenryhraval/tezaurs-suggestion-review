@@ -43,9 +43,12 @@ CREATE TABLE review_history (
     new_type VARCHAR(16) NOT NULL,
     previous_assignee VARCHAR(255),
     new_assignee VARCHAR(255),
-    merged_suggestion_id INTEGER,
-    merged_suggestion_term TEXT,
-    merged_suggestion_submitted_at TIMESTAMPTZ
+    suggestion_action VARCHAR(24),
+    suggestion_id INTEGER,
+    suggestion_term TEXT,
+    suggestion_submitted_at TIMESTAMPTZ,
+    related_review_public_id TEXT,
+    related_review_term TEXT
 );
 
 CREATE INDEX ix_review_history_by_review ON review_history (review_id, id);
@@ -111,7 +114,7 @@ CREATE TABLE senses (
     approved BOOLEAN NOT NULL DEFAULT FALSE,
     existing_sense_id INTEGER,
     origin VARCHAR(16) CHECK (origin IN ('SUGGESTED', 'CLUSTERED', 'MANUAL')),
-    order_no INTEGER NOT NULL,
+    order_no INTEGER,
     flags JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,

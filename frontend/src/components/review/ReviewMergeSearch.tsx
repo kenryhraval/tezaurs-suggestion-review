@@ -154,9 +154,9 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
         onClick={() => { setError(''); setConfirming(true) }}>
         Apvienot
       </button>
-      {(results.nextPage !== null || visibleCount < results.items.length) && <button className="btn btn-sm btn-light" type="button" disabled={searching}
+      {(results.nextPage !== null || visibleCount < results.items.length) && <button className="text-action disclosure-toggle" data-direction="down" type="button" disabled={searching}
         onClick={showMore}>{searching ? 'Ielādē…' : 'Rādīt vairāk'}</button>}
-      {visibleResults.length > pageSize && <button className="btn btn-sm btn-light" type="button" disabled={searching}
+      {visibleResults.length > pageSize && <button className="text-action disclosure-toggle" data-direction="up" type="button" disabled={searching}
         onClick={showLess}>Rādīt mazāk</button>}
     </div>}
     {confirming && onMerge && <ConfirmationDialog

@@ -1,5 +1,5 @@
 import { UsageCheck } from '../usage/UsageCheck'
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import * as reviewsApi from '../../api/reviews'
 import type {
   Review,
@@ -16,9 +16,9 @@ import { EntryForm } from '../draft/EntryForm'
 import { SuggestionSourcesList } from './SuggestionSourcesList'
 import { ReviewCompletion } from './ReviewCompletion'
 import { ReviewSummary } from './ReviewSummary'
-import { SenseResearchSection } from '../research/SenseResearchSection'
+import { DraftSection } from '../draft/DraftSection'
 
-type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'research'
+type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'draft'
 
 type Props = {
   initialReview: Review
@@ -33,6 +33,12 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   const [review, setReview] = useState(initialReview)
   const [historyRevision, setHistoryRevision] = useState(0)
 
+  useEffect(() => {
+    const previousTitle = document.title
+    document.title = `${review.reviewedTerm} | Perēklis`
+    return () => { document.title = previousTitle }
+  }, [review.reviewedTerm])
+
   const { status, stage, assignee } = review
 
   // visibility and control rules for workflow
@@ -40,12 +46,11 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   const editable = status === 'IN_PROGRESS' && !lockedForCurrentUser
   const canDecide = status === 'IN_PROGRESS' && username !== null && assignee === username
   const showTezaurs = status !== 'NEW' && status !== 'GARBAGE' && status !== 'READY_FOR_REVIEW'
-  const showUsage = showTezaurs && (stage !== 'CHECKING_TEZAURS'
-    || (status === 'ALREADY_EXISTS' && review.matchedEntryId !== null))
-  const showResearch = showTezaurs && stage === 'DRAFTING'
+  const showUsage = showTezaurs && stage !== 'CHECKING_TEZAURS'
+  const showDraft = showTezaurs && stage === 'DRAFTING'
 
   // load review resources and keep them up to date
-  const data = useReviewData(review, showResearch)
+  const data = useReviewData(review, showDraft)
 
   function sectionExpansion(section: ReviewSection) {
     return {
@@ -98,6 +103,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   async function handleDetach(suggestionId: number) {
     const updated = await reviewsApi.moveSuggestionToNewReview(review.id, suggestionId)
     applyReviewUpdate(updated)
+    setHistoryRevision((revision) => revision + 1)
   }
 
   async function handleChangeReviewType(selection: SaveReviewType) {
@@ -179,8 +185,8 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
           />
         )}
 
-        {showResearch && (
-          <SenseResearchSection
+        {showDraft && (
+          <DraftSection
             review={review}
             senses={data.senses}
             exampleCounts={data.exampleCounts}
@@ -190,9 +196,8 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             loading={data.sensesLoading}
             readError={data.sensesError}
             editable={editable}
-            {...sectionExpansion('research')}
-            onSenseSaved={data.handleSenseSaved}
-            onSenseRemoved={data.handleSenseRemoved}
+            {...sectionExpansion('draft')}
+            onSenseUpdated={data.handleSenseUpdated}
             onSensesReplaced={data.replaceSenses}
             onExamplesChanged={data.handleExamplesChanged}
           >
@@ -202,12 +207,13 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
               <EntryForm reviewId={review.id} editable={editable} options={data.formOptions} />
             </>}
             <ReviewCompletion
+              sectionNumber={review.type === 'ENTRY' ? '4.4.' : '4.3.'}
               status={status}
               availableStatusActions={review.availableStatusActions}
               busy={changingAssignment}
               onStatusChange={handleStatusChange}
             />
-          </SenseResearchSection>
+          </DraftSection>
         )}
       </div>
     </article>

@@ -10,6 +10,7 @@ import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.example.entity.Example;
@@ -32,6 +33,11 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class SenseService {
+    // existing senses first, then approved new ones by orderNo; unapproved senses come last.
+    private static final Comparator<Sense> BY_ORDER = Comparator
+            .comparing((Sense sense) -> sense.getExistingSenseId() == null)
+            .thenComparing(Sense::getOrderNo, Comparator.nullsLast(Comparator.naturalOrder()));
+
     private final SenseRepository senseRepository;
     private final TezaursSenseRepository tezaursSenseRepository;
     private final TezaursFlagService flagService;
@@ -41,9 +47,7 @@ public class SenseService {
     @Transactional(readOnly = true)
     public List<SenseResponse> findAllForReview(UUID reviewId) {
         reviewEdits.getRequiredReview(reviewId);
-        List<Sense> senses = findSenses(reviewId);
-
-        return senses.stream().map(SenseResponse::from).toList();
+        return toResponses(findSenses(reviewId));
     }
 
     @Transactional
@@ -65,29 +69,28 @@ public class SenseService {
                     }
                 });
 
-        int orderNo = nextOrderNo(senses);
         for (String gloss : submittedDefinitions) {
             Sense sense = new Sense(reviewId);
             sense.setOrigin(SenseOrigin.SUGGESTED);
             sense.setGloss(gloss);
-            sense.setOrderNo(orderNo++);
             senseRepository.save(sense);
         }
     }
 
     @Transactional
-    public SenseResponse create(UUID reviewId, SaveSenseRequest request, String authorization) {
+    public List<SenseResponse> create(UUID reviewId, SaveSenseRequest request, String authorization) {
         Review review = lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = new Sense(reviewId);
         sense.setOrigin(SenseOrigin.MANUAL);
-        sense.setOrderNo(nextOrderNo(senses));
+        senses.add(sense);
 
-        return saveSense(review, sense, request, senses, authorization);
+        saveSense(review, sense, request, senses, authorization);
+        return toResponses(senses);
     }
 
     @Transactional
-    public SenseResponse update(UUID reviewId, UUID senseId, SaveSenseRequest request, String authorization) {
+    public List<SenseResponse> update(UUID reviewId, UUID senseId, SaveSenseRequest request, String authorization) {
         Review review = lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
@@ -95,11 +98,12 @@ public class SenseService {
             throw new ConflictException("Esošas Tēzaura nozīmes datus labo Tēzaura redaktorā.");
         }
 
-        return saveSense(review, sense, request, senses, authorization);
+        saveSense(review, sense, request, senses, authorization);
+        return toResponses(senses);
     }
 
     @Transactional
-    public void delete(UUID reviewId, UUID senseId, String authorization) {
+    public List<SenseResponse> delete(UUID reviewId, UUID senseId, String authorization) {
         lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
@@ -112,10 +116,13 @@ public class SenseService {
 
         List.copyOf(sense.getExamples()).forEach(example -> ExampleService.assignToSense(example, null));
         senseRepository.delete(sense);
+        senses.remove(sense);
+        renumberSiblings(senses, sense.getParentSenseId());
+        return toResponses(senses);
     }
 
     @Transactional
-    public SenseResponse merge(UUID reviewId, UUID sourceSenseId, UUID targetSenseId, String authorization) {
+    public List<SenseResponse> merge(UUID reviewId, UUID sourceSenseId, UUID targetSenseId, String authorization) {
         lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense source = requireSense(sourceSenseId, senses);
@@ -139,16 +146,45 @@ public class SenseService {
             }
         }
 
-        for (Sense child : children) {
+        // Subsenses in the draft join the end of the target's subsenses, keeping their order.
+        for (Sense child : children.stream().sorted(BY_ORDER).toList()) {
+            Integer orderNo = child.getOrderNo() == null ? null : nextOrderNo(senses, targetSenseId);
             child.setParentSenseId(targetSenseId);
+            child.setOrderNo(orderNo);
         }
         List.copyOf(source.getExamples()).forEach(example -> ExampleService.assignToSense(example, target));
         senseRepository.delete(source);
+        senses.remove(source);
+        renumberSiblings(senses, source.getParentSenseId());
 
-        return SenseResponse.from(target);
+        return toResponses(senses);
     }
 
-    private SenseResponse saveSense(Review review, Sense sense, SaveSenseRequest request, List<Sense> senses,
+    @Transactional
+    public List<SenseResponse> move(UUID reviewId, UUID senseId, UUID adjacentSenseId, String authorization) {
+        Review review = lockReviewForSenseEdit(reviewId, authorization);
+        reviewEdits.requireCanReorderSenses(review, authorization);
+        List<Sense> senses = findSenses(reviewId);
+        Sense sense = requireSense(senseId, senses);
+        Sense adjacent = requireSense(adjacentSenseId, senses);
+
+        List<Sense> siblings = senses.stream()
+                .filter(Sense::isApprovedDraft)
+                .filter(item -> Objects.equals(item.getParentSenseId(), sense.getParentSenseId()))
+                .toList();
+        if (!siblings.contains(sense) || !siblings.contains(adjacent)
+                || Math.abs(sense.getOrderNo() - adjacent.getOrderNo()) != 1) {
+            throw new ConflictException("Var mainīt tikai blakus esošu apstiprinātu nozīmju secību.");
+        }
+
+        Integer order = sense.getOrderNo();
+        sense.setOrderNo(adjacent.getOrderNo());
+        adjacent.setOrderNo(order);
+
+        return toResponses(senses);
+    }
+
+    private void saveSense(Review review, Sense sense, SaveSenseRequest request, List<Sense> senses,
             String authorization) {
         if (request.gloss().isBlank()) {
             throw new ConflictException("Nozīmei jānorāda skaidrojums.");
@@ -166,14 +202,28 @@ public class SenseService {
             throw new ConflictException("Vispirms atceliet šīs pamatnozīmes apakšnozīmju apstiprinājumu.");
         }
 
+        // A sense joins the end of its siblings when it enters the draft or changes parent there;
+        // the siblings it leaves close the gap.
+        UUID previousParentId = sense.getParentSenseId();
+        boolean parentChanged = !Objects.equals(previousParentId, request.parentSenseId());
+        boolean leavesSiblings = sense.isApproved() && (!approved || parentChanged);
+        boolean joinsSiblings = approved && (!sense.isApproved() || parentChanged);
+        Integer orderNo = !approved ? null
+                : joinsSiblings ? nextOrderNo(senses, request.parentSenseId())
+                : sense.getOrderNo();
+
         sense.setGloss(request.gloss().trim());
         sense.setParentSenseId(request.parentSenseId());
         sense.setApproved(approved);
+        sense.setOrderNo(orderNo);
         if (request.flags() != null) {
             sense.setFlags(new HashMap<>(request.flags()));
         }
+        if (leavesSiblings) {
+            renumberSiblings(senses, previousParentId);
+        }
 
-        return SenseResponse.from(senseRepository.save(sense));
+        senseRepository.save(sense);
     }
 
     private void validateParent(Review review, UUID senseId, SaveSenseRequest request, List<Sense> senses, boolean approved) {
@@ -225,11 +275,10 @@ public class SenseService {
             validateClusteringExamples(unassigned.exampleIds(), examplesById, reportedExampleIds);
         }
 
-        int orderNo = nextOrderNo(senses);
         for (SenseCluster cluster : senseClusters) {
             Sense targetSense = savedSensesById.get(cluster.senseId());
             if (targetSense == null) {
-                Sense proposedSense = new Sense(UUID.randomUUID(), reviewId, cluster.description(), null, orderNo++);
+                Sense proposedSense = new Sense(UUID.randomUUID(), reviewId, cluster.description(), null, null);
                 proposedSense.setOrigin(SenseOrigin.CLUSTERED);
                 proposedSense.setModelReason(cluster.reason());
                 proposedSense.setModelSenseType(cluster.senseType());
@@ -250,7 +299,7 @@ public class SenseService {
             }
         }
 
-        return senses.stream().map(SenseResponse::from).toList();
+        return toResponses(senses);
     }
 
     private void validateClusteringExamples(List<UUID> exampleIds, Map<UUID, Example> examplesById,
@@ -281,31 +330,63 @@ public class SenseService {
         Map<Integer, Sense> references = new HashMap<>();
         senses.stream().filter(sense -> sense.getExistingSenseId() != null)
                 .forEach(sense -> references.put(sense.getExistingSenseId(), sense));
-        int orderNo = nextOrderNo(senses);
         var dictionarySenses = tezaursSenseRepository.findOrderedByEntryId(review.getMatchedEntryId());
+        List<Sense> added = new ArrayList<>();
         for (var existing : dictionarySenses) {
-            Sense reference = references.get(existing.getId());
-            if (reference == null) {
-                String gloss = existing.getGloss();
-                if (gloss == null || gloss.isBlank()) gloss = "Skaidrojums nav norādīts.";
-                reference = senseRepository.save(new Sense(UUID.randomUUID(), review.getId(), gloss, existing.getId(), orderNo++));
-                senses.add(reference);
-                references.put(existing.getId(), reference);
-            }
+            if (references.containsKey(existing.getId())) continue;
+
+            String gloss = existing.getGloss();
+            if (gloss == null || gloss.isBlank()) gloss = "Skaidrojums nav norādīts.";
+            Sense reference = senseRepository.save(new Sense(UUID.randomUUID(), review.getId(), gloss, existing.getId(), null));
+            senses.add(reference);
+            added.add(reference);
+            references.put(existing.getId(), reference);
         }
         for (var existing : dictionarySenses) {
             Sense parent = references.get(existing.getParentSenseId());
             references.get(existing.getId()).setParentSenseId(parent == null ? null : parent.getId());
         }
+
+        // Added in dictionary order, so appending keeps the order; renumbering then moves them
+        // before any new senses already approved under the same parent.
+        for (Sense reference : added) {
+            reference.setOrderNo(nextOrderNo(senses, reference.getParentSenseId()));
+        }
+        added.stream().map(Sense::getParentSenseId).distinct().forEach(parentId -> renumberSiblings(senses, parentId));
+    }
+
+    // Numbers the draft senses under one parent 1, 2, 3… after every change.
+    private void renumberSiblings(List<Sense> senses, UUID parentId) {
+        List<Sense> siblings = numberedSiblings(senses, parentId).sorted(BY_ORDER).toList();
+        for (int index = 0; index < siblings.size(); index++) {
+            siblings.get(index).setOrderNo(index + 1);
+        }
+    }
+
+    private int nextOrderNo(List<Sense> senses, UUID parentId) {
+        return numberedSiblings(senses, parentId).mapToInt(Sense::getOrderNo).max().orElse(0) + 1;
+    }
+
+    private Stream<Sense> numberedSiblings(List<Sense> senses, UUID parentId) {
+        return senses.stream()
+                .filter(sense -> sense.getOrderNo() != null && Objects.equals(sense.getParentSenseId(), parentId));
+    }
+
+    // Display order: each root sense followed by its subsenses, both by BY_ORDER.
+    private List<SenseResponse> toResponses(List<Sense> senses) {
+        List<SenseResponse> responses = new ArrayList<>();
+        senses.stream().filter(sense -> sense.getParentSenseId() == null).sorted(BY_ORDER).forEach(root -> {
+            responses.add(SenseResponse.from(root));
+            senses.stream().filter(sense -> root.getId().equals(sense.getParentSenseId())).sorted(BY_ORDER)
+                    .map(SenseResponse::from).forEach(responses::add);
+        });
+        return responses;
     }
 
     private List<Sense> findSenses(UUID reviewId) {
-        return new ArrayList<>(senseRepository.findAllByReviewIdOrderByOrderNoAscIdAsc(reviewId));
+        return new ArrayList<>(senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId));
     }
 
-    private int nextOrderNo(List<Sense> senses) {
-        return senses.stream().mapToInt(Sense::getOrderNo).max().orElse(0) + 1;
-    }
 
     private Sense requireSense(UUID senseId, List<Sense> senses) {
         return senses.stream().filter(sense -> sense.getId().equals(senseId)).findFirst()

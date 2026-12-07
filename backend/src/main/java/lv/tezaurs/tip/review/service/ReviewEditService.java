@@ -90,10 +90,11 @@ public class ReviewEditService {
     }
 
     public void requireCanApproveSense(Review review, String authorization) {
-        requireCanEditSenses(review, authorization);
-        if (!isInProgressAndDrafting(review)) {
-            throw new ConflictException("Pirms nozīmes apstiprināšanas apstipriniet vārda lietojumu.");
-        }
+        requireCanEditSenseDraft(review, authorization, "Pirms nozīmes apstiprināšanas apstipriniet vārda lietojumu.");
+    }
+
+    public void requireCanReorderSenses(Review review, String authorization) {
+        requireCanEditSenseDraft(review, authorization, "Pirms nozīmju kārtošanas apstipriniet vārda lietojumu.");
     }
 
     public List<ReviewStatus> availableStatusActions(Review review, String username) {
@@ -144,7 +145,8 @@ public class ReviewEditService {
             case IN_PROGRESS -> Set.of(ReviewStatus.INVENTED, ReviewStatus.ALREADY_EXISTS, ReviewStatus.INSUFFICIENT_DATA,
                     ReviewStatus.NEEDS_EXPERT, ReviewStatus.COMPLETED, ReviewStatus.READY_FOR_REVIEW, ReviewStatus.GARBAGE);
             case INVENTED, INSUFFICIENT_DATA, NEEDS_EXPERT, ALREADY_EXISTS -> Set.of(ReviewStatus.IN_PROGRESS);
-            case COMPLETED, GARBAGE -> Set.of();
+            case GARBAGE -> Set.of(ReviewStatus.READY_FOR_REVIEW);
+            case COMPLETED -> Set.of();
         };
     }
 
@@ -173,6 +175,13 @@ public class ReviewEditService {
     private void requireKnownType(Review review) {
         if (review.getType() == ReviewType.UNKNOWN) {
             throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
+        }
+    }
+
+    private void requireCanEditSenseDraft(Review review, String authorization, String notDraftingMessage) {
+        requireCanEditSenses(review, authorization);
+        if (!isInProgressAndDrafting(review)) {
+            throw new ConflictException(notDraftingMessage);
         }
     }
 

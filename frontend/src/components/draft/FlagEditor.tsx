@@ -112,9 +112,10 @@ export function FlagEditor({ scope, definitions, flags, onChange }: Props) {
   return (
     <div className="flag-editor">
       <label>
-        Pazīmes
+        {scope !== 'S' && 'Pazīmes'}
         <select
           className="custom-select custom-select-sm"
+          aria-label="Pievienot pazīmi"
           value=""
           onChange={(event) => addFlag(event.target.value)}
         >

@@ -76,9 +76,12 @@ export type ReviewHistoryItem = {
   newType: ReviewType
   previousAssignee: string | null
   newAssignee: string | null
-  mergedSuggestion: {
+  suggestionChange: {
+    action: 'MERGED' | 'DETACHED' | 'CREATED_FROM_DETACH'
     submittedTerm: string | null
     submittedAt: string | null
+    relatedReviewPublicId: string | null
+    relatedReviewTerm: string | null
   } | null
 }
 
@@ -191,7 +194,8 @@ export type Sense = {
   modelSenseType: string | null
   modelConfidence: number | null
   parentSenseId: string | null
-  orderNo: number
+  // Position among siblings, as in Tēzaurs (shown as "2" or "2.1"). Null while not in the draft.
+  orderNo: number | null
   flags: FlagMap
 }
 

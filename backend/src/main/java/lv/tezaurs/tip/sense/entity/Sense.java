@@ -72,9 +72,9 @@ public class Sense {
     @Setter
     private Double modelConfidence;
 
-    @Column(name = "order_no", nullable = false)
+    @Column(name = "order_no")
     @Setter
-    private int orderNo;
+    private Integer orderNo;
 
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
@@ -99,7 +99,7 @@ public class Sense {
     }
 
     public Sense(UUID id, UUID reviewId, String description,
-            Integer existingSenseId, int orderNo) {
+            Integer existingSenseId, Integer orderNo) {
         this.id = id;
         this.reviewId = reviewId;
         this.gloss = description.trim();

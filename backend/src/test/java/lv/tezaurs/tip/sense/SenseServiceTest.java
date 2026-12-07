@@ -25,6 +25,7 @@ import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
+import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.sense.dto.UnassignedExamples;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
@@ -55,7 +56,7 @@ class SenseServiceTest {
         review.setMatchedEntryId(42);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
         when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
-        when(senses.findAllByReviewIdOrderByOrderNoAscIdAsc(review.getId())).thenReturn(saved);
+        when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId())).thenReturn(saved);
         when(senses.save(any(Sense.class))).thenAnswer(call -> {
             Sense sense = call.getArgument(0);
             if (!saved.contains(sense)) saved.add(sense);
@@ -107,16 +108,41 @@ class SenseServiceTest {
     }
 
     @Test
+    void movesOnlyAmongApprovedSenses() {
+        Sense first = addSavedSense("First", true, null);
+        Sense candidate = addSavedSense("Candidate", false, null);
+        Sense second = addSavedSense("Second", true, null);
+
+        assertThatThrownBy(() -> service.move(review.getId(), first.getId(), candidate.getId(), "editor"))
+                .isInstanceOf(ConflictException.class);
+        assertThat(service.move(review.getId(), first.getId(), second.getId(), "editor"))
+                .extracting(SenseResponse::id).containsExactly(second.getId(), first.getId(), candidate.getId());
+    }
+
+    @Test
     void createsAnUnapprovedSenseAndKeepsItVisibleAfterApproval() {
-        var created = service.create(review.getId(), createSenseRequest(" Meaning ", null, null), "editor");
+        var created = service.create(review.getId(), createSenseRequest(" Meaning ", null, null), "editor").getFirst();
         assertThat(created.gloss()).isEqualTo("Meaning");
         assertThat(created.approved()).isFalse();
         assertThat(created.flags()).isEmpty();
 
-        var approved = service.update(review.getId(), created.id(), createSenseRequest("Meaning", null, true), "editor");
+        var approved = service.update(review.getId(), created.id(), createSenseRequest("Meaning", null, true), "editor").getFirst();
         assertThat(approved.approved()).isTrue();
         assertThat(service.findAllForReview(review.getId())).singleElement()
                 .satisfies(sense -> assertThat(sense.id()).isEqualTo(created.id()));
+    }
+
+    @Test
+    void approvingAParentLeavesItsChildUnapproved() {
+        Sense parent = addSavedSense("Parent", false, null);
+        Sense child = addSavedSense("Child", false, null);
+        child.setParentSenseId(parent.getId());
+
+        service.update(review.getId(), parent.getId(), createSenseRequest("Parent", null, true), "editor");
+
+        assertThat(parent.isApproved()).isTrue();
+        assertThat(child.isApproved()).isFalse();
+        assertThat(child.getParentSenseId()).isEqualTo(parent.getId());
     }
 
     @Test
@@ -126,7 +152,7 @@ class SenseServiceTest {
         Example example = createExternalExample();
         ExampleService.assignToSense(example, sense);
 
-        var edited = service.update(review.getId(), sense.getId(), createSenseRequest("Edited", null, true), "editor");
+        var edited = service.update(review.getId(), sense.getId(), createSenseRequest("Edited", null, true), "editor").getFirst();
 
         assertThat(edited.flags()).containsEntry("Lietojums", List.of("Sarunvaloda"));
         assertThat(example.getSense()).isSameAs(sense);
@@ -166,6 +192,20 @@ class SenseServiceTest {
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.delete(review.getId(), first.getFirst().id(), "editor")).isInstanceOf(ConflictException.class);
         verify(tezaursSenses, never()).save(any());
+    }
+
+    @Test
+    void numbersDraftSensesWithinTheirParent() {
+        Sense existingRoot = addSavedSense("Existing", false, 7);
+        Sense first = addSavedSense("First", true, null);
+        Sense second = addSavedSense("Second", true, null);
+
+        service.update(review.getId(), first.getId(), createSenseRequest("First", null, false), "editor");
+        assertThat(first.getOrderNo()).isNull();
+        assertThat(second.getOrderNo()).isEqualTo(2);
+
+        service.update(review.getId(), second.getId(), createSenseRequest("Second", existingRoot.getId(), true), "editor");
+        assertThat(second.getOrderNo()).isEqualTo(1);
     }
 
     @Test
@@ -260,7 +300,9 @@ class SenseServiceTest {
         Sense dictionaryRoot = addSavedSense("Dictionary root", false, 7);
         Sense dictionaryChild = addSavedSense("Dictionary child", false, 8);
         dictionaryChild.setParentSenseId(dictionaryRoot.getId());
-        assertThat(service.create(review.getId(), createSenseRequest("Child", dictionaryRoot.getId(), true), "editor").parentSenseId()).isEqualTo(dictionaryRoot.getId());
+        assertThat(service.create(review.getId(), createSenseRequest("Child", dictionaryRoot.getId(), true), "editor"))
+                .filteredOn(sense -> sense.existingSenseId() == null).singleElement()
+                .extracting(SenseResponse::parentSenseId).isEqualTo(dictionaryRoot.getId());
         assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Grandchild", dictionaryChild.getId(), true), "editor"))
                 .isInstanceOf(ConflictException.class);
         Sense unapproved = addSavedSense("Unapproved", false, null);
@@ -282,7 +324,8 @@ class SenseServiceTest {
         ExampleService.assignToSense(retained, target);
         retained.setApproved(true);
 
-        var merged = service.merge(review.getId(), source.getId(), target.getId(), "editor");
+        var merged = service.merge(review.getId(), source.getId(), target.getId(), "editor").stream()
+                .filter(sense -> sense.id().equals(target.getId())).findFirst().orElseThrow();
 
         assertThat(merged.id()).isEqualTo(target.getId());
         assertThat(merged.gloss()).isEqualTo("Target wording");
@@ -346,12 +389,13 @@ class SenseServiceTest {
         review.setType(ReviewType.ENTRY);
         review.setStage(ReviewStage.CHECKING_USAGE);
         review.setMatchedEntryId(null);
-        var created = service.create(review.getId(), createSenseRequest("Meaning", null, null), "editor");
+        var created = service.create(review.getId(), createSenseRequest("Meaning", null, null), "editor").getFirst();
         assertThat(created.approved()).isFalse();
         assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Meaning", null, true), "editor"))
                 .isInstanceOf(ConflictException.class);
         review.setStage(ReviewStage.DRAFTING);
-        assertThat(service.create(review.getId(), createSenseRequest("Meaning", null, true), "editor").approved()).isTrue();
+        assertThat(service.create(review.getId(), createSenseRequest("Meaning", null, true), "editor"))
+                .anyMatch(SenseResponse::approved);
     }
 
     @ParameterizedTest
@@ -369,7 +413,9 @@ class SenseServiceTest {
     }
 
     private Sense addSavedSense(String gloss, boolean approved, Integer existingId) {
-        Sense sense = new Sense(UUID.randomUUID(), review.getId(), gloss, existingId, saved.size() + 1);
+        Integer orderNo = approved || existingId != null
+                ? (int) saved.stream().filter(other -> other.getOrderNo() != null).count() + 1 : null;
+        Sense sense = new Sense(UUID.randomUUID(), review.getId(), gloss, existingId, orderNo);
         sense.setApproved(approved);
         saved.add(sense);
         return sense;
