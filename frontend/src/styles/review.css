@@ -104,7 +104,7 @@
 
 .tezaurs-check,
 .meaning-existence-check,
-.entry-draft-section, .sense-research {
+.sense-research {
   margin-top: 16px;
   border-top: 1px solid #ccc;
   padding-top: 12px;
@@ -133,6 +133,12 @@
   color: #777;
   font-size: .875rem;
 }
+
+.review-summary-type a {
+  color: inherit;
+  text-decoration: none;
+}
+.review-summary-type a:hover, .review-summary-type a:focus-visible { color: var(--theme-color-dark); }
 
 .review-history {
   margin-top: 16px;
@@ -193,26 +199,34 @@
   font-weight: 600;
 }
 
+.review-section .review-subtitle,
+.sense-dialog-section .review-subtitle {
+  display: block;
+  margin: 0 0 8px;
+  color: #666;
+  font-size: .875rem;
+  font-weight: 400;
+}
+
 .intake-merge { margin-top: 20px; }
 
 .intake-choices button[aria-pressed="true"] {
-  opacity: 1;
   font-weight: 600;
 }
 
 .intake-choices > button[data-tone="positive"] {
-  background-color: #c6e2b9;
-  border-color: #759e65;
+  background-color: #dcefd3;
+  border-color: #bfd8b5;
 }
 
 .intake-choices > button[data-tone="negative"] {
-  background-color: #f0c4ce;
-  border-color: #bf8391;
+  background-color: #f7dde4;
+  border-color: #e5bcc8;
 }
 
 .intake-choices > button[data-tone="warning"] {
-  background-color: #fff0c1;
-  border-color: #c3a04f;
+  background-color: #fff2ce;
+  border-color: #e8d59c;
 }
 
 .intake-choices > button[data-tone="warning"][aria-pressed="true"] {

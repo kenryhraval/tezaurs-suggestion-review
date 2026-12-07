@@ -13,7 +13,6 @@
   min-height: 0;
   max-height: var(--example-list-height);
   overflow-y: auto;
-  scrollbar-gutter: stable;
   scrollbar-color: #999 #e6e6e6;
 }
 .example-scroll:focus-visible {

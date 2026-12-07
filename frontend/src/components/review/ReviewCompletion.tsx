@@ -46,16 +46,9 @@ export function ReviewCompletion({ status, availableStatusActions, busy, onStatu
 
   return (
     <>
-      <h4 className="review-subheading">5.3. Darba pabeigšana</h4>
-      <p className="muted">Vai nepieciešams eksperta apstiprinājums?</p>
+      <h4 className="review-subheading">4.4. Darba pabeigšana</h4>
+      <p className="review-subtitle">Vai nepieciešams eksperta apstiprinājums?</p>
       <div className="intake-choices" role="group" aria-label="Vai nepieciešams eksperta apstiprinājums?">
-        <button
-          data-tone="warning"
-          aria-pressed={selectedStatus === 'NEEDS_EXPERT'}
-          type="button"
-          disabled={isBusy || !availableStatusActions.includes('NEEDS_EXPERT')}
-          onClick={() => requestStatusChange('NEEDS_EXPERT')}
-        >Jā, vajag</button>
         <button
           data-tone="positive"
           aria-pressed={selectedStatus === 'COMPLETED'}
@@ -63,6 +56,13 @@ export function ReviewCompletion({ status, availableStatusActions, busy, onStatu
           disabled={isBusy || !availableStatusActions.includes('COMPLETED')}
           onClick={() => requestStatusChange('COMPLETED')}
         >Nē, nevajag</button>
+        <button
+          data-tone="negative"
+          aria-pressed={selectedStatus === 'NEEDS_EXPERT'}
+          type="button"
+          disabled={isBusy || !availableStatusActions.includes('NEEDS_EXPERT')}
+          onClick={() => requestStatusChange('NEEDS_EXPERT')}
+        >Jā, vajag</button>
       </div>
       {statusAwaitingConfirmation && <ConfirmationDialog
         message={statusAwaitingConfirmation === 'NEEDS_EXPERT'

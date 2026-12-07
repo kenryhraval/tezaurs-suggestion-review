@@ -13,12 +13,12 @@ export function ModelSelector({ models, value, disabled, onChange }: Props) {
   return (
     <select
       className="custom-select custom-select-sm sense-model-select"
-      aria-label="MI modelis"
+      aria-label="Modelis"
       value={selectedModelId}
       disabled={disabled || models.length === 0}
       onChange={(event) => onChange(event.target.value)}
     >
-      <option value="" disabled>{models.length ? 'Izvēlieties modeli' : 'MI modeļi nav pieejami'}</option>
+      <option value="" disabled>{models.length ? 'Izvēlieties modeli' : 'Modeļi nav pieejami'}</option>
       {models.map((model) => <option key={model.id} value={model.id}>{model.label}</option>)}
     </select>
   )

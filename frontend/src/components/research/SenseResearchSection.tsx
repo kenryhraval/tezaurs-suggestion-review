@@ -1,12 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useEffect, useState, type ReactNode } from 'react'
 import * as examplesApi from '../../api/examples'
 import * as modelsApi from '../../api/models'
 import * as senseResearchApi from '../../api/senseResearch'
 import * as sensesApi from '../../api/senses'
-import type { ModelOptionResponse, Review, SavedExampleCounts, Sense, SenseOrigin } from '../../api/types'
+import type { FlagMap, ModelOptionResponse, Review, SavedExampleCounts, Sense, SenseOrigin, TezaursFormOptions } from '../../api/types'
 import eyeIcon from '../../assets/icons/eye.svg'
 import eyeOffIcon from '../../assets/icons/eye-off.svg'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
+import { EditButton } from '../shared/EditButton'
 import { Icon } from '../shared/Icon'
 import { TezaursGloss } from '../tezaurs/TezaursGloss'
 import { CreateSenseDialog } from './CreateSenseDialog'
@@ -25,6 +26,8 @@ type Props = {
   senses: Sense[]
   exampleCounts: SavedExampleCounts | null
   exampleCountsError: string
+  options: TezaursFormOptions | null
+  children: ReactNode
   examplesVersion: number
   loading: boolean
   readError: string
@@ -40,9 +43,10 @@ type Props = {
 type OpenDialog = { kind: 'sense'; senseId: string } | { kind: 'create' } | { kind: 'unassigned' }
 
 export function SenseResearchSection({ review, senses, exampleCounts, exampleCountsError, examplesVersion,
-  loading, readError, editable, expanded, onExpandedChange, onSenseSaved, onSenseRemoved, onSensesReplaced, onExamplesChanged }: Props) {
+  options, children, loading, readError, editable, expanded, onExpandedChange, onSenseSaved, onSenseRemoved, onSensesReplaced, onExamplesChanged }: Props) {
   const [models, setModels] = useState<ModelOptionResponse[]>([])
   const [modelId, setModelId] = useState('')
+  const [approvedOnly, setApprovedOnly] = useState(false)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [modelRunning, setModelRunning] = useState(false)
   const [savingApproval, setSavingApproval] = useState(false)
@@ -56,7 +60,7 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
       setModels(loaded)
       setModelId(loaded[0]?.id ?? '')
     }).catch((cause) => {
-      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt MI modeļus.')
+      if (!controller.signal.aborted) setError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt modeļus.')
     })
     return () => controller.abort()
   }, [])
@@ -73,12 +77,13 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
     return sense ? exampleCounts.bySense[sense.id] ?? 0 : exampleCounts.unassigned
   }
 
-  async function handleSaveSense(gloss: string, approved: boolean, parentSenseId: string | null) {
+  async function handleSaveSense(gloss: string, approved: boolean, parentSenseId: string | null, flags?: FlagMap) {
     const saved = await sensesApi.saveSense(review.id, {
       id: selectedSense?.id,
       gloss,
       approved,
       parentSenseId,
+      flags,
     })
     onSenseSaved(saved)
   }
@@ -128,7 +133,7 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
       onExamplesChanged()
       setConfirmingClustering(false)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'MI darbību neizdevās pabeigt.')
+      setError(cause instanceof Error ? cause.message : 'Neizdevās pabeigt klasterēšanu.')
     } finally {
       setModelRunning(false)
     }
@@ -137,7 +142,9 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
   const rootSenses = orderedSenses.filter((sense) => sense.parentSenseId === null)
 
   function renderSenseRow(sense: Sense, number: string) {
-    const stateClass = sense.existingSenseId !== null ? ' sense-row-existing' : ''
+    const existing = sense.existingSenseId !== null
+    const canEdit = editable && !existing
+    const stateClass = existing ? ' sense-row-existing' : ''
     const origin = sense.origin ? originLabels[sense.origin] : null
     const total = countSenseExamples(sense)
     const approved = exampleCounts?.approvedBySense[sense.id] ?? 0
@@ -155,34 +162,50 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
       >
         <Icon src={sense.approved ? eyeIcon : eyeOffIcon} large />
       </button>}
-      <button
-        type="button"
-        className="sense-row-open"
-        disabled={loading || modelRunning || savingApproval}
-        aria-haspopup="dialog"
-        onClick={() => setDialog({ kind: 'sense', senseId: sense.id })}
-      >
-        {sense.approved && <span className="sr-only">Apstiprināta nozīme.</span>}
-        {sense.existingSenseId !== null && <span className="sr-only">Esoša nozīme Tēzaurā.</span>}
+      <div className="sense-row-content">
         <span className="sense-row-number">{number}.</span>
         <span className="sense-row-description">
-          {sense.existingSenseId === null ? sense.gloss : <TezaursGloss gloss={sense.gloss} />}
+          {existing ? <TezaursGloss gloss={sense.gloss} /> : sense.gloss}
         </span>
         {origin && <small title={origin.title}>{origin.label}</small>}
-      </button>
+      </div>
       <span className="sense-row-examples" title={total === null ? undefined : countLabel}>
         {total === null ? '…' : <>
           <span aria-hidden="true">{approved}/{total}</span>
           <span className="sr-only">{countLabel}</span>
         </>}
       </span>
+      <EditButton
+        label={canEdit ? `Labot ${number}. nozīmi` : `Skatīt ${number}. nozīmi`}
+        icon={canEdit ? 'edit' : 'info'}
+        disabled={loading || modelRunning || savingApproval}
+        onClick={() => setDialog({ kind: 'sense', senseId: sense.id })}
+      />
+    </div>
+  }
+
+  function renderSenseGroup(parent: Sense, parentIndex: number, existing: boolean) {
+    const number = String(parentIndex + 1)
+    const filterApproved = approvedOnly && !existing
+    const childRows = orderedSenses.filter((sense) => sense.parentSenseId === parent.id)
+    const visibleChildren = childRows.map((sense, index) => ({ sense, number: `${number}.${index + 1}` }))
+      .filter(({ sense }) => (sense.existingSenseId !== null) === existing && (!filterApproved || sense.approved))
+    const showParent = (parent.existingSenseId !== null) === existing && (!filterApproved || parent.approved)
+    if (!showParent && visibleChildren.length === 0) return null
+
+    return <div className="sense-group" key={parent.id}>
+      {showParent && renderSenseRow(parent, number)}
+      {visibleChildren.length > 0 && <div className="sense-subsenses">
+        {visibleChildren.map(({ sense, number }) => renderSenseRow(sense, number))}
+      </div>}
     </div>
   }
 
   return <section className={`review-section sense-research${expanded ? ' is-open' : ''}`}>
     <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
-      <summary className="section-title">4. Nozīmju izpēte</summary>
+      <summary className="section-title">4. Nozīmes un melnraksts</summary>
       <h4 className="review-subheading">4.1. Piemēru klasterēšana</h4>
+      <p className="review-subtitle">Izvēlieties modeli, lai grupētu neapstiprinātos piemērus.</p>
       <div className="sense-research-actions">
         <ModelSelector
           models={models}
@@ -199,21 +222,23 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
           >Klasterēt piemērus</button>
         </div>
       </div>
-      <h4 className="review-subheading">4.2. Nozīmes un piemēri</h4>
       {loading && senses.length === 0 && <p className="muted">Ielādē nozīmes...</p>}
-      {!loading && !readError && senses.length === 0 && <p className="muted">Nozīmes vēl nav pievienotas.</p>}
       {exampleCountsError && <p className="error" role="alert">{exampleCountsError}</p>}
-      <div className="sense-groups">
-        {rootSenses.map((parent, parentIndex) => {
-          const children = orderedSenses.filter((sense) => sense.parentSenseId === parent.id)
-          return <div className="sense-group" key={parent.id}>
-            {renderSenseRow(parent, String(parentIndex + 1))}
-            {children.length > 0 && <div className="sense-subsenses">
-              {children.map((sense, childIndex) => renderSenseRow(sense, `${parentIndex + 1}.${childIndex + 1}`))}
-            </div>}
-          </div>
-        })}
-      </div>
+      {review.type === 'SENSE' && <>
+        <h4 className="review-subheading">4.2. Esošās nozīmes</h4>
+        <p className="review-subtitle">Pārskatiet Tēzaura nozīmes un tām piesaistītos piemērus.</p>
+        <div className="sense-groups">{rootSenses.map((sense, index) => renderSenseGroup(sense, index, true))}</div>
+      </>}
+      <h4 className="review-subheading">{review.type === 'SENSE' ? '4.3.' : '4.2.'} Jaunās nozīmes</h4>
+      <p className="review-subtitle">Apstipriniet nozīmes, ko iekļaut melnrakstā.</p>
+      <label className="sense-approved-filter">
+        <input type="checkbox" checked={approvedOnly} onChange={(event) => setApprovedOnly(event.target.checked)} />
+        Tikai apstiprinātās nozīmes
+      </label>
+      <div className="sense-groups">{rootSenses.map((sense, index) => renderSenseGroup(sense, index, false))}</div>
+      {!loading && !readError && !newSenses.some((sense) => !approvedOnly || sense.approved) && (
+        <p className="muted">{approvedOnly ? 'Nav apstiprinātu jaunu nozīmju.' : 'Jaunas nozīmes vēl nav pievienotas.'}</p>
+      )}
       <div className="sense-workspace-actions">
         <button
           type="button"
@@ -230,6 +255,7 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
           Nepiesaistītie piemēri
         </button>}
       </div>
+      {children}
       {error && !confirmingClustering && <p className="error" role="alert">{error}</p>}
     </details>
     {dialog?.kind === 'create' && <CreateSenseDialog
@@ -242,6 +268,7 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
       reviewId={review.id}
       examplesVersion={examplesVersion}
       sense={selectedSense}
+      options={options}
       senses={orderedSenses}
       initialModelId={modelId}
       exampleCount={countSenseExamples(selectedSense)}
@@ -268,7 +295,7 @@ export function SenseResearchSection({ review, senses, exampleCounts, exampleCou
       progressMessage="Klasterē piemērus…"
       error={error}
       title="Klasterēt piemērus"
-      message="MI klasterēs neapstiprinātos piemērus un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne MI atzīmes."
+      message="Modelis klasterēs neapstiprinātos piemērus un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne modeļa atzīmes."
       onConfirm={handleClusterExamples}
       onCancel={() => { setConfirmingClustering(false); setError('') }}
     />}

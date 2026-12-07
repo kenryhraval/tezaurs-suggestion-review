@@ -175,7 +175,7 @@ export function TezaursCheckForm({
         <fieldset className="review-controls">
           <h4 className="review-subheading">2.1. Šķirkļa izvēle</h4>
           <form onSubmit={handleSearch}>
-            <label className="muted" htmlFor={searchId}>{readOnly
+            <label className="review-subtitle" htmlFor={searchId}>{readOnly
               ? 'Meklējiet šķirkli Tēzaurā.'
               : 'Izvēlieties atbilstošo šķirkli vai norādiet, ka tāda nav.'}</label>
             <SearchField
@@ -234,7 +234,7 @@ export function TezaursCheckForm({
           {matchedEntryId !== null && (
             <div className="meaning-existence-check">
               <h4 className="review-subheading">2.2. Nozīmes pārbaude</h4>
-              <p className="muted">{pending
+              <p className="review-subtitle">{pending
                 ? 'Apstipriniet šķirkļa izvēli, lai pārbaudītu tā nozīmes.'
                 : selectedCandidate
                   ? `Vai iesniegtā nozīme jau ir šķirklī “${selectedCandidate.heading}”?`

@@ -1,6 +1,6 @@
 # Tēzaura ieteikumu perēklis
 
-Darba vide lietotāju ieteikumu izvērtēšanai un šķirkļu vai nozīmju melnrakstu sagatavošanai. Apvieno dublikātu apstrādi, lietojuma izpēti korpusos un MI atbalstu piemēru grupēšanā un definīciju veidošanā.
+Darba vide lietotāju ieteikumu izvērtēšanai un šķirkļu vai nozīmju melnrakstu sagatavošanai. Apvieno dublikātu apstrādi, lietojuma izpēti korpusos un modeļu izmantošanu piemēru grupēšanā un definīciju veidošanā.
 
 ![Backend](https://img.shields.io/badge/Backend-Java%20%2F%20Spring%20Boot-6DB33F)
 ![Frontend](https://img.shields.io/badge/Frontend-React%20%2F%20TypeScript-3178C6)

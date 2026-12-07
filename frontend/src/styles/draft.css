@@ -21,8 +21,7 @@
   padding: 0;
 }
 
-.draft-lexeme, .draft-sense { margin: 10px 0; }
-.draft-sense .draft-sense { margin-left: 24px; }
+.draft-lexeme { margin: 10px 0; }
 .existing-record {
   padding: 6px 8px;
   border-radius: 3px;

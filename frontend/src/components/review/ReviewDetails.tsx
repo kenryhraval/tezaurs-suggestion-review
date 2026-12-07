@@ -9,19 +9,16 @@ import type {
   SaveReviewType,
   UsageDecision,
 } from '../../api/types'
-import { getReviewWorkflow } from '../../review/workflow'
 import { useReviewData } from '../../review/useReviewData'
 import { TezaursCheckForm } from '../tezaurs/TezaursCheckForm'
 import { ReviewIntake } from './ReviewIntake'
 import { EntryForm } from '../draft/EntryForm'
-import { ExistingEntryReference } from '../tezaurs/ExistingEntryReference'
-import { SenseDraftForm } from '../draft/SenseDraftForm'
 import { SuggestionSourcesList } from './SuggestionSourcesList'
 import { ReviewCompletion } from './ReviewCompletion'
 import { ReviewSummary } from './ReviewSummary'
 import { SenseResearchSection } from '../research/SenseResearchSection'
 
-type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'research' | 'draft'
+type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'research'
 
 type Props = {
   initialReview: Review
@@ -36,9 +33,19 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   const [review, setReview] = useState(initialReview)
   const [historyRevision, setHistoryRevision] = useState(0)
 
-  const workflow = getReviewWorkflow(review, username)
-  const data = useReviewData(review, workflow.research.visible)
-  const status = workflow.status
+  const { status, stage, assignee } = review
+
+  // visibility and control rules for workflow
+  const lockedForCurrentUser = review.editingLocked && assignee !== username
+  const editable = status === 'IN_PROGRESS' && !lockedForCurrentUser
+  const canDecide = status === 'IN_PROGRESS' && username !== null && assignee === username
+  const showTezaurs = status !== 'NEW' && status !== 'GARBAGE' && status !== 'READY_FOR_REVIEW'
+  const showUsage = showTezaurs && (stage !== 'CHECKING_TEZAURS'
+    || (status === 'ALREADY_EXISTS' && review.matchedEntryId !== null))
+  const showResearch = showTezaurs && stage === 'DRAFTING'
+
+  // load review resources and keep them up to date
+  const data = useReviewData(review, showResearch)
 
   function sectionExpansion(section: ReviewSection) {
     return {
@@ -116,10 +123,11 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
     <article className="details review-workspace">
       <ReviewSummary
         review={review}
+        matchedEntry={data.matchedEntry}
         username={username}
         historyRevision={historyRevision}
         changingAssignment={changingAssignment}
-        editable={workflow.editable}
+        editable={editable}
         onStatusChange={handleAssignmentChange}
         onTitleChange={handleUpdateReviewTitle}
         onLockChange={handleChangeLock}
@@ -135,14 +143,14 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
           suggestions={sources.length > 0 && (
             <SuggestionSourcesList sources={sources} onDetach={review.canDetachSuggestion ? handleDetach : undefined} />
           )}
-          onMerge={workflow.lockedForCurrentUser ? undefined : async (sourceIds) => {
+          onMerge={lockedForCurrentUser ? undefined : async (sourceIds) => {
             applyReviewUpdate(await reviewsApi.mergeIntoReview(review.id, sourceIds))
             setHistoryRevision((revision) => revision + 1)
           }}
           {...sectionExpansion('intake')}
         />
 
-        {workflow.tezaurs.visible && (
+        {showTezaurs && (
           <TezaursCheckForm
             reviewedTerm={review.reviewedTerm}
             reviewType={review.type}
@@ -150,14 +158,14 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             matchedEntryId={review.matchedEntryId}
             matchedEntry={data.matchedEntry}
             entryLoading={data.matchedEntryLoading}
-            readOnly={!workflow.canDecide}
+            readOnly={!canDecide}
             {...sectionExpansion('tezaurs')}
             onSaveSelection={handleChangeReviewType}
             onSaveMeaningDecision={handleTezaursMeaningCheck}
           />
         )}
 
-        {workflow.usage.visible && (
+        {showUsage && (
           <UsageCheck
             review={review}
             senses={data.senses}
@@ -165,59 +173,41 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             examplesVersion={data.examplesVersion}
             onExamplesChanged={data.handleExamplesChanged}
             onSaveDecision={handleUsageDecision}
-            canDecide={workflow.canDecide}
+            canDecide={canDecide}
             {...sectionExpansion('usage')}
-            readOnly={!workflow.editable}
+            readOnly={!editable}
           />
         )}
 
-        {workflow.research.visible && (
+        {showResearch && (
           <SenseResearchSection
             review={review}
             senses={data.senses}
             exampleCounts={data.exampleCounts}
             examplesVersion={data.examplesVersion}
             exampleCountsError={data.exampleCountsError}
+            options={data.formOptions}
             loading={data.sensesLoading}
             readError={data.sensesError}
-            editable={workflow.editable}
+            editable={editable}
             {...sectionExpansion('research')}
             onSenseSaved={data.handleSenseSaved}
             onSenseRemoved={data.handleSenseRemoved}
             onSensesReplaced={data.replaceSenses}
             onExamplesChanged={data.handleExamplesChanged}
-          />
-        )}
-
-        {workflow.draft.visible && (
-          <details
-            className="entry-draft-section review-section"
-            open={expandedSections.draft ?? true}
-            onToggle={(event) => sectionExpansion('draft').onExpandedChange(event.currentTarget.open)}
           >
-            <summary className={workflow.draft.complete ? 'section-title confirmed' : 'section-title'}>
-              5. Labojumu melnraksts un darba pabeigšana
-            </summary>
-            <h4 className="review-subheading">5.1. Šķirklis</h4>
-            {workflow.draft.newEntry
-              ? <EntryForm reviewId={review.id} editable={workflow.editable} options={data.formOptions} />
-              : <ExistingEntryReference entry={data.matchedEntry} loading={data.matchedEntryLoading} />}
-            <h4 className="review-subheading">5.2. Nozīmju melnraksts</h4>
-            <SenseDraftForm
-              reviewId={review.id}
-              senses={data.senses}
-              loading={data.sensesLoading}
-              options={data.formOptions}
-              editable={workflow.editable}
-              onSenseSaved={data.handleSenseSaved}
-            />
+            {review.type === 'ENTRY' && <>
+              <h4 className="review-subheading">4.3. Šķirklis un leksēmas</h4>
+              <p className="review-subtitle">Norādiet šķirkļa datus un galveno leksēmu.</p>
+              <EntryForm reviewId={review.id} editable={editable} options={data.formOptions} />
+            </>}
             <ReviewCompletion
               status={status}
               availableStatusActions={review.availableStatusActions}
               busy={changingAssignment}
               onStatusChange={handleStatusChange}
             />
-          </details>
+          </SenseResearchSection>
         )}
       </div>
     </article>

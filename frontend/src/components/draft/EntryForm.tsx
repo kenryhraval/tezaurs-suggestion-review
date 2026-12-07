@@ -118,7 +118,7 @@ export function EntryForm({ reviewId, options, editable }: Props) {
         />
         <EntryHeading heading={entry.heading} humanKey={entry.humanKey} />
       </div>
-      {entry.lexemes.length > 1 && <label>Galvenā leksēma
+      {entry.lexemes.length > 1 && <label className="draft-primary-lexeme">Galvenā leksēma
         <select
           className="custom-select custom-select-sm"
           disabled={!editable || saving}

@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import type { Review } from '../../api/types'
+import type { Review, TezaursEntryCandidate } from '../../api/types'
+import { tezaursEntryUrl } from '../../config/tezaurs'
 import { reviewStatusLabels, reviewTypeLabels } from '../../review/statuses'
 import { ReviewHistory } from './ReviewHistory'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
@@ -7,6 +8,7 @@ import { EditButton } from '../shared/EditButton'
 
 type Props = {
   review: Review
+  matchedEntry: TezaursEntryCandidate | null
   historyRevision: number
   username: string | null
   changingAssignment: boolean
@@ -17,7 +19,7 @@ type Props = {
 }
 
 export function ReviewSummary({
-  review, historyRevision, username, changingAssignment, editable, onStatusChange, onTitleChange, onLockChange,
+  review, matchedEntry, historyRevision, username, changingAssignment, editable, onStatusChange, onTitleChange, onLockChange,
 }: Props) {
   const [assignmentError, setAssignmentError] = useState('')
   const [changingLock, setChangingLock] = useState(false)
@@ -99,7 +101,14 @@ export function ReviewSummary({
           <EditButton label="Labot perēkļa nosaukumu" onClick={openTitleEditor} />
         )}
       </div>
-      {review.type !== 'UNKNOWN' && <div className="review-summary-type">{reviewTypeLabels[review.type]}</div>}
+      {review.type !== 'UNKNOWN' && <div className="review-summary-type">
+        {review.type === 'SENSE' && matchedEntry
+          ? <a href={tezaursEntryUrl(matchedEntry.humanKey)} target="_blank" rel="noreferrer"
+              aria-label={`Nozīme. Atvērt šķirkli “${matchedEntry.heading}” Tēzaurā jaunā cilnē`}>
+              {reviewTypeLabels.SENSE}
+            </a>
+          : reviewTypeLabels[review.type]}
+      </div>}
       {(reviewInProgress || canTakeForReview) && (
         <div className="review-assignment">
           {reviewInProgress && <div>{review.assignee

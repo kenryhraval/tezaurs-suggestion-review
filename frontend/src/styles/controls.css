@@ -3,7 +3,7 @@ form, .suggestion-filters {
   gap: 8px;
 }
 
-.modal-body label, .entry-draft-section > label {
+.modal-body label, .draft-primary-lexeme {
   display: grid;
   gap: 8px;
 }

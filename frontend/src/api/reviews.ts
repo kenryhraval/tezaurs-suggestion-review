@@ -75,9 +75,10 @@ export async function getDuplicateReviewCandidates(
   query: string,
   excludedReviewId: string,
   page: number,
+  signal?: AbortSignal,
 ): Promise<DuplicateReviewCandidate[]> {
   const parameters = new URLSearchParams({ query, excludedReviewId, page: String(page) })
-  const response = await request(`/api/reviews/duplicate-candidates?${parameters}`)
+  const response = await request(`/api/reviews/duplicate-candidates?${parameters}`, { signal })
   return response.json()
 }
 

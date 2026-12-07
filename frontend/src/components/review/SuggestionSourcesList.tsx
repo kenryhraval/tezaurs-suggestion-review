@@ -23,8 +23,10 @@ function AdditionalInformation({ source }: { source: ReviewSource }) {
   )
 }
 
+const suggestionsPerPage = 3
+
 export function SuggestionSourcesList({ sources, onDetach }: Props) {
-  const [visibleCount, setVisibleCount] = useState(5)
+  const [visibleCount, setVisibleCount] = useState(suggestionsPerPage)
   const [detaching, setDetaching] = useState<ReviewSource | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -75,9 +77,9 @@ export function SuggestionSourcesList({ sources, onDetach }: Props) {
         ))}
       </ul>
       {sources.length > visibleCount && <button className="text-action" type="button"
-        onClick={() => setVisibleCount((count) => count + 10)}>Rādīt vēl</button>}
-      {visibleCount > 5 && sources.length > 5 && <button className="text-action" type="button"
-        onClick={() => setVisibleCount(5)}>Rādīt mazāk</button>}
+        onClick={() => setVisibleCount((count) => count + suggestionsPerPage)}>Rādīt vēl</button>}
+      {visibleCount > suggestionsPerPage && sources.length > suggestionsPerPage && <button className="text-action" type="button"
+        onClick={() => setVisibleCount(suggestionsPerPage)}>Rādīt mazāk</button>}
       {detaching && (
         <ConfirmationDialog
           message={`Ieteikums “${detaching.submittedTerm}” tiks atdalīts un atgriezts sarakstā “Jauns”. Šī perēkļa stāvoklis un melnraksti paliks nemainīti un netiks kopēti līdzi.`}

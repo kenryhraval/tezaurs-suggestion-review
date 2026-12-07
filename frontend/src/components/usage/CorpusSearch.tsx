@@ -116,7 +116,7 @@ export function CorpusSearch({
   return (
     <div className="usage-search">
       <form className="corpus-controls" onSubmit={handleSearchSubmit}>
-        <p className="muted">
+        <p className="review-subtitle">
           {showSavedExamples ? 'Meklējiet atzīmētajos piemēros.'
             : `Meklējiet lietojumu${currentResult?.counts.length ? ` ${currentResult.counts.length} korpusos` : ' korpusos'}.`}
         </p>

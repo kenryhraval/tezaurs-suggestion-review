@@ -114,7 +114,7 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
             />
           </p>
           {example.modelNoiseCode && <p className="muted">
-            MI neatrada atbilstošu nozīmi ({example.modelNoiseReason || example.modelNoiseCode}).
+            Modelis neatrada atbilstošu nozīmi ({example.modelNoiseReason || example.modelNoiseCode}).
           </p>}
         </div>
         <div className="example-row-actions">

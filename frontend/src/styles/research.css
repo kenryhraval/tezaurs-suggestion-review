@@ -13,41 +13,34 @@
 }
 
 .sense-research label { margin: 8px 0; }
-
-.sense-groups { margin-top: 12px; }
-.sense-group { margin-bottom: 12px; }
-.sense-row {
-  position: relative;
-  padding-left: 26px;
+.sense-approved-filter {
   display: flex;
   align-items: center;
-  width: 100%;
-  padding-right: 8px;
-  border: 1px solid #ddd;
-  background: #fafafa;
+  gap: 8px;
 }
 
-.sense-row:hover { background: #f1edf0; }
-.sense-row-open {
+.sense-groups { margin-top: 8px; }
+.sense-row {
+  display: grid;
+  grid-template-columns: 24px minmax(0, 1fr) auto 24px;
+  align-items: start;
+  gap: 6px;
+  padding: 5px 8px;
+  border-bottom: 1px solid #e8e1e5;
+}
+
+.sense-row:hover, .sense-row:focus-within { background: #f7f4f6; }
+.sense-row-content {
+  grid-column: 2;
   display: flex;
   align-items: baseline;
   flex-wrap: wrap;
-  gap: 6px 10px;
-  flex: 1;
+  gap: 4px 8px;
   min-width: 0;
-  padding: 10px 12px;
-  border: 0;
-  border-radius: 0;
-  background: transparent;
-  color: inherit;
-  text-align: left;
-  cursor: pointer;
+  overflow-wrap: anywhere;
 }
 
 .sense-row-examples {
-  align-self: flex-start;
-  flex-shrink: 0;
-  padding: 10px 4px;
   font-variant-numeric: tabular-nums;
   color: #777;
   font-size: .875rem;
@@ -69,18 +62,13 @@
 }
 
 .sense-subsenses {
-  margin-left: 28px;
-  border-left: 1px solid #ddd;
+  margin-left: 16px;
+  border-left: 1px solid #e8e1e5;
 }
 
-.sense-subsenses .sense-row { background: white; }
-.sense-subsenses .sense-row:hover { background: #f6f3f5; }
-.sense-row.sense-row-existing {
-  padding-left: 0;
-  background: #eef2f5;
-}
+.sense-row-existing { background: #f5f7f9; }
+.sense-row-existing:hover, .sense-row-existing:focus-within { background: #edf2f6; }
 
-.sense-row.sense-row-existing:hover { background: #e5ecf1; }
 .sense-workspace-actions {
   display: flex;
   flex-wrap: wrap;
@@ -122,22 +110,18 @@
 }
 
 .sense-visibility {
-  position: absolute;
-  top: 10px;
-  left: 4px;
   color: #888;
 }
 
 .sense-visibility[aria-pressed="true"] { color: #52733d; }
 
-.sense-additional-fields {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
+.sense-dialog-section + .sense-dialog-section {
   margin-top: 16px;
   padding-top: 12px;
   border-top: 1px solid #eee;
 }
+
+.sense-dialog-section > .review-subheading { margin-top: 0; }
 
 label.sense-examples-filter {
   display: flex;

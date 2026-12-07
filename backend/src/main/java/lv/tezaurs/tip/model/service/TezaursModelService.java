@@ -77,7 +77,7 @@ public class TezaursModelService {
     public ClusteringResponseFromModel cluster(String modelId, SenseRequestForModel input) {
         Model model = requireModel(modelId);
         if (input.usages().size() > MAX_CLUSTERING_USAGES) {
-            throw new ConflictException("Tēzaura MI vienā reizē var klasterēt līdz " + MAX_CLUSTERING_USAGES + " piemēriem.");
+            throw new ConflictException("Tēzaura modelis vienā reizē var klasterēt līdz " + MAX_CLUSTERING_USAGES + " piemēriem.");
         }
 
         ObjectNode requestPayload = json.valueToTree(input);
@@ -92,7 +92,7 @@ public class TezaursModelService {
     public DefinitionResponseFromModel define(String modelId, SenseRequestForModel input) {
         String definitionModel = requireModel(modelId).definitionModel();
         if (definitionModel == null) {
-            throw new ConflictException("Izvēlētais MI modelis neveido skaidrojumus.");
+            throw new ConflictException("Izvēlētais modelis neveido skaidrojumus.");
         }
 
         ObjectNode requestPayload = json.valueToTree(input);
@@ -102,7 +102,7 @@ public class TezaursModelService {
 
     private Model requireModel(String modelId) {
         return findModel(modelId)
-                .orElseThrow(() -> new ConflictException("Izvēlētais MI modelis nav konfigurēts."));
+                .orElseThrow(() -> new ConflictException("Izvēlētais modelis nav konfigurēts."));
     }
 
     private Optional<Model> findModel(String modelId) {

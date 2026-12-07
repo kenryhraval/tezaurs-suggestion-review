@@ -62,7 +62,7 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
         </summary>
         {suggestions}
         <h4 className="review-subheading">1.1. Pirmais skatiens</h4>
-        <p id="intake-question" className="muted">Vai ieteikumu virzīt izskatīšanai?</p>
+        <p id="intake-question" className="review-subtitle">Vai ieteikumu virzīt izskatīšanai?</p>
         <fieldset className="review-controls" aria-labelledby="intake-question">
           <div className="intake-choices">
             {intakeChoices.map((value) => (
@@ -81,12 +81,12 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
         </fieldset>
         <div className="intake-merge">
           <h4 className="review-subheading">1.2. Pievienot citus perēkļus</h4>
-          <ReviewMergeSearch review={review} onMerge={status === 'COMPLETED' ? undefined : onMerge} />
+          <ReviewMergeSearch key={review.reviewedTerm} review={review} onMerge={status === 'COMPLETED' ? undefined : onMerge} />
         </div>
         {status === 'READY_FOR_REVIEW' && availableStatusActions.includes('IN_PROGRESS') && (
           <>
             <h4 className="review-subheading">1.3. Sākt apstrādi</h4>
-            <p className="muted">Lai sāktu apstrādi, nospiediet "Paņemt"</p>
+            <p className="review-subtitle">Lai sāktu apstrādi, nospiediet “Paņemt”.</p>
           </>
         )}
       </details>

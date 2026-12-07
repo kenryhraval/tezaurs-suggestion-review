@@ -159,7 +159,7 @@ public class CommercialModelService {
         return MODELS.stream()
                 .filter(model -> model.id().equals(modelId) && !connections.get(model.provider()).baseUrl().isBlank())
                 .findFirst()
-                .orElseThrow(() -> new ConflictException("Izvēlētais MI modelis nav konfigurēts."));
+                .orElseThrow(() -> new ConflictException("Izvēlētais modelis nav konfigurēts."));
     }
 
     public List<ModelOptionResponse> getModelOptions() {
