@@ -1,14 +1,12 @@
-import { useState, type ReactNode } from 'react'
-import type { Review, TezaursEntryCandidate } from '../../api/types'
-import { reviewTypeLabels, reviewStatusLabels } from '../../review/statuses'
+import { useState } from 'react'
+import type { Review } from '../../api/types'
+import { reviewStatusLabels, reviewTypeLabels } from '../../review/statuses'
 import { ReviewHistory } from './ReviewHistory'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { EditButton } from '../shared/EditButton'
-import { TezaursEntryLink } from '../tezaurs/TezaursEntryLink'
 
 type Props = {
   review: Review
-  matchedEntry: TezaursEntryCandidate | null
   historyRevision: number
   username: string | null
   changingAssignment: boolean
@@ -19,10 +17,12 @@ type Props = {
 }
 
 export function ReviewSummary({
-  review, matchedEntry, historyRevision, username, changingAssignment, editable, onStatusChange, onTitleChange, onLockChange,
+  review, historyRevision, username, changingAssignment, editable, onStatusChange, onTitleChange, onLockChange,
 }: Props) {
   const [assignmentError, setAssignmentError] = useState('')
   const [changingLock, setChangingLock] = useState(false)
+  const [lockConfirmation, setLockConfirmation] = useState<boolean | null>(null)
+  const [lockError, setLockError] = useState('')
   const [editingTitle, setEditingTitle] = useState(false)
   const [editedTitle, setEditedTitle] = useState('')
   const [savingTitle, setSavingTitle] = useState(false)
@@ -46,13 +46,16 @@ export function ReviewSummary({
     }
   }
 
-  async function handleLockChange(locked: boolean) {
-    setAssignmentError('')
+  async function handleLockChange() {
+    if (lockConfirmation === null || changingLock) return
+
+    setLockError('')
     setChangingLock(true)
     try {
-      await onLockChange(locked)
+      await onLockChange(lockConfirmation)
+      setLockConfirmation(null)
     } catch (cause) {
-      setAssignmentError(cause instanceof Error ? cause.message : 'Neizdevās mainīt piekļuvi perēklim.')
+      setLockError(cause instanceof Error ? cause.message : 'Neizdevās mainīt piekļuvi perēklim.')
     } finally {
       setChangingLock(false)
     }
@@ -85,19 +88,6 @@ export function ReviewSummary({
     setEditingTitle(true)
   }
 
-  let statusInfo: ReactNode = null
-  if (status !== 'NEW') {
-    if (status === 'READY_FOR_REVIEW' || (reviewInProgress && !review.assignee)) {
-      statusInfo = 'Perēkli neviens nav paņēmis apstrādē'
-    } else if (reviewInProgress) {
-      statusInfo = <>Perēkli paņēma apstrādē <strong>{review.assignee}</strong></>
-    } else if (review.assignee) {
-      statusInfo = <>Atbildīgais redaktors <strong>{review.assignee}</strong></>
-    } else if (review.lastStatusChangedBy) {
-      statusInfo = <>Stāvokļa maiņu veica lietotājs <strong>{review.lastStatusChangedBy}</strong></>
-    }
-  }
-
   return (
     <aside id="review-summary" className="review-summary" aria-label="Perēkļa informācija" tabIndex={-1}>
       <div className="review-summary-meta">
@@ -109,12 +99,15 @@ export function ReviewSummary({
           <EditButton label="Labot perēkļa nosaukumu" onClick={openTitleEditor} />
         )}
       </div>
-      {(statusInfo || canTakeForReview) && (
+      {review.type !== 'UNKNOWN' && <div className="review-summary-type">{reviewTypeLabels[review.type]}</div>}
+      {(reviewInProgress || canTakeForReview) && (
         <div className="review-assignment">
-          {statusInfo && <div>{statusInfo}</div>}
+          {reviewInProgress && <div>{review.assignee
+            ? <>Perēkli paņēma apstrādē <strong>{review.assignee}</strong></>
+            : 'Perēkli neviens nav paņēmis apstrādē'}</div>}
           {canRelease ? (
             <button
-              className="review-assignment-action"
+              className="text-action"
               type="button"
               disabled={changingAssignment || changingLock}
               title="Atteikties no apstrādes"
@@ -125,7 +118,7 @@ export function ReviewSummary({
             </button>
           ) : canTakeForReview && (
             <button
-              className="review-assignment-action"
+              className="text-action"
               type="button"
               disabled={changingAssignment}
               title="Paņemt apstrādē"
@@ -136,27 +129,36 @@ export function ReviewSummary({
             </button>
           )}
           {isAssignee && (
-            <label>
+            <label className="review-lock-control">
               <input
                 type="checkbox"
                 checked={review.editingLocked}
                 disabled={changingAssignment || changingLock}
-                onChange={(event) => void handleLockChange(event.target.checked)}
+                onChange={(event) => {
+                  setLockError('')
+                  setLockConfirmation(event.target.checked)
+                }}
               />
-              {' '}Atļaut labot tikai man
+              {' '}Aizslēgt perēkli
             </label>
           )}
           {review.editingLocked && !isAssignee && <p className="muted">Labot var tikai atbildīgais.</p>}
         </div>
       )}
       {assignmentError && <p className="error" role="alert">{assignmentError}</p>}
-      {review.type !== 'UNKNOWN' && <div className="review-summary-type">
-        {reviewTypeLabels[review.type]}
-        {matchedEntry && matchedEntry.id === review.matchedEntryId && <div>
-          {matchedEntry.heading} <TezaursEntryLink humanKey={matchedEntry.humanKey} />
-        </div>}
-      </div>}
       <ReviewHistory review={review} revision={historyRevision} />
+      {lockConfirmation !== null && (
+        <ConfirmationDialog
+          title={lockConfirmation ? 'Aizslēgt perēkli' : 'Atslēgt perēkli'}
+          message={lockConfirmation
+            ? 'Perēkli varēsiet labot tikai jūs.'
+            : 'Perēkli varēs labot arī citi redaktori.'}
+          busy={changingLock}
+          error={lockError}
+          onConfirm={handleLockChange}
+          onCancel={() => setLockConfirmation(null)}
+        />
+      )}
       {editingTitle && (
         <ConfirmationDialog
           title="Labot perēkļa nosaukumu"

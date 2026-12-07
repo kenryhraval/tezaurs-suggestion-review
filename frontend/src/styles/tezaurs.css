@@ -18,22 +18,4 @@
 
 .tezaurs-entry-link:hover, .tezaurs-entry-link:focus { text-decoration: none; }
 
-.tezaurs-entry-results {
-  list-style: none;
-  padding: 0;
-  margin: 8px 0;
-}
-
-.tezaurs-entry-result,
-.tezaurs-entry-result label {
-  display: flex;
-  align-items: baseline;
-  gap: 6px;
-}
-
-.tezaurs-entry-results > li {
-  padding: 4px 0;
-  border-bottom: 1px solid #eee;
-}
-
 .tezaurs-entry-choice { margin-top: 12px; }

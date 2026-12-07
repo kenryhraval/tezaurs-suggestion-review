@@ -4,6 +4,7 @@ import java.util.Map;
 import java.util.UUID;
 import lombok.Builder;
 import lv.tezaurs.tip.sense.entity.Sense;
+import lv.tezaurs.tip.sense.entity.SenseOrigin;
 
 @Builder
 public record SenseResponse(
@@ -12,6 +13,7 @@ public record SenseResponse(
         String generatedDefinition,
         boolean approved,
         Integer existingSenseId,
+        SenseOrigin origin,
         UUID parentSenseId,
         int orderNo,
         Map<String, Object> flags,
@@ -26,6 +28,7 @@ public record SenseResponse(
                 .generatedDefinition(sense.getGeneratedDefinition())
                 .approved(sense.isApproved())
                 .existingSenseId(sense.getExistingSenseId())
+                .origin(sense.getOrigin())
                 .parentSenseId(sense.getParentSenseId())
                 .orderNo(sense.getOrderNo())
                 .flags(sense.getFlags())

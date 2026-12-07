@@ -11,7 +11,7 @@ import { SearchField } from '../shared/SearchField'
 
 type Props = {
   review: Review
-  onMerge: (sourceIds: string[]) => Promise<void>
+  onMerge?: (sourceIds: string[]) => Promise<void>
 }
 
 export function ReviewMergeSearch({ review, onMerge }: Props) {
@@ -26,8 +26,6 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const visibleResults = results?.slice(0, visibleCount) ?? []
-  const selectableIds = visibleResults.filter((item) => item.canBeMergeSource).map((item) => item.id)
-  const allSelected = selectableIds.length > 0 && selectableIds.every((id) => selectedIds.includes(id))
 
   function showLess() {
     setVisibleCount(10)
@@ -72,6 +70,8 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
   }
 
   async function handleMerge() {
+    if (!onMerge || saving) return
+
     setSaving(true)
     setError('')
     try {
@@ -111,32 +111,35 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
     {error && !confirming && <p className="error" role="alert">{error}</p>}
     {results?.length === 0 && <p className="muted">Atbilstoši perēkļi netika atrasti.</p>}
     {results && results.length > 0 && <div className="review-merge-results">
-      {selectableIds.length > 0 && (
-        <button className="review-select-all" type="button" disabled={searching}
-          onClick={() => setSelectedIds(allSelected ? [] : selectableIds)}>
-          {allSelected ? 'Noņemt atlasi' : 'Atlasīt visus'}
-        </button>
-      )}
-      <ul>
-        {visibleResults.map((item) => <li key={item.id}>
-          <label>
-            <input type="checkbox" disabled={!item.canBeMergeSource || saving} checked={selectedIds.includes(item.id)}
-              onChange={(event) => {
-                const checked = event.target.checked
-                setSelectedIds((ids) => checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))
-              }} />
-            {item.reviewedTerm} <small>({reviewStatusLabels[item.status]}, {item.sourceCount})</small>
-            {!item.canBeMergeSource && <small className="error"> {review.canBeMergeSource
-              ? '(atveriet šo perēkli un apvienojiet tajā)'
-              : '(nevar izmantot kā apvienošanas avotu)'}</small>}
-          </label>
-          <Link className="icon-button" to={reviewPath(item.publicId)} target="_blank" rel="noopener"
-            aria-label={`Atvērt perēkli “${item.reviewedTerm}” jaunā cilnē`} title="Atvērt perēkli jaunā cilnē">
-            <Icon src={linkIcon} />
-          </Link>
-        </li>)}
+      <ul className="review-result-list">
+        {visibleResults.map((item) => {
+          const meanings = [...new Set(item.suggestedMeanings.map((meaning) => meaning.trim()).filter(Boolean))].slice(0, 3)
+          return <li className="review-result" data-blocked={!item.canBeMergeSource} key={item.id}>
+            <div className="review-result-row review-merge-columns">
+              <label>
+                <input type="checkbox" disabled={!onMerge || !item.canBeMergeSource || saving} checked={selectedIds.includes(item.id)}
+                  onChange={(event) => {
+                    const checked = event.target.checked
+                    setSelectedIds((ids) => checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))
+                  }} />
+                <span>{item.reviewedTerm}</span>
+              </label>
+              <span className={item.canBeMergeSource ? undefined : 'error'}>{reviewStatusLabels[item.status]}</span>
+              <span title="Ieteikumu skaits"><span className="sr-only">Ieteikumi: </span>{item.sourceCount}</span>
+              <Link className="review-merge-link" to={reviewPath(item.publicId)} target="_blank" rel="noopener"
+                aria-label={`Atvērt perēkli “${item.reviewedTerm}” jaunā cilnē`}>
+                <Icon src={linkIcon} />
+              </Link>
+            </div>
+            {meanings.length > 0 && (
+              <div className="review-result-preview" tabIndex={0} aria-label="Ieteiktās nozīmes">
+                {meanings.map((meaning) => <div key={meaning}>{meaning}</div>)}
+              </div>
+            )}
+          </li>
+        })}
       </ul>
-      <button className="btn btn-sm btn-outline-secondary" type="button" disabled={searching || selectedIds.length === 0}
+      <button className="text-action" type="button" disabled={!onMerge || searching || selectedIds.length === 0}
         onClick={() => { setError(''); setConfirming(true) }}>
         Apvienot
       </button>
@@ -145,7 +148,7 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
       {visibleResults.length > 10 && <button className="btn btn-sm btn-light" type="button" disabled={searching}
         onClick={showLess}>Rādīt mazāk</button>}
     </div>}
-    {confirming && <ConfirmationDialog
+    {confirming && onMerge && <ConfirmationDialog
       title="Apvienot perēkļus"
       message={`Atlasīto perēkļu ieteikumi tiks pievienoti perēklim “${review.reviewedTerm}”. Atlasītie perēkļi, to atradumi un melnraksti tiks dzēsti.`}
       busy={saving}

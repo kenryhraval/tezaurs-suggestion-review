@@ -110,7 +110,6 @@ class LexemeServiceTest {
     void completedReviewsDoNotAllowLexemeChanges() {
         Review review = createEditableEntryReview();
         review.setStatus(ReviewStatus.COMPLETED);
-        review.setLastStatusChangedBy("reviewer");
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         assertThatThrownBy(() -> service.create(review.getId(), createLexemeRequest("vārds", false), "editor"))
                 .isInstanceOf(ConflictException.class);
@@ -118,9 +117,7 @@ class LexemeServiceTest {
 
     private static Review createEditableEntryReview() {
         Review review = new Review("jauns vārds", ReviewStatus.READY_FOR_REVIEW, "review01");
-        review.setLastStatusChangedBy("reviewer");
         review.setStatus(ReviewStatus.IN_PROGRESS);
-        review.setLastStatusChangedBy("reviewer");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
         review.setStage(ReviewStage.DRAFTING);

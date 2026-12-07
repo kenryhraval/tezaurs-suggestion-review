@@ -5,18 +5,18 @@ import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 type CompletionStatus = 'NEEDS_EXPERT' | 'COMPLETED'
 
 type Props = {
+  status: Review['status']
   availableStatusActions: Review['availableStatusActions']
   busy: boolean
-  expanded: boolean
-  onExpandedChange: (expanded: boolean) => void
   onStatusChange: (status: CompletionStatus) => Promise<Review>
 }
 
-export function ReviewCompletion({ availableStatusActions, busy, expanded, onExpandedChange, onStatusChange }: Props) {
+export function ReviewCompletion({ status, availableStatusActions, busy, onStatusChange }: Props) {
   const [statusAwaitingConfirmation, setStatusAwaitingConfirmation] = useState<CompletionStatus | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const isBusy = busy || saving
+  const selectedStatus = statusAwaitingConfirmation ?? status
 
   function requestStatusChange(nextStatus: CompletionStatus) {
     setError('')
@@ -46,34 +46,28 @@ export function ReviewCompletion({ availableStatusActions, busy, expanded, onExp
 
   return (
     <>
-      <details
-        className="completion-section review-section"
-        open={expanded}
-        onToggle={(event) => onExpandedChange(event.currentTarget.open)}
-      >
-        <summary className="section-title">
-          6. Darba pabeigšana
-        </summary>
-        <p className="muted">Vai uzskatāt, ka nepieciešams eksperta apstiprinājums?</p>
-        <div className="tezaurs-answer-actions">
-          <button
-            className="btn btn-sm btn-outline-secondary"
-            type="button"
-            disabled={isBusy || !availableStatusActions.includes('NEEDS_EXPERT')}
-            onClick={() => requestStatusChange('NEEDS_EXPERT')}
-          >Jā, vajag</button>
-          <button
-            className="btn btn-sm btn-outline-secondary"
-            type="button"
-            disabled={isBusy || !availableStatusActions.includes('COMPLETED')}
-            onClick={() => requestStatusChange('COMPLETED')}
-          >Nē, nevajag</button>
-        </div>
-      </details>
+      <h4 className="review-subheading">5.3. Darba pabeigšana</h4>
+      <p className="muted">Vai nepieciešams eksperta apstiprinājums?</p>
+      <div className="intake-choices" role="group" aria-label="Vai nepieciešams eksperta apstiprinājums?">
+        <button
+          data-tone="warning"
+          aria-pressed={selectedStatus === 'NEEDS_EXPERT'}
+          type="button"
+          disabled={isBusy || !availableStatusActions.includes('NEEDS_EXPERT')}
+          onClick={() => requestStatusChange('NEEDS_EXPERT')}
+        >Jā, vajag</button>
+        <button
+          data-tone="positive"
+          aria-pressed={selectedStatus === 'COMPLETED'}
+          type="button"
+          disabled={isBusy || !availableStatusActions.includes('COMPLETED')}
+          onClick={() => requestStatusChange('COMPLETED')}
+        >Nē, nevajag</button>
+      </div>
       {statusAwaitingConfirmation && <ConfirmationDialog
         message={statusAwaitingConfirmation === 'NEEDS_EXPERT'
           ? 'Perēklis pāries stāvoklī “Vajag ekspertu”. Saglabātais melnraksts paliks pieejams.'
-          : 'Perēklis tiks pabeigts un atzīmēta kā “Gatavs”.'}
+          : 'Perēklis tiks pabeigts un atzīmēts kā “Gatavs”.'}
         busy={isBusy}
         error={error}
         onConfirm={handleConfirm}

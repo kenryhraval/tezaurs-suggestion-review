@@ -22,6 +22,7 @@ import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.sense.dto.UnassignedExamples;
 import lv.tezaurs.tip.sense.entity.Sense;
+import lv.tezaurs.tip.sense.entity.SenseOrigin;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
@@ -67,6 +68,7 @@ public class SenseService {
         int orderNo = nextOrderNo(senses);
         for (String gloss : submittedDefinitions) {
             Sense sense = new Sense(reviewId);
+            sense.setOrigin(SenseOrigin.SUGGESTED);
             sense.setGloss(gloss);
             sense.setOrderNo(orderNo++);
             senseRepository.save(sense);
@@ -78,6 +80,7 @@ public class SenseService {
         Review review = lockReviewForSenseEdit(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = new Sense(reviewId);
+        sense.setOrigin(SenseOrigin.MANUAL);
         sense.setOrderNo(nextOrderNo(senses));
 
         return saveSense(review, sense, request, senses, authorization);
@@ -227,6 +230,7 @@ public class SenseService {
             Sense targetSense = savedSensesById.get(cluster.senseId());
             if (targetSense == null) {
                 Sense proposedSense = new Sense(UUID.randomUUID(), reviewId, cluster.description(), null, orderNo++);
+                proposedSense.setOrigin(SenseOrigin.CLUSTERED);
                 proposedSense.setModelReason(cluster.reason());
                 proposedSense.setModelSenseType(cluster.senseType());
                 proposedSense.setModelConfidence(cluster.confidence());

@@ -4,7 +4,6 @@ CREATE TABLE reviews (
         CHECK (public_id ~ '^[a-z0-9]{6,}$'),
     reviewed_term TEXT NOT NULL,
     status VARCHAR(32) NOT NULL,
-    last_status_changed_by VARCHAR(255) CHECK (btrim(last_status_changed_by) <> ''),
     assignee VARCHAR(255) CHECK (btrim(assignee) <> ''),
     editing_locked BOOLEAN NOT NULL DEFAULT FALSE CHECK (NOT editing_locked OR (assignee IS NOT NULL AND status = 'IN_PROGRESS')),
     type VARCHAR(16) NOT NULL,
@@ -111,11 +110,13 @@ CREATE TABLE senses (
     model_confidence DOUBLE PRECISION,
     approved BOOLEAN NOT NULL DEFAULT FALSE,
     existing_sense_id INTEGER,
+    origin VARCHAR(16) CHECK (origin IN ('SUGGESTED', 'CLUSTERED', 'MANUAL')),
     order_no INTEGER NOT NULL,
     flags JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT ck_review_senses_gloss_not_blank CHECK (btrim(gloss) <> '')
+    CONSTRAINT ck_review_senses_gloss_not_blank CHECK (btrim(gloss) <> ''),
+    CONSTRAINT ck_review_senses_origin CHECK ((existing_sense_id IS NULL) = (origin IS NOT NULL))
 );
 
 CREATE INDEX ix_review_senses_by_review

@@ -42,7 +42,6 @@ class ExampleServiceTest {
     void prepareReview() {
         when(currentUserService.usernameFrom("user")).thenReturn(Optional.of("user"));
         review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
-        review.setLastStatusChangedBy("reviewer");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
@@ -60,7 +59,6 @@ class ExampleServiceTest {
     @Test
     void rejectsBulkRemovalFromClosedReviews() {
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
-        review.setLastStatusChangedBy("editor");
         assertThatThrownBy(() -> service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022, "editor"))
                 .isInstanceOf(ConflictException.class);
         verify(exampleRepository, never()).deleteUnapprovedBySource(any(), any(), any());

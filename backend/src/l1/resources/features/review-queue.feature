@@ -92,13 +92,13 @@ Feature: Review queue
 
     Background:
       Given the table "review.reviews" contains:
-        | id                                   | public_id | reviewed_term | status      | type    | assignee | last_status_changed_by |
-        | 00000000-0000-0000-0000-000000000001 | review001 | alfa          | IN_PROGRESS | UNKNOWN | anna     | anna                   |
-        | 00000000-0000-0000-0000-000000000002 | review002 | alfa          | IN_PROGRESS | UNKNOWN | anna     | anna                   |
-        | 00000000-0000-0000-0000-000000000003 | review003 | alfa          | IN_PROGRESS | UNKNOWN | ilze     | ilze                   |
-        | 00000000-0000-0000-0000-000000000004 | review004 | alfa          | COMPLETED   | UNKNOWN | anna     | cita                   |
-        | 00000000-0000-0000-0000-000000000005 | review005 | alfa          | COMPLETED   | UNKNOWN | maija    | maija                  |
-        | 00000000-0000-0000-0000-000000000006 | review006 | alfa          | IN_PROGRESS | UNKNOWN |          |                        |
+        | id                                   | public_id | reviewed_term | status      | type    | assignee |
+        | 00000000-0000-0000-0000-000000000001 | review001 | alfa          | IN_PROGRESS | UNKNOWN | anna     |
+        | 00000000-0000-0000-0000-000000000002 | review002 | alfa          | IN_PROGRESS | UNKNOWN | anna     |
+        | 00000000-0000-0000-0000-000000000003 | review003 | alfa          | IN_PROGRESS | UNKNOWN | ilze     |
+        | 00000000-0000-0000-0000-000000000004 | review004 | alfa          | COMPLETED   | UNKNOWN | anna     |
+        | 00000000-0000-0000-0000-000000000005 | review005 | alfa          | COMPLETED   | UNKNOWN | maija    |
+        | 00000000-0000-0000-0000-000000000006 | review006 | alfa          | IN_PROGRESS | UNKNOWN |          |
 
     Scenario: The editor options list each recorded editor once
       When I GET "/api/reviews/assignees"

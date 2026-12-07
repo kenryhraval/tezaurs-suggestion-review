@@ -30,9 +30,5 @@ export function getReviewWorkflow(review: Review, username: string | null) {
       newEntry: review.type === 'ENTRY',
       complete: status === 'NEEDS_EXPERT' || status === 'COMPLETED',
     },
-    completion: {
-      visible: drafting && (review.availableStatusActions.includes('COMPLETED')
-        || review.availableStatusActions.includes('NEEDS_EXPERT')),
-    },
   }
 }

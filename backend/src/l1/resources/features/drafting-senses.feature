@@ -18,10 +18,10 @@ Feature: Drafting senses
       | source_suggestion_id | review_id                            |
       | 1                    | 00000000-0000-0000-0000-000000000001 |
     And the table "review.senses" contains:
-      | id                                   | review_id                            | parent_sense_id                      | gloss                 | existing_sense_id | order_no |
-      | 00000000-0000-0000-0000-000000000301 | 00000000-0000-0000-0000-000000000001 |                                      | Pieņemt lēmumu.       | 300               | 1        |
-      | 00000000-0000-0000-0000-000000000302 | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | Pieņemt lēmumu tiesā. | 301               | 2        |
-      | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000001 |                                      | Izšķirt likteni.      |                   | 3        |
+      | id                                   | review_id                            | parent_sense_id                      | gloss                 | existing_sense_id | order_no | origin    |
+      | 00000000-0000-0000-0000-000000000301 | 00000000-0000-0000-0000-000000000001 |                                      | Pieņemt lēmumu.       | 300               | 1        |           |
+      | 00000000-0000-0000-0000-000000000302 | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | Pieņemt lēmumu tiesā. | 301               | 2        |           |
+      | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000001 |                                      | Izšķirt likteni.      |                   | 3        | SUGGESTED |
     And the table "review.examples" contains:
       | id                                   | review_id                            | source   | search_query | citation                    | url                |
       | 00000000-0000-0000-0000-000000000401 | 00000000-0000-0000-0000-000000000001 | EXTERNAL | lemt         | Viņš lēma par mūsu likteni. | https://example.lv |
@@ -170,7 +170,7 @@ Feature: Drafting senses
 
     Examples:
       | reviewId                             | newSenseId                           | exampleId                            | path                                                                   | expected                                                                                                            |
-      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/examples/stats                                                  | {"total": 1, "unassigned": 0, "bySense": {"00000000-0000-0000-0000-000000000303": 1}}                               |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/examples/stats                                                  | {"total": 1, "unassigned": 0, "bySense": {"00000000-0000-0000-0000-000000000303": 1}, "approvedBySense": {"00000000-0000-0000-0000-000000000303": 1}}                               |
       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/00000000-0000-0000-0000-000000000303/examples?approvedOnly=true | {"total": 1, "approvedTotal": 1, "items": [{"id": "00000000-0000-0000-0000-000000000401", "approved": true}]}       |
       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | examples?unassigned=true                                               | {"total": 0, "items": []}                                                                                           |
 
@@ -188,8 +188,8 @@ Feature: Drafting senses
 
   Scenario Outline: A review with an approved new sense can be completed
     Given the table "review.senses" contains:
-      | id           | review_id  | gloss   | approved | order_no |
-      | <newSenseId> | <reviewId> | <gloss> | true     | 4        |
+      | id           | review_id  | gloss   | approved | order_no | origin    |
+      | <newSenseId> | <reviewId> | <gloss> | true     | 4        | MANUAL    |
     When I POST "/api/reviews/<reviewId>/status" with:
       """
       {"status": "COMPLETED"}

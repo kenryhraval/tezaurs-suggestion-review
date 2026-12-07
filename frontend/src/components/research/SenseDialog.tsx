@@ -240,7 +240,7 @@ export function SenseDialog({
           </label>
           {reviewEditable && !existing && <button
             type="button"
-            className="sense-text-action"
+            className="text-action"
             disabled={busy}
             onClick={() => setGloss(generatedDefinition)}
           >Ievietot skaidrojuma laukā</button>}

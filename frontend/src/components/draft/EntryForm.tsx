@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from 'react'
+import { useEffect, useState } from 'react'
 import * as entriesApi from '../../api/entries'
 import type { Entry, Lexeme, SaveEntry, SaveLexeme, TezaursFormOptions } from '../../api/types'
 import { EntryHeading } from '../tezaurs/EntryHeading'
@@ -11,14 +11,10 @@ import { buildLexemeSaveRequest } from './formValues'
 type Props = {
   reviewId: string
   options: TezaursFormOptions | null
-  children?: ReactNode
-  expanded: boolean
-  onExpandedChange: (expanded: boolean) => void
-  complete: boolean
   editable: boolean
 }
 
-export function EntryForm({ reviewId, options, children, editable, expanded, onExpandedChange, complete }: Props) {
+export function EntryForm({ reviewId, options, editable }: Props) {
   const [entry, setEntry] = useState<Entry | null>(null)
   const [loading, setLoading] = useState(true)
   const [editingEntry, setEditingEntry] = useState(false)
@@ -109,12 +105,7 @@ export function EntryForm({ reviewId, options, children, editable, expanded, onE
     }
   }
 
-  return <details
-    open={expanded}
-    onToggle={(event) => onExpandedChange(event.currentTarget.open)}
-    className="entry-draft-section existing-entry review-section"
-  >
-    <summary className={complete ? 'section-title confirmed' : 'section-title'}>5. Labojumu melnraksts</summary>
+  return <>
     {loading && <p className="muted">Ielādē šķirkli...</p>}
     {!loading && !entry && !error && <p className="muted">Šķirkļa melnraksts vēl nav izveidots.</p>}
     {error && !deletingLexeme && <p className="error" role="alert">{error}</p>}
@@ -147,7 +138,6 @@ export function EntryForm({ reviewId, options, children, editable, expanded, onE
         <strong>{lexeme.lemma}</strong>
       </div>)}
     </>}
-    {children}
     {editingEntry && entry && options && <EntryEditDialog
       entry={entry}
       options={options}
@@ -169,5 +159,5 @@ export function EntryForm({ reviewId, options, children, editable, expanded, onE
       onConfirm={handleDeleteLexeme}
       onCancel={() => setDeletingLexeme(null)}
     />}
-  </details>
+  </>
 }

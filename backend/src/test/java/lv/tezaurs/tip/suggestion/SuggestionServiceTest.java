@@ -77,7 +77,6 @@ class SuggestionServiceTest {
         verify(reviewService).createFromSuggestion("vārds", expectedStatus);
         assertThat(review.getReviewedTerm()).isEqualTo("vārds");
         assertThat(review.getStatus()).isEqualTo(expectedStatus);
-        assertThat(review.getLastStatusChangedBy()).isNull();
         assertThat(review.getType()).isEqualTo(ReviewType.UNKNOWN);
         assertThat(review.getMatchedEntryId()).isNull();
     }

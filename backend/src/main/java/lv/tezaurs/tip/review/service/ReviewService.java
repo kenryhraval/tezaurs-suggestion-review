@@ -151,8 +151,7 @@ public class ReviewService {
                         PageRequest.of(page, 10))
                 .stream()
                 .map(review -> DuplicateReviewCandidateResponse.from(
-                        review, reviewEdits.canBeMergeSource(review.getStatus()),
-                        reviewSuggestionRepository.countByReviewId(review.getId())))
+                        review, reviewEdits.canBeMergeSource(review.getStatus())))
                 .toList();
     }
 
@@ -190,8 +189,9 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse moveSuggestionToNewReview(UUID reviewId, Integer suggestionId, String authorization) {
-        String username = currentUser.usernameFrom(authorization).orElse(null);
-        Review review = lockEditableReview(reviewId, username);
+        Review review = reviewEdits.lockRequiredReview(reviewId);
+        String username = currentUser.requireUsername(authorization);
+        reviewEdits.requireCanDetachSuggestion(review, username);
         ReviewSuggestion link = review.getSuggestions().stream()
                 .filter(item -> item.getSourceSuggestion().getId().equals(suggestionId))
                 .findFirst()
@@ -230,9 +230,7 @@ public class ReviewService {
                 || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId());
 
         if (selectionChanged && review.getType() != ReviewType.UNKNOWN) {
-            exampleRepository.deleteForReview(reviewId);
-            senseRepository.deleteForReview(reviewId);
-            entryRepository.deleteForReview(reviewId);
+            deleteReviewWork(reviewId);
         }
 
         if (selectionChanged) {
@@ -313,7 +311,7 @@ public class ReviewService {
 
     private ReviewResponse toResponse(Review review, String username) {
         return ReviewResponse.from(review, reviewEdits.availableStatusActions(review, username),
-                reviewEdits.canBeMergeSource(review.getStatus()));
+                reviewEdits.canDetachSuggestion(review, username));
     }
 
     private void applyStatusChange(Review review, ReviewStatus newStatus, String username) {
@@ -322,9 +320,6 @@ public class ReviewService {
         if (currentStatus == ReviewStatus.IN_PROGRESS && newStatus == ReviewStatus.IN_PROGRESS) {
             if (review.getAssignee() == null) {
                 review.setAssignee(username);
-            }
-            if (review.getLastStatusChangedBy() == null) {
-                review.setLastStatusChangedBy(username);
             }
             return;
         }
@@ -338,14 +333,27 @@ public class ReviewService {
             validateCompletion(review);
         }
 
+        if (newStatus == ReviewStatus.GARBAGE) {
+            deleteReviewWork(review.getId());
+            review.setType(ReviewType.UNKNOWN);
+            review.setMatchedEntryId(null);
+            review.setMeaningAlreadyExists(null);
+            resetUsageCheck(review, ReviewStage.CHECKING_TEZAURS);
+        }
+
         review.setStatus(newStatus);
-        review.setLastStatusChangedBy(username);
         if (newStatus == ReviewStatus.IN_PROGRESS) {
             review.setAssignee(username);
         } else {
             review.setAssignee(null);
             review.setEditingLocked(false);
         }
+    }
+
+    private void deleteReviewWork(UUID reviewId) {
+        exampleRepository.deleteForReview(reviewId);
+        senseRepository.deleteForReview(reviewId);
+        entryRepository.deleteForReview(reviewId);
     }
 
     private void resetUsageCheck(Review review, ReviewStage stage) {

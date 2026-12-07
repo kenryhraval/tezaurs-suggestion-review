@@ -199,10 +199,10 @@ export function TezaursCheckForm({
           {submittedSearch && !searching && !searchError && candidates.length === 0 && (
             <p className="muted">Atbilstoši šķirkļi netika atrasti.</p>
           )}
-          {displayedCandidates.length > 0 && <ul className="tezaurs-entry-results">
+          {displayedCandidates.length > 0 && <ul className="review-result-list">
             {displayedCandidates.map((candidate) => (
-              <li key={candidate.id}>
-                <div className="tezaurs-entry-result">
+              <li className="review-result" key={candidate.id}>
+                <div className="review-result-row">
                   <label>
                     <input type="radio" name={searchId} checked={candidate.id === selectedEntryId}
                       disabled={readOnly || saving} onChange={() => selectEntryCandidate(candidate)} />
@@ -210,7 +210,11 @@ export function TezaursCheckForm({
                   </label>
                   <TezaursEntryLink humanKey={candidate.humanKey} />
                 </div>
-                <TezaursSensePreview senses={candidate.senses} />
+                {candidate.senses.length > 0 && (
+                  <div className="review-result-preview" tabIndex={0} aria-label="Šķirkļa nozīmes">
+                    <TezaursSensePreview senses={candidate.senses} />
+                  </div>
+                )}
               </li>
             ))}
           </ul>}
@@ -227,15 +231,19 @@ export function TezaursCheckForm({
             </button>
           </div>
 
-          {entryConfirmed && selectedEntryId !== null && selectedCandidate && (
+          {matchedEntryId !== null && (
             <div className="meaning-existence-check">
               <h4 className="review-subheading">2.2. Nozīmes pārbaude</h4>
-              <p className="muted">Vai iesniegtā nozīme jau ir šķirklī “{selectedCandidate.heading}”?</p>
+              <p className="muted">{pending
+                ? 'Apstipriniet šķirkļa izvēli, lai pārbaudītu tā nozīmes.'
+                : selectedCandidate
+                  ? `Vai iesniegtā nozīme jau ir šķirklī “${selectedCandidate.heading}”?`
+                  : 'Vai iesniegtā nozīme jau ir izvēlētajā šķirklī?'}</p>
               <div className="intake-choices" role="group" aria-label="Vai nozīme jau ir šķirklī?">
                 <button
                   data-tone="positive"
                   aria-pressed={savedMeaningExists === true}
-                  disabled={readOnly || saving}
+                  disabled={readOnly || saving || !entryConfirmed || !selectedCandidate}
                   onClick={() => selectMeaningMatch(true)}
                   type="button"
                 >
@@ -244,7 +252,7 @@ export function TezaursCheckForm({
                 <button
                   data-tone="negative"
                   aria-pressed={savedMeaningExists === false}
-                  disabled={readOnly || saving}
+                  disabled={readOnly || saving || !entryConfirmed || !selectedCandidate}
                   onClick={() => selectMeaningMatch(false)}
                   type="button"
                 >

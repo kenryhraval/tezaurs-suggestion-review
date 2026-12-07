@@ -17,10 +17,9 @@ public record ReviewResponse(
         String publicId,
         String reviewedTerm,
         ReviewStatus status,
-        boolean canBeMergeSource,
+        boolean canDetachSuggestion,
         List<ReviewStatus> availableStatusActions,
         ReviewStage stage,
-        String lastStatusChangedBy,
         String assignee,
         boolean editingLocked,
         ReviewType type,
@@ -31,7 +30,7 @@ public record ReviewResponse(
         Instant createdAt,
         List<ReviewSuggestionResponse> sources) {
 
-    public static ReviewResponse from(Review review, List<ReviewStatus> availableStatusActions, boolean canBeMergeSource) {
+    public static ReviewResponse from(Review review, List<ReviewStatus> availableStatusActions, boolean canDetachSuggestion) {
         List<ReviewSuggestionResponse> suggestions = review.getSuggestions().stream()
                 .sorted(Comparator.comparingInt(link -> link.getSourceSuggestion().getId()))
                 .map(ReviewSuggestionResponse::from)
@@ -42,10 +41,9 @@ public record ReviewResponse(
                 .publicId(review.getPublicId())
                 .reviewedTerm(review.getReviewedTerm())
                 .status(review.getStatus())
-                .canBeMergeSource(canBeMergeSource)
+                .canDetachSuggestion(canDetachSuggestion)
                 .availableStatusActions(availableStatusActions)
                 .stage(review.getStage())
-                .lastStatusChangedBy(review.getLastStatusChangedBy())
                 .assignee(review.getAssignee())
                 .editingLocked(review.isEditingLocked())
                 .type(review.getType())

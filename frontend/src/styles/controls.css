@@ -142,19 +142,27 @@ summary { cursor: pointer; }
   border-color: var(--theme-color-dark);
 }
 
-.sense-text-action, .add-source-button, .review-select-all {
+.text-action {
   border: 0;
   padding: 0;
   background: none;
   color: var(--theme-color-dark);
-  font: inherit;
+  font-family: inherit;
+  font-size: .875rem;
+  line-height: 1.5;
+  font-weight: 600;
   cursor: pointer;
   text-align: left;
 }
 
-.sense-text-action:hover:not(:disabled), .add-source-button:hover:not(:disabled),
-.review-select-all:hover:not(:disabled) { text-decoration: underline; }
-.sense-text-action:disabled, .add-source-button:disabled, .review-select-all:disabled {
-  color: #999;
+.text-action:hover:not(:disabled) { opacity: .8; }
+
+.text-action:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 2px;
+}
+
+.text-action:disabled {
+  opacity: .5;
   cursor: default;
 }

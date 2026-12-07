@@ -36,6 +36,17 @@ public class ReviewEditService {
         return status == ReviewStatus.NEW || status == ReviewStatus.READY_FOR_REVIEW || status == ReviewStatus.GARBAGE;
     }
 
+    public boolean canDetachSuggestion(Review review, String username) {
+        return username != null && (canBeMergeSource(review.getStatus())
+                || (review.getStatus() == ReviewStatus.IN_PROGRESS && isAssignee(review, username)));
+    }
+
+    public void requireCanDetachSuggestion(Review review, String username) {
+        if (!canDetachSuggestion(review, username)) {
+            throw new ConflictException("Jums nav tiesību atdalīt ieteikumu no šī perēkļa.");
+        }
+    }
+
     public void requireCanMergeIntoReview(Review review, String username) {
         requireEditLockAllowsChanges(review, username);
         if (review.getStatus() == ReviewStatus.COMPLETED) {
@@ -130,11 +141,10 @@ public class ReviewEditService {
         return switch (current) {
             case NEW -> Set.of(ReviewStatus.READY_FOR_REVIEW, ReviewStatus.IN_PROGRESS, ReviewStatus.GARBAGE);
             case READY_FOR_REVIEW -> Set.of(ReviewStatus.IN_PROGRESS, ReviewStatus.GARBAGE);
-            case GARBAGE -> Set.of(ReviewStatus.READY_FOR_REVIEW);
             case IN_PROGRESS -> Set.of(ReviewStatus.INVENTED, ReviewStatus.ALREADY_EXISTS, ReviewStatus.INSUFFICIENT_DATA,
                     ReviewStatus.NEEDS_EXPERT, ReviewStatus.COMPLETED, ReviewStatus.READY_FOR_REVIEW, ReviewStatus.GARBAGE);
             case INVENTED, INSUFFICIENT_DATA, NEEDS_EXPERT, ALREADY_EXISTS -> Set.of(ReviewStatus.IN_PROGRESS);
-            case COMPLETED -> Set.of();
+            case COMPLETED, GARBAGE -> Set.of();
         };
     }
 

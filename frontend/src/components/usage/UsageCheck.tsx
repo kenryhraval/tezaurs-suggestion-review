@@ -155,7 +155,7 @@ export function UsageCheck({ review, senses, senseLoadState, examplesVersion, on
         <div className="corpus-footer">
           <button
             type="button"
-            className="add-source-button"
+            className="text-action"
             disabled={saving || !editable}
             onClick={openSourceForm}
           >

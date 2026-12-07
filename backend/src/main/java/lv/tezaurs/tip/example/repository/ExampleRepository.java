@@ -75,7 +75,8 @@ public interface ExampleRepository extends JpaRepository<Example, UUID> {
     }
 
     @Query("""
-            SELECT sense.id AS senseId, COUNT(example) AS total
+            SELECT sense.id AS senseId, COUNT(example) AS total,
+                   COUNT(CASE WHEN example.approved = true THEN 1 ELSE NULL END) AS approved
             FROM Example example
             LEFT JOIN example.sense sense
             WHERE example.reviewId = :reviewId
@@ -86,6 +87,7 @@ public interface ExampleRepository extends JpaRepository<Example, UUID> {
     interface SenseCount {
         UUID getSenseId();
         long getTotal();
+        long getApproved();
     }
 
     @Query("""

@@ -2,6 +2,8 @@ package lv.tezaurs.tip.sense.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;
+import jakarta.persistence.EnumType;
+import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
@@ -40,6 +42,11 @@ public class Sense {
 
     @Column(name = "existing_sense_id", updatable = false)
     private Integer existingSenseId;
+
+    @Enumerated(EnumType.STRING)
+    @Column(length = 16, updatable = false)
+    @Setter
+    private SenseOrigin origin;
 
     @Column(name = "parent_sense_id")
     @Setter

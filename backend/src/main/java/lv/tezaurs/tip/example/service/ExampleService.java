@@ -104,22 +104,25 @@ public class ExampleService {
 
         var exampleCounts = exampleRepository.countSavedExamplesBySense(reviewId);
         var countsBySense = new HashMap<UUID, Long>();
+        var approvedBySense = new HashMap<UUID, Long>();
         long totalExampleCount = 0;
         long unassignedExampleCount = 0;
 
         for (var senseCount : exampleCounts) {
             UUID senseId = senseCount.getSenseId();
             long exampleCount = senseCount.getTotal();
+            long approvedCount = senseCount.getApproved();
 
             totalExampleCount += exampleCount;
             if (senseId == null) {
                 unassignedExampleCount = exampleCount;
             } else {
                 countsBySense.put(senseId, exampleCount);
+                approvedBySense.put(senseId, approvedCount);
             }
         }
 
-        return new SavedExampleCounts(totalExampleCount, unassignedExampleCount, countsBySense);
+        return new SavedExampleCounts(totalExampleCount, unassignedExampleCount, countsBySense, approvedBySense);
     }
 
     @Transactional(readOnly = true)

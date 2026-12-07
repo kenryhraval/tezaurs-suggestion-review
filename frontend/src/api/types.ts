@@ -50,10 +50,9 @@ export type Review = {
   publicId: string
   reviewedTerm: string
   status: ReviewStatus
-  canBeMergeSource: boolean
+  canDetachSuggestion: boolean
   availableStatusActions: ReviewStatus[]
   stage: ReviewStage
-  lastStatusChangedBy: string | null
   assignee: string | null
   editingLocked: boolean
   type: ReviewType
@@ -107,6 +106,7 @@ export type DuplicateReviewCandidate = {
   status: ReviewStatus
   canBeMergeSource: boolean
   sourceCount: number
+  suggestedMeanings: string[]
 }
 
 export type TezaursSense = {
@@ -178,9 +178,12 @@ export type SaveEntry = {
   flags: FlagMap
 }
 
+export type SenseOrigin = 'SUGGESTED' | 'CLUSTERED' | 'MANUAL'
+
 export type Sense = {
   approved: boolean
   existingSenseId: number | null
+  origin: SenseOrigin | null
   id: string
   gloss: string
   generatedDefinition: string | null
@@ -305,6 +308,7 @@ export type SavedExampleCounts = {
   total: number
   unassigned: number
   bySense: Record<string, number>
+  approvedBySense: Record<string, number>
 }
 
 export type SavedExamplePage = {

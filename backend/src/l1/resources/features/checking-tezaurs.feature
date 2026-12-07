@@ -16,7 +16,7 @@ Feature: Checking Tēzaurs
   Scenario Outline: A new sense is drafted next to the existing senses of the entry
     Given the table "review.reviews" contains:
       | id         | public_id | reviewed_term | status      | type  | matched_entry_id | meaning_already_exists | stage          | assignee  |
-      | <reviewId> | review001 | lemt          | IN_PROGRESS | SENSE | <legacyEntryId>  | false                  | CHECKING_USAGE | redaktors  |
+      | <reviewId> | review001 | lemt          | IN_PROGRESS | SENSE | <legacyEntryId>  | false                  | CHECKING_USAGE | redaktors |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | 1                    | <reviewId> |
@@ -31,19 +31,19 @@ Feature: Checking Tēzaurs
       [
         {"gloss": "<parentGloss>", "existingSenseId": <existingParentSenseId>, "parentSenseId": null},
         {"gloss": "<childGloss>", "existingSenseId": <existingChildSenseId>},
-        {"gloss": "<newGloss>", "existingSenseId": null, "approved": false}
+        {"gloss": "<newGloss>", "existingSenseId": null, "approved": false, "origin": "SUGGESTED"}
       ]
       """
     And Tēzaurs sense <existingChildSenseId> is a subsense of Tēzaurs sense <existingParentSenseId> in the draft
 
     Examples:
-      | reviewId                               | legacyEntryId | existingParentSenseId | existingChildSenseId | parentGloss     | childGloss            | newGloss         |
+      | reviewId                             | legacyEntryId | existingParentSenseId | existingChildSenseId | parentGloss     | childGloss            | newGloss         |
       | 00000000-0000-0000-0000-000000000001 | 100           | 300                   | 301                  | Pieņemt lēmumu. | Pieņemt lēmumu tiesā. | Izšķirt likteni. |
 
   Scenario Outline: Selecting an existing Tēzaurs entry leaves its meaning to be checked
     Given the table "review.reviews" contains:
       | id         | public_id | reviewed_term | status      | type    | assignee  |
-      | <reviewId> | review001 | lemt          | IN_PROGRESS | UNKNOWN | redaktors  |
+      | <reviewId> | review001 | lemt          | IN_PROGRESS | UNKNOWN | redaktors |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | 1                    | <reviewId> |
@@ -58,7 +58,7 @@ Feature: Checking Tēzaurs
       """
 
     Examples:
-      | reviewId                               | legacyEntryId |
+      | reviewId                             | legacyEntryId |
       | 00000000-0000-0000-0000-000000000001 | 100           |
 
   Scenario Outline: A sense that Tēzaurs already has is marked as existing
@@ -75,17 +75,17 @@ Feature: Checking Tēzaurs
     Then the response status is 200
     And the response contains:
       """
-      {"status": "ALREADY_EXISTS", "type": "SENSE", "matchedEntryId": <legacyEntryId>, "assignee": null, "lastStatusChangedBy": "redaktors"}
+      {"status": "ALREADY_EXISTS", "type": "SENSE", "matchedEntryId": <legacyEntryId>, "assignee": null}
       """
 
     Examples:
-      | reviewId                               | legacyEntryId |
+      | reviewId                             | legacyEntryId |
       | 00000000-0000-0000-0000-000000000001 | 100           |
 
   Scenario Outline: Confirming that a new word is used starts an entry draft with the next homonym number
     Given the table "review.reviews" contains:
       | id         | public_id | reviewed_term | status      | type  | stage          | assignee  |
-      | <reviewId> | review001 | <term>        | IN_PROGRESS | ENTRY | CHECKING_USAGE | redaktors  |
+      | <reviewId> | review001 | <term>        | IN_PROGRESS | ENTRY | CHECKING_USAGE | redaktors |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | <suggestionId>       | <reviewId> |
@@ -108,7 +108,7 @@ Feature: Checking Tēzaurs
   Scenario Outline: A word whose usage cannot be confirmed waits for more data
     Given the table "review.reviews" contains:
       | id         | public_id | reviewed_term | status      | type  | stage          | assignee  |
-      | <reviewId> | review002 | jaunvārds     | IN_PROGRESS | ENTRY | CHECKING_USAGE | redaktors  |
+      | <reviewId> | review002 | jaunvārds     | IN_PROGRESS | ENTRY | CHECKING_USAGE | redaktors |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | 2                    | <reviewId> |
@@ -124,5 +124,5 @@ Feature: Checking Tēzaurs
     And GET "/api/reviews/<reviewId>/entry" returns 204
 
     Examples:
-      | reviewId                          |
+      | reviewId                             |
       | 00000000-0000-0000-0000-000000000002 |

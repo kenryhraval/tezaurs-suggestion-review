@@ -74,9 +74,9 @@ export function SuggestionSourcesList({ sources, onDetach }: Props) {
           </li>
         ))}
       </ul>
-      {sources.length > visibleCount && <button className="btn btn-sm btn-light" type="button"
-        onClick={() => setVisibleCount((count) => count + 10)}>Rādīt vairāk</button>}
-      {visibleCount > 5 && sources.length > 5 && <button className="btn btn-sm btn-light" type="button"
+      {sources.length > visibleCount && <button className="text-action" type="button"
+        onClick={() => setVisibleCount((count) => count + 10)}>Rādīt vēl</button>}
+      {visibleCount > 5 && sources.length > 5 && <button className="text-action" type="button"
         onClick={() => setVisibleCount(5)}>Rādīt mazāk</button>}
       {detaching && (
         <ConfirmationDialog

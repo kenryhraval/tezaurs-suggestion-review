@@ -17,6 +17,7 @@ type Props = {
 
 export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, expanded, onExpandedChange }: Props) {
   const { status, availableStatusActions } = review
+  const warnAboutWork = status !== 'NEW' || review.type !== 'UNKNOWN' || review.stage !== 'CHECKING_TEZAURS'
   const [confirmingTrash, setConfirmingTrash] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -78,12 +79,10 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
             ))}
           </div>
         </fieldset>
-        {status !== 'COMPLETED' && onMerge && (
-          <div className="intake-merge">
-            <h4 className="review-subheading">1.2. Pievienot citus perēkļus</h4>
-            <ReviewMergeSearch review={review} onMerge={onMerge} />
-          </div>
-        )}
+        <div className="intake-merge">
+          <h4 className="review-subheading">1.2. Pievienot citus perēkļus</h4>
+          <ReviewMergeSearch review={review} onMerge={status === 'COMPLETED' ? undefined : onMerge} />
+        </div>
         {status === 'READY_FOR_REVIEW' && availableStatusActions.includes('IN_PROGRESS') && (
           <>
             <h4 className="review-subheading">1.3. Sākt apstrādi</h4>
@@ -94,7 +93,11 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
       {error && !confirmingTrash && <p className="error" role="alert">{error}</p>}
       {confirmingTrash && (
         <ConfirmationDialog
-          message="Ieteikums tiks atzīmēts kā “Atkritums”"
+          title="Pārvietot uz atkritumiem"
+          message={warnAboutWork
+            ? 'Saglabātie piemēri, nozīmes un melnraksts tiks neatgriezeniski dzēsti. Iesniegtie ieteikumi paliks. Perēkli vairs nevarēs atjaunot.'
+            : 'Perēklis tiks atzīmēts kā “Atkritums”, un to vairs nevarēs atjaunot.'}
+          destructive={warnAboutWork}
           busy={saving}
           error={error}
           onConfirm={() => saveReviewStatus('GARBAGE')}

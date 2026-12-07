@@ -183,7 +183,6 @@ class ReviewServiceTest {
         @Test
         void listsReviewsWithTheirSuggestionCounts() {
             Review review = new Review("term", ReviewStatus.READY_FOR_REVIEW, "review01");
-            review.setLastStatusChangedBy("reviewer");
             new ReviewSuggestion(new IncubatorSuggestion(1, "term", "one meaning"), review);
             new ReviewSuggestion(new IncubatorSuggestion(2, "term", "another meaning"), review);
             when(reviews.findForReviewQueue(
@@ -206,6 +205,7 @@ class ReviewServiceTest {
         @Test
         void detachesOneSuggestionWithoutChangingTheReviewDecision() {
             Review review = createInProgressReview();
+            review.setAssignee("editor");
             ReviewSuggestion detached = new ReviewSuggestion(createSuggestion(), review);
             ReviewSuggestion retained = new ReviewSuggestion(new IncubatorSuggestion(43, "other", "definition"), review);
             review.setType(ReviewType.SENSE);
@@ -222,7 +222,6 @@ class ReviewServiceTest {
             assertThat(newReview.getPublicId()).matches("[a-z0-9]{6}");
             assertThat(newReview).isNotSameAs(review);
             assertThat(newReview.getStatus()).isEqualTo(ReviewStatus.NEW);
-            assertThat(newReview.getLastStatusChangedBy()).isNull();
             assertThat(newReview.getSuggestions()).containsExactly(detached);
             verify(reviews).save(newReview);
             verify(reviewSuggestions, never()).delete(any());
@@ -232,6 +231,7 @@ class ReviewServiceTest {
         @Test
         void rejectsDetachingTheLastSuggestionOrASuggestionFromAnotherReview() {
             Review review = createInProgressReview();
+            review.setAssignee("editor");
             new ReviewSuggestion(createSuggestion(), review);
             when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
 
@@ -241,6 +241,22 @@ class ReviewServiceTest {
                     .isInstanceOf(NotFoundException.class);
             assertThat(review.getSuggestions()).hasSize(1);
             verify(reviewSuggestions, never()).delete(any());
+        }
+
+        @ParameterizedTest
+        @EnumSource(value = ReviewStatus.class, names = {
+                "COMPLETED", "IN_PROGRESS", "ALREADY_EXISTS", "INVENTED", "NEEDS_EXPERT", "INSUFFICIENT_DATA"})
+        void rejectsDetachingWithoutPermission(ReviewStatus status) {
+            Review review = new Review("term", status, "review01");
+            review.setAssignee("owner");
+            new ReviewSuggestion(createSuggestion(), review);
+            new ReviewSuggestion(new IncubatorSuggestion(43, "other", "definition"), review);
+            when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
+
+            assertThatThrownBy(() -> service.moveSuggestionToNewReview(review.getId(), 42,
+                    status == ReviewStatus.IN_PROGRESS ? "editor" : "owner"))
+                    .isInstanceOf(ConflictException.class);
+            assertThat(review.getSuggestions()).hasSize(2);
         }
 
         private static IncubatorSuggestion createSuggestion() {
@@ -345,7 +361,6 @@ class ReviewServiceTest {
 
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
             assertThat(review.getAssignee()).isEqualTo("mikus");
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("mikus");
         }
 
         @Test
@@ -382,7 +397,6 @@ class ReviewServiceTest {
                     .hasMessage("Izvēlētais Tēzaura šķirklis netika atrasts.");
 
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("reviewer");
             assertThat(review.getType()).isEqualTo(ReviewType.SENSE);
             assertThat(review.getMatchedEntryId()).isEqualTo(42);
         }
@@ -438,13 +452,11 @@ class ReviewServiceTest {
             assertThat(review.getType()).isEqualTo(ReviewType.SENSE);
             assertThat(review.getMatchedEntryId()).isEqualTo(42);
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.ALREADY_EXISTS);
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("reviewer");
 
             assertThatThrownBy(() -> changeReviewType(review, ReviewType.SENSE, 99, "editor"))
                     .isInstanceOf(ConflictException.class);
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.ALREADY_EXISTS);
             assertThat(review.getMatchedEntryId()).isEqualTo(42);
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("reviewer");
 
             verify(reviewExamples, never()).deleteForReview(review.getId());
 
@@ -458,7 +470,6 @@ class ReviewServiceTest {
             assertThat(review.getType()).isEqualTo(ReviewType.SENSE);
             assertThat(review.getMatchedEntryId()).isEqualTo(99);
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("editor");
         }
 
         @ParameterizedTest
@@ -495,7 +506,6 @@ class ReviewServiceTest {
 
         private Review createInProgressReview() {
             Review review = new Review("submitted", ReviewStatus.IN_PROGRESS, "review01");
-            review.setLastStatusChangedBy("reviewer");
             review.setAssignee("reviewer");
             stubReviewLookup(review);
             return review;
@@ -505,7 +515,7 @@ class ReviewServiceTest {
         @EnumSource(value = ReviewStatus.class, names = {
                 "READY_FOR_REVIEW", "GARBAGE", "COMPLETED", "INVENTED",
                 "ALREADY_EXISTS", "INSUFFICIENT_DATA", "NEEDS_EXPERT"})
-        void recordsWhoActuallyChangedTheStatus(ReviewStatus nextStatus) {
+        void clearsAssignmentWhenLeavingInProgress(ReviewStatus nextStatus) {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.SENSE, 42, "reviewer");
             service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, false), "reviewer");
@@ -518,44 +528,39 @@ class ReviewServiceTest {
             changeReviewStatus(review, nextStatus, "editor");
 
             assertThat(review.getStatus()).isEqualTo(nextStatus);
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("editor");
             assertThat(review.getAssignee()).isNull();
             assertThat(review.isEditingLocked()).isFalse();
         }
 
         @Test
-        void recordsUsageStatusChangesButNotRepeatedDecisionsOrTitleEdits() {
+        void trashClearsWorkAndCannotBeReopened() {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
             saveUsageDecision(review, UsageDecision.USED, null, "reviewer");
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("reviewer");
-            updateReviewTitle(review, "corrected");
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("reviewer");
 
-            saveUsageDecision(review, UsageDecision.NOT_CONFIRMED, null, "reviewer");
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("reviewer");
-            changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "linguist");
-            saveUsageDecision(review, UsageDecision.INVENTED, null, "linguist");
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("linguist");
-            changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "expert");
-            saveUsageDecision(review, UsageDecision.USED, null, "expert");
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("expert");
+            var trashed = service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.GARBAGE), "reviewer");
+
+            assertThat(trashed.type()).isEqualTo(ReviewType.UNKNOWN);
+            assertThat(trashed.stage()).isEqualTo(ReviewStage.CHECKING_TEZAURS);
+            assertThat(trashed.usageDecision()).isNull();
+            assertThat(trashed.availableStatusActions()).isEmpty();
+            verify(reviewExamples).deleteForReview(review.getId());
+            verify(senses).deleteForReview(review.getId());
+            verify(draftEntries).deleteForReview(review.getId());
+            assertThatThrownBy(() -> changeReviewStatus(review, ReviewStatus.READY_FOR_REVIEW, "reviewer"))
+                    .isInstanceOf(ConflictException.class);
         }
 
         @Test
-        void recordsThePersonWhoReleasedTheReview() {
-            Review review = new Review("submitted", ReviewStatus.NEW, "review01");
-            changeReviewStatus(review, ReviewStatus.READY_FOR_REVIEW, "sorter");
-            changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "owner");
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("owner");
+        void recordsWhoReleasedTheReviewInHistory() {
+            Review review = createInProgressReview();
 
-            changeReviewStatus(review, ReviewStatus.READY_FOR_REVIEW, "owner");
+            changeReviewStatus(review, ReviewStatus.READY_FOR_REVIEW, "reviewer");
 
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("owner");
-
-            assertThatThrownBy(() -> changeReviewStatus(review, ReviewStatus.NEW, "visitor"))
-                    .isInstanceOf(ConflictException.class);
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("owner");
+            var event = ArgumentCaptor.forClass(ReviewHistory.class);
+            verify(history).save(event.capture());
+            assertThat(event.getValue().getChangedBy()).isEqualTo("reviewer");
+            assertThat(event.getValue().getNewStatus()).isEqualTo(ReviewStatus.READY_FOR_REVIEW);
         }
 
         @Test
@@ -637,7 +642,6 @@ class ReviewServiceTest {
 
             assertThat(review.getUsageDecision()).isEqualTo(decision);
             assertThat(review.getUsageNote()).isEqualTo("Saved assessment");
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("editor");
         }
 
         private static Sense createApprovedSense(UUID reviewId) {
@@ -736,12 +740,10 @@ class ReviewServiceTest {
                     .isInstanceOf(ConflictException.class)
                     .hasMessage(message);
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
-            assertThat(review.getLastStatusChangedBy()).isEqualTo("reviewer");
         }
 
         private Review stubReviewForCompletion(ReviewType type, Integer entryId) {
             Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
-            review.setLastStatusChangedBy("reviewer");
             review.setAssignee("reviewer");
             review.setType(type);
             if (type == ReviewType.SENSE) review.setStage(ReviewStage.DRAFTING);
@@ -767,7 +769,6 @@ class ReviewServiceTest {
             assertThat(created.getPublicId()).matches("[a-z0-9]{6}");
             assertThat(created.getReviewedTerm()).isEqualTo("vārds");
             assertThat(created.getStatus()).isEqualTo(ReviewStatus.NEW);
-            assertThat(created.getLastStatusChangedBy()).isNull();
             verify(reviews).save(created);
         }
 

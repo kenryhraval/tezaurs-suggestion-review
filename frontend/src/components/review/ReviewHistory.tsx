@@ -72,7 +72,9 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
     setPageRequest({ before: history.nextBefore })
   }
 
-  return <>
+  if (!pageRequest && !error && history.items.length === 0) return null
+
+  return <section className="review-history" aria-label="Apstrādes vēsture">
     {history.items.length > 0 && (
       <ol className="review-history-list">
         {history.items.map((item) => (
@@ -86,20 +88,15 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
     {pageRequest && <p className="muted" role="status">Ielādē vēsturi…</p>}
     {error && <p className="error" role="alert">{error}</p>}
     {!pageRequest && history.nextBefore !== null && (
-      <button className="btn btn-sm btn-outline-secondary" type="button" onClick={loadMore}>
+      <button className="text-action" type="button" onClick={loadMore}>
         Rādīt vēl
       </button>
     )}
-    {!pageRequest && !error && history.items.length === 0 && <p className="muted">Šajā rīkā vēl nav reģistrētu izmaiņu.</p>}
-  </>
+  </section>
 }
 
 export function ReviewHistory({ review, revision }: { review: Review, revision: number }) {
-  const [expanded, setExpanded] = useState(false)
   const { id, status, stage, type, assignee } = review
 
-  return <details className="review-history" onToggle={(event) => setExpanded(event.currentTarget.open)}>
-    <summary>Apstrādes vēsture</summary>
-    {expanded && <ReviewHistoryEntries key={JSON.stringify([id, status, stage, type, assignee, revision])} reviewId={id} />}
-  </details>
+  return <ReviewHistoryEntries key={JSON.stringify([id, status, stage, type, assignee, revision])} reviewId={id} />
 }

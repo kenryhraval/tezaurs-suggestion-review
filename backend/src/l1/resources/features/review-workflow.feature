@@ -19,7 +19,7 @@ Feature: Review workflow
     Then the response status is 200
     And the response contains:
       """
-      {"status": "IN_PROGRESS", "lastStatusChangedBy": "redaktors", "assignee": "redaktors", "editingLocked": false}
+      {"status": "IN_PROGRESS", "assignee": "redaktors", "editingLocked": false}
       """
 
     Examples:

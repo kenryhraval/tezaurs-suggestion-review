@@ -42,10 +42,6 @@ public class Review {
     @Setter
     private ReviewStatus status;
 
-    @Column(name = "last_status_changed_by")
-    @Setter
-    private String lastStatusChangedBy;
-
     @Setter
     private String assignee;
 

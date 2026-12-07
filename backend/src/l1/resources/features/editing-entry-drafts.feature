@@ -57,8 +57,8 @@ Feature: Editing entry drafts
 
   Scenario: Changing the entry selection discards the previous work
     Given the table "review.senses" contains:
-      | id                                   | review_id                            | gloss                 | approved | order_no |
-      | 00000000-0000-0000-0000-000000000301 | 00000000-0000-0000-0000-000000000001 | Jaunā šķirkļa nozīme. | true     | 1        |
+      | id                                   | review_id                            | gloss                 | approved | order_no | origin    |
+      | 00000000-0000-0000-0000-000000000301 | 00000000-0000-0000-0000-000000000001 | Jaunā šķirkļa nozīme. | true     | 1        | MANUAL    |
     And the table "review.examples" contains:
       | id                                   | review_id                            | sense_id                             | approved | source   | search_query | citation              | url                |
       | 00000000-0000-0000-0000-000000000401 | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | true     | EXTERNAL | jaunvārds    | Te lietots jaunvārds. | https://example.lv |

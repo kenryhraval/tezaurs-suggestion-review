@@ -21,7 +21,7 @@ import { ReviewCompletion } from './ReviewCompletion'
 import { ReviewSummary } from './ReviewSummary'
 import { SenseResearchSection } from '../research/SenseResearchSection'
 
-type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'research' | 'draft' | 'completion'
+type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'research' | 'draft'
 
 type Props = {
   initialReview: Review
@@ -117,7 +117,6 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
       <ReviewSummary
         review={review}
         username={username}
-        matchedEntry={data.matchedEntry}
         historyRevision={historyRevision}
         changingAssignment={changingAssignment}
         editable={workflow.editable}
@@ -134,7 +133,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
           onStatusChange={handleStatusChange}
           review={review}
           suggestions={sources.length > 0 && (
-            <SuggestionSourcesList sources={sources} onDetach={workflow.lockedForCurrentUser ? undefined : handleDetach} />
+            <SuggestionSourcesList sources={sources} onDetach={review.canDetachSuggestion ? handleDetach : undefined} />
           )}
           onMerge={workflow.lockedForCurrentUser ? undefined : async (sourceIds) => {
             applyReviewUpdate(await reviewsApi.mergeIntoReview(review.id, sourceIds))
@@ -190,14 +189,20 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
           />
         )}
 
-        {workflow.draft.visible && workflow.draft.newEntry && (
-          <EntryForm
-            reviewId={review.id}
-            editable={workflow.editable}
-            complete={workflow.draft.complete}
-            {...sectionExpansion('draft')}
-            options={data.formOptions}
+        {workflow.draft.visible && (
+          <details
+            className="entry-draft-section review-section"
+            open={expandedSections.draft ?? true}
+            onToggle={(event) => sectionExpansion('draft').onExpandedChange(event.currentTarget.open)}
           >
+            <summary className={workflow.draft.complete ? 'section-title confirmed' : 'section-title'}>
+              5. Labojumu melnraksts un darba pabeigšana
+            </summary>
+            <h4 className="review-subheading">5.1. Šķirklis</h4>
+            {workflow.draft.newEntry
+              ? <EntryForm reviewId={review.id} editable={workflow.editable} options={data.formOptions} />
+              : <ExistingEntryReference entry={data.matchedEntry} loading={data.matchedEntryLoading} />}
+            <h4 className="review-subheading">5.2. Nozīmju melnraksts</h4>
             <SenseDraftForm
               reviewId={review.id}
               senses={data.senses}
@@ -206,32 +211,13 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
               editable={workflow.editable}
               onSenseSaved={data.handleSenseSaved}
             />
-          </EntryForm>
-        )}
-        {workflow.draft.visible && !workflow.draft.newEntry && review.matchedEntryId !== null && (
-          <ExistingEntryReference
-            entry={data.matchedEntry}
-            loading={data.matchedEntryLoading}
-            {...sectionExpansion('draft')}
-            complete={workflow.draft.complete}
-          >
-            <SenseDraftForm
-              reviewId={review.id}
-              senses={data.senses}
-              loading={data.sensesLoading}
-              options={data.formOptions}
-              editable={workflow.editable}
-              onSenseSaved={data.handleSenseSaved}
+            <ReviewCompletion
+              status={status}
+              availableStatusActions={review.availableStatusActions}
+              busy={changingAssignment}
+              onStatusChange={handleStatusChange}
             />
-          </ExistingEntryReference>
-        )}
-        {workflow.completion.visible && (
-          <ReviewCompletion
-            availableStatusActions={review.availableStatusActions}
-            {...sectionExpansion('completion')}
-            busy={changingAssignment}
-            onStatusChange={handleStatusChange}
-          />
+          </details>
         )}
       </div>
     </article>

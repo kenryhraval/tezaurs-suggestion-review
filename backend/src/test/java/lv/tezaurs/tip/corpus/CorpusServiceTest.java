@@ -39,7 +39,6 @@ class CorpusServiceTest {
     void setUpCorpusSelection() {
         service = spy(new CorpusService(new ReviewEditService(reviews, new CurrentUserService()), examples));
         review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
-        review.setLastStatusChangedBy("editor");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
         givenSavedCorpusTokens();
@@ -282,7 +281,6 @@ class CorpusServiceTest {
         assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(UUID.randomUUID(), createCorpusSelectionRequest(1), "editor"))
                 .isInstanceOf(NotFoundException.class);
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
-        review.setLastStatusChangedBy("editor");
         assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(1), "editor"))
                 .isInstanceOf(ConflictException.class);
         verify(service, never()).searchExamples(anyString(), any(), anyInt(), anyBoolean(), anyString());
