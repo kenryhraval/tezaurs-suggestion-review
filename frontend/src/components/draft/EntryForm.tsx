@@ -1,12 +1,21 @@
 import { useEffect, useState } from 'react'
 import * as entriesApi from '../../api/entries'
-import type { Entry, Lexeme, SaveEntry, SaveLexeme, TezaursFormOptions } from '../../api/types'
+import type { Entry, EntryType, Lexeme, SaveEntry, SaveLexeme, TezaursFormOptions } from '../../api/types'
+import trashIcon from '../../assets/icons/trash.svg'
+import starIcon from '../../assets/icons/star.svg'
+import starFilledIcon from '../../assets/icons/star-filled.svg'
 import { EntryHeading } from '../tezaurs/EntryHeading'
-import { EntryActions, LexemeActions } from '../tezaurs/TezaursActions'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
+import { Icon } from '../shared/Icon'
 import { EntryEditDialog } from './EntryEditDialog'
 import { LexemeEditDialog } from './LexemeEditDialog'
 import { buildLexemeSaveRequest } from './formValues'
+
+const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
+  WORD: 'Vārds',
+  MULTIWORD_EXPRESSION: 'Stabils vārdu savienojums',
+  WORD_PART: 'Vārda daļa',
+}
 
 type Props = {
   reviewId: string
@@ -84,6 +93,13 @@ export function EntryForm({ reviewId, options, editable }: Props) {
     }
   }
 
+  // Short grammar summary, e.g. "verbs · 15: …"; empty when nothing is set.
+  function describeLexeme(lexeme: Lexeme) {
+    const role = options?.lexemeRoles.find((item) => item.id === lexeme.roleId)?.label
+    const paradigm = options?.paradigms.find((item) => item.id === lexeme.paradigmId)
+    return [role, paradigm && `${paradigm.code}: ${paradigm.label}`].filter(Boolean).join(' · ')
+  }
+
   function openNewLexemeForm() {
     if (!options) return
     setEditingLexeme({ id: null, lemma: '', primary: false, roleId: options.lexemeRoles[0]?.id ?? 1,
@@ -109,35 +125,58 @@ export function EntryForm({ reviewId, options, editable }: Props) {
     {loading && <p className="muted">Ielādē šķirkli...</p>}
     {!loading && !entry && !error && <p className="muted">Šķirkļa melnraksts vēl nav izveidots.</p>}
     {error && !deletingLexeme && <p className="error" role="alert">{error}</p>}
-    {entry && <>
-      <div className="draft-heading">
-        <EntryActions
-          onEdit={options && !saving ? () => setEditingEntry(true) : undefined}
-          onAddLexeme={editable && options && !saving ? openNewLexemeForm : undefined}
-          readOnly={!editable}
-        />
-        <EntryHeading heading={entry.heading} humanKey={entry.humanKey} />
+    {/* Same rows as the sense list in 4.2: the entry, with its lexemes nested below like subsenses. */}
+    {entry && <div className="sense-groups">
+      <div className="sense-group">
+        <div className="sense-row">
+          <button type="button" className="sense-row-content" aria-haspopup="dialog"
+            title={editable ? 'Labot šķirkli' : 'Skatīt šķirkli'} disabled={!options || saving}
+            onClick={() => setEditingEntry(true)}>
+            <span className="sense-row-description">
+              <EntryHeading heading={entry.heading} humanKey={entry.humanKey} />
+              <span className="sense-row-label">{ENTRY_TYPE_LABELS[entry.type]}</span>
+            </span>
+          </button>
+        </div>
+
+        <div className="sense-subsenses">
+          {entry.lexemes.map((lexeme) => <div className="sense-row" key={lexeme.id}>
+            <button type="button" className="sense-row-content" aria-haspopup="dialog"
+              title={`${editable ? 'Labot' : 'Skatīt'} leksēmu`} disabled={!options || saving}
+              onClick={() => setEditingLexeme(lexeme)}>
+              <span className="sense-row-description">
+                {lexeme.lemma}
+                {lexeme.primary && <span className="sense-row-label sense-row-label-approved">galvenā</span>}
+                {describeLexeme(lexeme) && <span className="sense-row-label">{describeLexeme(lexeme)}</span>}
+              </span>
+            </button>
+            <button
+              type="button"
+              className="icon-button sense-row-action"
+              title="Padarīt par galveno leksēmu"
+              aria-label={`Padarīt “${lexeme.lemma}” par galveno leksēmu`}
+              aria-pressed={lexeme.primary}
+              disabled={!editable || saving || lexeme.primary}
+              onClick={() => lexeme.id && handleSetPrimaryLexeme(lexeme.id)}
+            ><Icon src={lexeme.primary ? starFilledIcon : starIcon} /></button>
+            {/* The main lexeme can't be deleted; make another one main first. */}
+            <button
+              type="button"
+              className="icon-button sense-row-action"
+              title={lexeme.primary ? 'Galveno leksēmu nevar dzēst' : 'Dzēst leksēmu'}
+              aria-label={`Dzēst leksēmu “${lexeme.lemma}”`}
+              aria-haspopup="dialog"
+              disabled={!editable || saving || lexeme.primary}
+              onClick={() => { setError(''); setDeletingLexeme(lexeme) }}
+            ><Icon src={trashIcon} /></button>
+          </div>)}
+        </div>
       </div>
-      {entry.lexemes.length > 1 && <label className="draft-primary-lexeme">Galvenā leksēma
-        <select
-          className="custom-select custom-select-sm"
-          disabled={!editable || saving}
-          value={entry.lexemes.find((lexeme) => lexeme.primary)?.id ?? ''}
-          onChange={(event) => handleSetPrimaryLexeme(event.target.value)}
-        >
-          {entry.lexemes.map((lexeme) => <option key={lexeme.id} value={lexeme.id ?? ''}>{lexeme.lemma}</option>)}
-        </select>
-      </label>}
-      {entry.lexemes.map((lexeme) => <div className="draft-lexeme" key={lexeme.id}>
-        <LexemeActions
-          onEdit={options && !saving ? () => setEditingLexeme(lexeme) : undefined}
-          readOnly={!editable}
-          onDelete={editable && !saving && entry.lexemes.length > 1 && !lexeme.primary
-            ? () => { setError(''); setDeletingLexeme(lexeme) } : undefined}
-        />
-        <strong>{lexeme.lemma}</strong>
-      </div>)}
-    </>}
+    </div>}
+    {entry && editable && <div className="sense-workspace-actions">
+      <button type="button" className="text-action" disabled={!options || saving}
+        onClick={openNewLexemeForm}>Pievienot leksēmu</button>
+    </div>}
     {editingEntry && entry && options && <EntryEditDialog
       entry={entry}
       options={options}

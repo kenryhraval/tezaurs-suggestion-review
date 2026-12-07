@@ -165,7 +165,6 @@ export function UsageCheck({ review, senses, senseLoadState, examplesVersion, on
         {error && !addingSource && !pendingDecision && (
           <p className="error" role="alert">{error}</p>
         )}
-        {review.usageNote && <p>{review.usageNote}</p>}
         <h4 className="review-subheading">3.2. Lietojuma izvērtējums</h4>
         <p className="review-subtitle">{review.type === 'ENTRY'
           ? 'Vai atzīstat, ka vārdu lieto?'

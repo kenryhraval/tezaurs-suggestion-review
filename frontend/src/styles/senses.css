@@ -168,7 +168,7 @@
   margin-top: 12px;
 }
 
-.sense-visibility {
+.sense-detach, .sense-visibility, .sense-row-action {
   color: #888;
 }
 

@@ -13,7 +13,7 @@ CREATE TABLE reviews (
         CHECK (stage IN ('CHECKING_TEZAURS', 'CHECKING_USAGE', 'DRAFTING')),
     usage_decision VARCHAR(32)
         CHECK (usage_decision IN ('USED', 'NOT_CONFIRMED', 'INVENTED')),
-    usage_note TEXT,
+    completion_note TEXT,
     version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL,
@@ -48,7 +48,10 @@ CREATE TABLE review_history (
     suggestion_term TEXT,
     suggestion_submitted_at TIMESTAMPTZ,
     related_review_public_id TEXT,
-    related_review_term TEXT
+    related_review_term TEXT,
+    sense_gloss TEXT,
+    previous_title TEXT,
+    new_title TEXT
 );
 
 CREATE INDEX ix_review_history_by_review ON review_history (review_id, id);

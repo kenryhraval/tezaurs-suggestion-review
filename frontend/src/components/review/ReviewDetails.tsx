@@ -23,7 +23,7 @@ type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'draft'
 type Props = {
   initialReview: Review
   username: string | null
-  onStatusChange: (status: ReviewStatus) => Promise<Review>
+  onStatusChange: (status: ReviewStatus, completionNote?: string) => Promise<Review>
   onReviewUpdated: (review: Review) => void
 }
 
@@ -72,8 +72,8 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
     if (queueChanged) onReviewUpdated(updatedReview)
   }
 
-  async function handleStatusChange(status: ReviewStatus) {
-    const updatedReview = await onStatusChange(status)
+  async function handleStatusChange(status: ReviewStatus, completionNote?: string) {
+    const updatedReview = await onStatusChange(status, completionNote)
 
     applyReviewUpdate(updatedReview)
 
@@ -93,6 +93,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   async function handleUpdateReviewTitle(title: string) {
     const updated = await reviewsApi.updateReviewTitle(review.id, title)
     applyReviewUpdate(updated)
+    setHistoryRevision((revision) => revision + 1)
   }
 
   async function handleChangeLock(locked: boolean) {
@@ -129,7 +130,6 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
     <article className="details review-workspace">
       <ReviewSummary
         review={review}
-        matchedEntry={data.matchedEntry}
         username={username}
         historyRevision={historyRevision}
         changingAssignment={changingAssignment}
@@ -200,14 +200,16 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             onSenseUpdated={data.handleSenseUpdated}
             onSensesReplaced={data.replaceSenses}
             onExamplesChanged={data.handleExamplesChanged}
+            onHistoryChanged={() => setHistoryRevision((revision) => revision + 1)}
           >
             {review.type === 'ENTRY' && <>
-              <h4 className="review-subheading">4.3. Šķirklis un leksēmas</h4>
-              <p className="review-subtitle">Norādiet šķirkļa datus un galveno leksēmu.</p>
+              <h4 className="review-subheading">4.3. Šķirkļa sagatavošana</h4>
+              <p className="review-subtitle">Norādiet šķirkļa datus un leksēmas.</p>
               <EntryForm reviewId={review.id} editable={editable} options={data.formOptions} />
             </>}
             <ReviewCompletion
               sectionNumber={review.type === 'ENTRY' ? '4.4.' : '4.3.'}
+              completionNote={review.completionNote}
               status={status}
               availableStatusActions={review.availableStatusActions}
               busy={changingAssignment}

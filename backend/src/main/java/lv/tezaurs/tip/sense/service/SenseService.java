@@ -161,6 +161,24 @@ public class SenseService {
     }
 
     @Transactional
+    public String moveToReview(UUID reviewId, UUID senseId, UUID targetReviewId) {
+        List<Sense> senses = findSenses(reviewId);
+        Sense sense = requireSense(senseId, senses);
+        if (sense.getExistingSenseId() != null) {
+            throw new ConflictException("Esošu Tēzaura nozīmi nevar atdalīt.");
+        }
+        if (senses.stream().anyMatch(child -> senseId.equals(child.getParentSenseId()))) {
+            throw new ConflictException("Pirms nozīmes atdalīšanas pārvietojiet vai dzēsiet tās apakšnozīmes.");
+        }
+
+        senses.remove(sense);
+        renumberSiblings(senses, sense.getParentSenseId());
+        exampleRepository.moveSenseExamplesToReview(senseId, targetReviewId);
+        senseRepository.moveToReview(senseId, targetReviewId);
+        return sense.getGloss(); // for the history
+    }
+
+    @Transactional
     public List<SenseResponse> move(UUID reviewId, UUID senseId, UUID adjacentSenseId, String authorization) {
         Review review = lockReviewForSenseEdit(reviewId, authorization);
         reviewEdits.requireCanReorderSenses(review, authorization);

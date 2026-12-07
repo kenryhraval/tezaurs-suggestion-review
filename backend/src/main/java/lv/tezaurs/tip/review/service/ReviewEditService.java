@@ -93,6 +93,10 @@ public class ReviewEditService {
         requireCanEditSenseDraft(review, authorization, "Pirms nozīmes apstiprināšanas apstipriniet vārda lietojumu.");
     }
 
+    public void requireCanDetachSense(Review review, String authorization) {
+        requireCanEditSenseDraft(review, authorization, "Pirms nozīmes atdalīšanas apstipriniet vārda lietojumu.");
+    }
+
     public void requireCanReorderSenses(Review review, String authorization) {
         requireCanEditSenseDraft(review, authorization, "Pirms nozīmju kārtošanas apstipriniet vārda lietojumu.");
     }

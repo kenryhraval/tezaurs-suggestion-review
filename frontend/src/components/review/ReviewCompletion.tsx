@@ -6,14 +6,16 @@ type CompletionStatus = 'NEEDS_EXPERT' | 'COMPLETED'
 
 type Props = {
   sectionNumber: string
+  completionNote: string | null
   status: Review['status']
   availableStatusActions: Review['availableStatusActions']
   busy: boolean
-  onStatusChange: (status: CompletionStatus) => Promise<Review>
+  onStatusChange: (status: CompletionStatus, completionNote: string) => Promise<Review>
 }
 
-export function ReviewCompletion({ sectionNumber, status, availableStatusActions, busy, onStatusChange }: Props) {
+export function ReviewCompletion({ sectionNumber, completionNote, status, availableStatusActions, busy, onStatusChange }: Props) {
   const [statusAwaitingConfirmation, setStatusAwaitingConfirmation] = useState<CompletionStatus | null>(null)
+  const [note, setNote] = useState(completionNote ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const isBusy = busy || saving
@@ -36,7 +38,7 @@ export function ReviewCompletion({ sectionNumber, status, availableStatusActions
     setSaving(true)
     setError('')
     try {
-      await onStatusChange(statusAwaitingConfirmation)
+      await onStatusChange(statusAwaitingConfirmation, note)
       setStatusAwaitingConfirmation(null)
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Neizdevās mainīt stāvokli.')
@@ -48,6 +50,16 @@ export function ReviewCompletion({ sectionNumber, status, availableStatusActions
   return (
     <>
       <h4 className="review-subheading">{sectionNumber} Darba pabeigšana</h4>
+      <label className="completion-note">Pamatojums (nav obligāts)
+        <textarea
+          className="form-control form-control-sm"
+          rows={2}
+          maxLength={10000}
+          disabled={isBusy || availableStatusActions.length === 0}
+          value={note}
+          onChange={(event) => setNote(event.target.value)}
+        />
+      </label>
       <p className="review-subtitle">Vai nepieciešams eksperta apstiprinājums?</p>
       <div className="intake-choices" role="group" aria-label="Vai nepieciešams eksperta apstiprinājums?">
         <button

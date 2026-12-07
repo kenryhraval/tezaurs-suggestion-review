@@ -121,7 +121,6 @@ class LexemeServiceTest {
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
         review.setStage(ReviewStage.DRAFTING);
-        review.setUsageNote(null);
         return review;
     }
 

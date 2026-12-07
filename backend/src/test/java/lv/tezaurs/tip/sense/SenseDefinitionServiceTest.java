@@ -64,7 +64,7 @@ class SenseDefinitionServiceTest {
     }
 
     @Test
-    void definesOnlyTheRequestedSenseUsingItsApprovedExamples() {
+    void definesTheSenseFromItsApprovedExamplesAndOnlyTheGlossesOfOtherSenses() {
         Example selected = createExample(target, "Šo vārdu lieto tekstā.", true);
         Example unapproved = createExample(target, "Vārds ir neapstiprinātā piemērā.", false);
         Example dictionaryExample = createExample(dictionarySense, "Vārds ir lietots citā nozīmē.", true);
@@ -76,7 +76,7 @@ class SenseDefinitionServiceTest {
         var targetInput = new DefinitionRequestForModel.Sense(target.getGloss(), List.of(selected.getCitation()));
         var context = List.of(
                 new DefinitionRequestForModel.Sense(other.getGloss(), List.of()),
-                new DefinitionRequestForModel.Sense(dictionarySense.getGloss(), List.of("«Vārds» ir lietots citā nozīmē.")));
+                new DefinitionRequestForModel.Sense(dictionarySense.getGloss(), List.of()));
         verify(model).define(null, new DefinitionRequestForModel("vārds", targetInput, context));
         verify(senses).saveGeneratedDefinition(review.getId(), 100, target.getId(), "Jaunais skaidrojums", "editor");
     }

@@ -47,6 +47,21 @@ class ReviewHistoryServiceTest {
     }
 
     @Test
+    void recordsTitleChangeOnlyWhenTheTitleChanged() {
+        service.recordTitleChange(review, "term", "editor");
+        verify(repository, never()).save(any());
+
+        review.setReviewedTerm("corrected");
+        service.recordTitleChange(review, "term", "editor");
+
+        ArgumentCaptor<ReviewHistory> saved = ArgumentCaptor.forClass(ReviewHistory.class);
+        verify(repository).save(saved.capture());
+        assertThat(saved.getValue())
+                .extracting(ReviewHistory::getPreviousTitle, ReviewHistory::getNewTitle)
+                .containsExactly("term", "corrected");
+    }
+
+    @Test
     void recordsMergeOnTargetReview() {
         service.recordMerge(review, suggestion, "editor");
 
@@ -71,6 +86,21 @@ class ReviewHistoryServiceTest {
                 .containsExactly(
                         tuple(review.getId(), ReviewSuggestionAction.DETACHED, "review02"),
                         tuple(created.getId(), ReviewSuggestionAction.CREATED_FROM_DETACH, "review01"));
+    }
+
+    @Test
+    void recordsSenseDetachOnBothReviews() {
+        Review created = new Review("term", ReviewStatus.NEW, "review02");
+
+        service.recordSenseDetach(review, created, "Meaning", "editor");
+
+        ArgumentCaptor<ReviewHistory> saved = ArgumentCaptor.forClass(ReviewHistory.class);
+        verify(repository, times(2)).save(saved.capture());
+        assertThat(saved.getAllValues())
+                .extracting(ReviewHistory::getReviewId, ReviewHistory::getSuggestionAction, ReviewHistory::getSenseGloss)
+                .containsExactly(
+                        tuple(review.getId(), ReviewSuggestionAction.SENSE_DETACHED, "Meaning"),
+                        tuple(created.getId(), ReviewSuggestionAction.CREATED_FROM_SENSE, "Meaning"));
     }
 
     @Test

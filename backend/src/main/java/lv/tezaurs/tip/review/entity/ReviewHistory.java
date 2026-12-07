@@ -85,6 +85,18 @@ public class ReviewHistory {
     @Column(columnDefinition = "text")
     private String relatedReviewTerm;
 
+    @Setter
+    @Column(columnDefinition = "text")
+    private String senseGloss;
+
+    @Setter
+    @Column(columnDefinition = "text")
+    private String previousTitle;
+
+    @Setter
+    @Column(columnDefinition = "text")
+    private String newTitle;
+
     public ReviewHistory(UUID reviewId, String changedBy, ReviewWorkflowState previous, ReviewWorkflowState current) {
         this.reviewId = reviewId;
         this.changedBy = changedBy;

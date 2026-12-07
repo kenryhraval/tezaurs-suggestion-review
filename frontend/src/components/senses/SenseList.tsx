@@ -2,6 +2,7 @@ import { useState } from 'react'
 import * as examplesApi from '../../api/examples'
 import * as sensesApi from '../../api/senses'
 import type { FlagMap, Review, SavedExampleCounts, Sense, TezaursFormOptions } from '../../api/types'
+import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { TezaursGloss } from '../tezaurs/TezaursGloss'
 import { CreateSenseDialog } from './CreateSenseDialog'
 import { SenseDialog } from './SenseDialog'
@@ -23,19 +24,22 @@ type Props = {
   onSenseUpdated: (sense: Sense) => void
   onSensesReplaced: (senses: Sense[]) => void
   onExamplesChanged: () => void
+  onHistoryChanged: () => void
 }
 
 type OpenDialog = { kind: 'sense'; senseId: string } | { kind: 'create' } | { kind: 'unassigned' }
 
 // The review's senses: existing Tēzaurs senses, approved new senses (the draft) and unapproved candidates.
 export function SenseList({ review, senses, exampleCounts, exampleCountsError, examplesVersion,
-  options, loading, readError, editable, busy, onSenseUpdated, onSensesReplaced, onExamplesChanged }: Props) {
+  options, loading, readError, editable, busy, onSenseUpdated, onSensesReplaced, onExamplesChanged, onHistoryChanged }: Props) {
   const [unapprovedExpanded, setUnapprovedExpanded] = useState<boolean | null>(null)
   const showUnapproved = unapprovedExpanded ?? editable
   const [moving, setMoving] = useState(false)
   const [dialog, setDialog] = useState<OpenDialog | null>(null)
   const [savingApproval, setSavingApproval] = useState(false)
   const [error, setError] = useState('')
+  const [detaching, setDetaching] = useState<Sense | null>(null)
+  const [detachError, setDetachError] = useState('')
 
   const selectedSense = dialog?.kind === 'sense'
     ? senses.find((sense) => sense.id === dialog.senseId) ?? null
@@ -91,6 +95,22 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
     }
   }
 
+  async function handleDetachSense() {
+    if (!detaching) return
+    setSavingApproval(true)
+    setDetachError('')
+    try {
+      onSensesReplaced(await sensesApi.detachSense(review.id, detaching.id))
+      onExamplesChanged()
+      onHistoryChanged()
+      setDetaching(null)
+    } catch (cause) {
+      setDetachError(cause instanceof Error ? cause.message : 'Neizdevās atdalīt nozīmi.')
+    } finally {
+      setSavingApproval(false)
+    }
+  }
+
   async function handleDeleteSense() {
     if (!selectedSense) return
     onSensesReplaced(await sensesApi.deleteSense(review.id, selectedSense.id))
@@ -127,6 +147,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
       onOpen={() => setDialog({ kind: 'sense', senseId: sense.id })}
       onMove={(adjacent) => handleMoveSense(sense, adjacent)}
       onToggleApproval={() => handleToggleSenseApproval(sense)}
+      onDetach={() => { setDetachError(''); setDetaching(sense) }}
     />
   }
 
@@ -152,6 +173,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
 
   return <>
     {loading && senses.length === 0 && <p className="muted">Ielādē nozīmes...</p>}
+    {readError && <p className="error">{readError}</p>}
     {exampleCountsError && <p className="error" role="alert">{exampleCountsError}</p>}
 
     {review.type === 'SENSE' && <details className="sense-list-disclosure" open>
@@ -162,7 +184,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
       </div>)}</div>
     </details>}
 
-    <details className="sense-list-disclosure" open>
+    {approvedSenses.length > 0 && <details className="sense-list-disclosure" open>
       <summary className="text-action disclosure-toggle">Apstiprinātās nozīmes</summary>
       <div className="sense-groups">
         {existingRoots.map((sense) => {
@@ -178,8 +200,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
           {renderChildren(approvedSenses.filter((child) => child.parentSenseId === sense.id))}
         </div>)}
       </div>
-      {!loading && !readError && approvedSenses.length === 0 && <p className="muted">Nav apstiprinātu jaunu nozīmju.</p>}
-    </details>
+    </details>}
 
     {unapprovedSenses.length > 0 && <div className="sense-list-disclosure">
       <button type="button" className="text-action disclosure-toggle" aria-expanded={showUnapproved}
@@ -223,6 +244,15 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
       senses={senses}
       onSave={(gloss, parentSenseId) => handleSaveSense(gloss, false, parentSenseId)}
       onClose={() => setDialog(null)}
+    />}
+    {detaching && <ConfirmationDialog
+      title="Atdalīt nozīmi"
+      message={`Nozīme “${detaching.gloss}” un tās piemēri tiks pārvietoti uz jaunu perēkli “${review.reviewedTerm}” `
+        + 'stāvoklī “Skatāms”.'}
+      busy={savingApproval}
+      error={detachError}
+      onConfirm={handleDetachSense}
+      onCancel={() => setDetaching(null)}
     />}
     {selectedSense && <SenseDialog
       key={selectedSense.id}
