@@ -35,23 +35,7 @@ CREATE TABLE review_history (
     review_id UUID NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
     changed_by VARCHAR(255) NOT NULL,
     changed_at TIMESTAMPTZ NOT NULL,
-    previous_status VARCHAR(32) NOT NULL,
-    new_status VARCHAR(32) NOT NULL,
-    previous_stage VARCHAR(32) NOT NULL,
-    new_stage VARCHAR(32) NOT NULL,
-    previous_type VARCHAR(16) NOT NULL,
-    new_type VARCHAR(16) NOT NULL,
-    previous_assignee VARCHAR(255),
-    new_assignee VARCHAR(255),
-    suggestion_action VARCHAR(24),
-    suggestion_id INTEGER,
-    suggestion_term TEXT,
-    suggestion_submitted_at TIMESTAMPTZ,
-    related_review_public_id TEXT,
-    related_review_term TEXT,
-    sense_gloss TEXT,
-    previous_title TEXT,
-    new_title TEXT
+    changes JSONB NOT NULL
 );
 
 CREATE INDEX ix_review_history_by_review ON review_history (review_id, id);

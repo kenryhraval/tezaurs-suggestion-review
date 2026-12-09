@@ -6,6 +6,9 @@ import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.dto.ReviewHistoryPageResponse;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewHistory;
+import lv.tezaurs.tip.review.entity.ReviewHistoryChanges;
+import lv.tezaurs.tip.review.entity.ReviewHistoryChanges.SuggestionChange;
+import lv.tezaurs.tip.review.entity.ReviewHistoryChanges.TitleChange;
 import lv.tezaurs.tip.review.entity.ReviewSuggestionAction;
 import lv.tezaurs.tip.review.entity.ReviewWorkflowState;
 import lv.tezaurs.tip.review.repository.ReviewHistoryRepository;
@@ -36,7 +39,8 @@ public class ReviewHistoryService {
     public void recordWorkflowChange(Review review, ReviewWorkflowState previous, String username) {
         ReviewWorkflowState current = ReviewWorkflowState.from(review);
         if (!previous.equals(current)) {
-            reviewHistoryRepository.save(new ReviewHistory(review.getId(), username, previous, current));
+            reviewHistoryRepository.save(new ReviewHistory(review.getId(), username,
+                    new ReviewHistoryChanges(previous, current, null, null)));
         }
     }
 
@@ -45,10 +49,9 @@ public class ReviewHistoryService {
         if (previousTitle.equals(review.getReviewedTerm())) return;
 
         ReviewWorkflowState state = ReviewWorkflowState.from(review);
-        ReviewHistory history = new ReviewHistory(review.getId(), username, state, state);
-        history.setPreviousTitle(previousTitle);
-        history.setNewTitle(review.getReviewedTerm());
-        reviewHistoryRepository.save(history);
+        TitleChange title = new TitleChange(previousTitle, review.getReviewedTerm());
+        reviewHistoryRepository.save(new ReviewHistory(review.getId(), username,
+                new ReviewHistoryChanges(state, state, title, null)));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -70,32 +73,28 @@ public class ReviewHistoryService {
         Objects.requireNonNull(source, "source review");
         Objects.requireNonNull(target, "target review");
 
-        ReviewHistory detached = linkChange(source, username, ReviewSuggestionAction.SENSE_DETACHED, target);
-        detached.setSenseGloss(senseGloss);
-        reviewHistoryRepository.save(detached);
-
-        ReviewHistory created = linkChange(target, username, ReviewSuggestionAction.CREATED_FROM_SENSE, source);
-        created.setSenseGloss(senseGloss);
-        reviewHistoryRepository.save(created);
+        recordSenseChange(source, target, senseGloss, username, ReviewSuggestionAction.SENSE_DETACHED);
+        recordSenseChange(target, source, senseGloss, username, ReviewSuggestionAction.CREATED_FROM_SENSE);
     }
 
     private void recordSuggestionChange(Review review, IncubatorSuggestion suggestion, String username,
             ReviewSuggestionAction action, Review relatedReview) {
-        ReviewHistory history = linkChange(review, username, action, relatedReview);
-        history.setSuggestionId(suggestion.getId());
-        history.setSuggestionTerm(suggestion.getLemma());
-        history.setSuggestionSubmittedAt(suggestion.getCreatedAt());
-        reviewHistoryRepository.save(history);
+        SuggestionChange change = new SuggestionChange(action, suggestion.getId(), suggestion.getLemma(),
+                suggestion.getCreatedAt(), relatedReview == null ? null : relatedReview.getPublicId(),
+                relatedReview == null ? null : relatedReview.getReviewedTerm(), null);
+        saveSuggestionChange(review, username, change);
     }
 
-    private ReviewHistory linkChange(Review review, String username, ReviewSuggestionAction action, Review relatedReview) {
+    private void recordSenseChange(Review review, Review relatedReview, String gloss, String username,
+            ReviewSuggestionAction action) {
+        SuggestionChange change = new SuggestionChange(action, null, null, null,
+                relatedReview.getPublicId(), relatedReview.getReviewedTerm(), gloss);
+        saveSuggestionChange(review, username, change);
+    }
+
+    private void saveSuggestionChange(Review review, String username, SuggestionChange change) {
         ReviewWorkflowState state = ReviewWorkflowState.from(review);
-        ReviewHistory history = new ReviewHistory(review.getId(), username, state, state);
-        history.setSuggestionAction(action);
-        if (relatedReview != null) {
-            history.setRelatedReviewPublicId(relatedReview.getPublicId());
-            history.setRelatedReviewTerm(relatedReview.getReviewedTerm());
-        }
-        return history;
+        reviewHistoryRepository.save(new ReviewHistory(review.getId(), username,
+                new ReviewHistoryChanges(state, state, null, change)));
     }
 }

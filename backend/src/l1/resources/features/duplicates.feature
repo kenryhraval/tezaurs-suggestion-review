@@ -50,6 +50,12 @@ Feature: Duplicate suggestions
       {"items": [{"reviewedTerm": "<lemma>", "status": "NEW", "sourceCount": 1}]}
       """
 
+    And GET "/api/reviews/<reviewId>/history" returns 200
+    And the response contains:
+      """
+      {"items": [{"suggestionChange": {"action": "DETACHED", "submittedTerm": "<lemma>"}}]}
+      """
+
     Examples:
       | reviewId                             | suggestionId | otherSuggestionId | lemma     |
       | 00000000-0000-0000-0000-000000000001 | 1            | 2                 | jaunvards |

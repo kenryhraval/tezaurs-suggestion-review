@@ -4,6 +4,7 @@ import java.time.Instant;
 import java.util.List;
 import lombok.Builder;
 import lv.tezaurs.tip.review.entity.ReviewHistory;
+import lv.tezaurs.tip.review.entity.ReviewHistoryChanges;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewSuggestionAction;
@@ -36,25 +37,27 @@ public record ReviewHistoryPageResponse(List<Item> items, Long nextBefore) {
             SuggestionChange suggestionChange) {
 
         static Item from(ReviewHistory history) {
-            SuggestionChange suggestion = history.getSuggestionAction() == null ? null : new SuggestionChange(
-                    history.getSuggestionAction(), history.getSuggestionTerm(), history.getSuggestionSubmittedAt(),
-                    history.getRelatedReviewPublicId(), history.getRelatedReviewTerm(), history.getSenseGloss());
+            ReviewHistoryChanges changes = history.getChanges();
+            var suggestion = changes.suggestion();
+            var title = changes.title();
 
             return Item.builder()
                     .id(history.getId())
                     .changedBy(history.getChangedBy())
                     .changedAt(history.getChangedAt())
-                    .previousStatus(history.getPreviousStatus())
-                    .newStatus(history.getNewStatus())
-                    .previousStage(history.getPreviousStage())
-                    .newStage(history.getNewStage())
-                    .previousType(history.getPreviousType())
-                    .newType(history.getNewType())
-                    .previousAssignee(history.getPreviousAssignee())
-                    .newAssignee(history.getNewAssignee())
-                    .previousTitle(history.getPreviousTitle())
-                    .newTitle(history.getNewTitle())
-                    .suggestionChange(suggestion)
+                    .previousStatus(changes.previous().status())
+                    .newStatus(changes.current().status())
+                    .previousStage(changes.previous().stage())
+                    .newStage(changes.current().stage())
+                    .previousType(changes.previous().type())
+                    .newType(changes.current().type())
+                    .previousAssignee(changes.previous().assignee())
+                    .newAssignee(changes.current().assignee())
+                    .previousTitle(title == null ? null : title.previous())
+                    .newTitle(title == null ? null : title.current())
+                    .suggestionChange(suggestion == null ? null : new SuggestionChange(
+                            suggestion.action(), suggestion.submittedTerm(), suggestion.submittedAt(),
+                            suggestion.relatedReviewPublicId(), suggestion.relatedReviewTerm(), suggestion.senseGloss()))
                     .build();
         }
     }

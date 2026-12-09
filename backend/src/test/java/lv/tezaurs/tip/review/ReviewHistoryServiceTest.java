@@ -42,7 +42,7 @@ class ReviewHistoryServiceTest {
         ArgumentCaptor<ReviewHistory> saved = ArgumentCaptor.forClass(ReviewHistory.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue())
-                .extracting(ReviewHistory::getChangedBy, ReviewHistory::getNewStatus)
+                .extracting(ReviewHistory::getChangedBy, event -> event.getChanges().current().status())
                 .containsExactly("editor", ReviewStatus.READY_FOR_REVIEW);
     }
 
@@ -57,7 +57,7 @@ class ReviewHistoryServiceTest {
         ArgumentCaptor<ReviewHistory> saved = ArgumentCaptor.forClass(ReviewHistory.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue())
-                .extracting(ReviewHistory::getPreviousTitle, ReviewHistory::getNewTitle)
+                .extracting(event -> event.getChanges().title().previous(), event -> event.getChanges().title().current())
                 .containsExactly("term", "corrected");
     }
 
@@ -68,7 +68,7 @@ class ReviewHistoryServiceTest {
         ArgumentCaptor<ReviewHistory> saved = ArgumentCaptor.forClass(ReviewHistory.class);
         verify(repository).save(saved.capture());
         assertThat(saved.getValue())
-                .extracting(ReviewHistory::getReviewId, ReviewHistory::getSuggestionAction, ReviewHistory::getSuggestionId)
+                .extracting(ReviewHistory::getReviewId, event -> event.getChanges().suggestion().action(), event -> event.getChanges().suggestion().suggestionId())
                 .containsExactly(review.getId(), ReviewSuggestionAction.MERGED, 42);
     }
 
@@ -81,8 +81,8 @@ class ReviewHistoryServiceTest {
         ArgumentCaptor<ReviewHistory> saved = ArgumentCaptor.forClass(ReviewHistory.class);
         verify(repository, times(2)).save(saved.capture());
         assertThat(saved.getAllValues())
-                .extracting(ReviewHistory::getReviewId, ReviewHistory::getSuggestionAction,
-                        ReviewHistory::getRelatedReviewPublicId)
+                .extracting(ReviewHistory::getReviewId, event -> event.getChanges().suggestion().action(),
+                        event -> event.getChanges().suggestion().relatedReviewPublicId())
                 .containsExactly(
                         tuple(review.getId(), ReviewSuggestionAction.DETACHED, "review02"),
                         tuple(created.getId(), ReviewSuggestionAction.CREATED_FROM_DETACH, "review01"));
@@ -97,7 +97,7 @@ class ReviewHistoryServiceTest {
         ArgumentCaptor<ReviewHistory> saved = ArgumentCaptor.forClass(ReviewHistory.class);
         verify(repository, times(2)).save(saved.capture());
         assertThat(saved.getAllValues())
-                .extracting(ReviewHistory::getReviewId, ReviewHistory::getSuggestionAction, ReviewHistory::getSenseGloss)
+                .extracting(ReviewHistory::getReviewId, event -> event.getChanges().suggestion().action(), event -> event.getChanges().suggestion().senseGloss())
                 .containsExactly(
                         tuple(review.getId(), ReviewSuggestionAction.SENSE_DETACHED, "Meaning"),
                         tuple(created.getId(), ReviewSuggestionAction.CREATED_FROM_SENSE, "Meaning"));
