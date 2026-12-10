@@ -8,7 +8,6 @@ import jakarta.persistence.FetchType;
 import jakarta.persistence.Id;
 import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.List;
@@ -61,9 +60,9 @@ public class Review {
     private Boolean meaningAlreadyExists;
 
     @Enumerated(EnumType.STRING)
-    @Column(nullable = false, length = 32)
+    @Column(length = 32)
     @Setter
-    private ReviewStage stage = ReviewStage.CHECKING_TEZAURS;
+    private ReviewStage stage;
 
     @Enumerated(EnumType.STRING)
     @Column(name = "usage_decision", length = 32)
@@ -73,10 +72,6 @@ public class Review {
     @Column(name = "completion_note", columnDefinition = "text")
     @Setter
     private String completionNote;
-
-    @Version
-    @Column(nullable = false)
-    private long version;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
@@ -95,6 +90,7 @@ public class Review {
         this.publicId = Objects.requireNonNull(publicId);
         this.reviewedTerm = submittedTerm;
         this.status = initialStatus;
+        this.stage = initialStatus == ReviewStatus.IN_PROGRESS ? ReviewStage.CHECKING_TEZAURS : null;
         this.type = ReviewType.UNKNOWN;
     }
 

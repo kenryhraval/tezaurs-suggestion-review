@@ -42,7 +42,7 @@ class CorpusServiceTest {
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
         givenSavedCorpusTokens();
-        when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
+        when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(examples.countRemainingExampleSlots(review.getId())).thenReturn(200L);
         for (int page = 1; page <= 3; page++) {
             doReturn(createCorpusPage(page)).when(service).fetchBulkResultsPage(createCorpusSelectionRequest(null), page);
@@ -83,7 +83,7 @@ class CorpusServiceTest {
     @SuppressWarnings("unchecked")
     private List<SaveExampleRequest> captureSavedCorpusSelection() {
         ArgumentCaptor<List<SaveExampleRequest>> selected = ArgumentCaptor.forClass(List.class);
-        verify(examples).saveExamples(eq(review.getId()), selected.capture(), eq("editor"), eq(review.getVersion()));
+        verify(examples).saveExamples(eq(review.getId()), selected.capture(), eq("editor"));
         return selected.getValue();
     }
 
@@ -125,7 +125,7 @@ class CorpusServiceTest {
                 .isInstanceOf(ConflictException.class).hasMessageContaining("vēl 2");
 
         verify(service, never()).fetchRandomSamplePage(any(), anyInt(), anyInt());
-        verify(examples, never()).saveExamples(any(), any(), any(), any());
+        verify(examples, never()).saveExamples(any(), any(), any());
     }
 
     @Test
@@ -136,7 +136,7 @@ class CorpusServiceTest {
                 .isInstanceOf(ConflictException.class).hasMessageContaining("vēl 2");
 
         verify(service, never()).fetchBulkResultsPage(any(), eq(2));
-        verify(examples, never()).saveExamples(any(), any(), any(), any());
+        verify(examples, never()).saveExamples(any(), any(), any());
     }
 
     @Test
@@ -147,7 +147,7 @@ class CorpusServiceTest {
         assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), "editor"))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("vēl 4");
 
-        verify(examples, never()).saveExamples(any(), any(), any(), any());
+        verify(examples, never()).saveExamples(any(), any(), any());
     }
 
     @Test
@@ -183,7 +183,7 @@ class CorpusServiceTest {
         assertThat(captureSavedCorpusSelection()).extracting(SaveExampleRequest::tokenNumber).containsExactly(2L, 3L, 4L, 5L);
         var order = inOrder(service, examples);
         order.verify(service).fetchBulkResultsPage(createCorpusSelectionRequest(null), 3);
-        order.verify(examples).saveExamples(eq(review.getId()), anyList(), eq("editor"), eq(review.getVersion()));
+        order.verify(examples).saveExamples(eq(review.getId()), anyList(), eq("editor"));
     }
 
     @Test
@@ -236,7 +236,7 @@ class CorpusServiceTest {
         assertThat(captureSavedCorpusSelection()).extracting(SaveExampleRequest::tokenNumber).containsExactlyInAnyOrder(4L, 5L, 6L);
         var operations = inOrder(service, examples);
         operations.verify(service).fetchRandomSamplePage(createCorpusSelectionRequest(3), 4, 2);
-        operations.verify(examples).saveExamples(eq(review.getId()), anyList(), eq("editor"), eq(review.getVersion()));
+        operations.verify(examples).saveExamples(eq(review.getId()), anyList(), eq("editor"));
     }
 
     @Test
@@ -249,7 +249,7 @@ class CorpusServiceTest {
 
         assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(3), "editor"))
                 .isInstanceOf(CorpusUnavailableException.class);
-        verify(examples, never()).saveExamples(any(), any(), any(), any());
+        verify(examples, never()).saveExamples(any(), any(), any());
     }
 
     @Test
@@ -265,7 +265,7 @@ class CorpusServiceTest {
                 .fetchBulkResultsPage(createCorpusSelectionRequest(null), 2);
         assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), "editor"))
                 .isInstanceOf(CorpusUnavailableException.class);
-        verify(examples, never()).saveExamples(any(), any(), any(), any());
+        verify(examples, never()).saveExamples(any(), any(), any());
     }
 
     @Test

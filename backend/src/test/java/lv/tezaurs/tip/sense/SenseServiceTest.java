@@ -65,23 +65,6 @@ class SenseServiceTest {
     }
 
     @Test
-    void savingAGeneratedDefinitionPreservesTheDictionaryGloss() {
-        Sense sense = addSavedSense("Tēzaura skaidrojums", false, 300);
-
-        var response = service.saveGeneratedDefinition(review.getId(), 42, sense.getId(), "Jaunais ieteikums", "editor");
-
-        assertThat(response.gloss()).isEqualTo("Tēzaura skaidrojums");
-        assertThat(response.generatedDefinition()).isEqualTo("Jaunais ieteikums");
-    }
-
-    @Test
-    void rejectsGeneratedDefinitionsForAChangedMatchingEntry() {
-        Sense local = addSavedSense("Original", false, null);
-        assertThatThrownBy(() -> service.saveGeneratedDefinition(review.getId(), 99, local.getId(), "New", "editor"))
-                .isInstanceOf(ConflictException.class);
-    }
-
-    @Test
     void createsDistinctSubmittedDefinitionsOnceWithoutOverwritingEdits() {
         new ReviewSuggestion(new IncubatorSuggestion(2, "vārds", "Otra nozīme"), review);
         new ReviewSuggestion(new IncubatorSuggestion(1, "vārds", " Pirmā nozīme "), review);
@@ -228,9 +211,9 @@ class SenseServiceTest {
         when(examples.findForReview(review.getId()))
                 .thenReturn(List.of(assigned, unassigned));
 
-        service.applyClusteringResults(review.getId(), 42,
+        service.applyClusteringResults(review.getId(),
                 List.of(new SenseCluster("New sense", null, List.of(assigned.getId()))),
-                List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(unassigned.getId()))), "editor");
+                List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(unassigned.getId()))));
 
         assertThat(assigned.getSense().getGloss()).isEqualTo("New sense");
         assertThat(unassigned.getModelNoiseCode()).isEqualTo("UNK");
@@ -263,8 +246,8 @@ class SenseServiceTest {
         example.setApproved(true);
         when(examples.findForReview(review.getId())).thenReturn(List.of(example));
 
-        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
-                new SenseCluster("AI meaning", null, List.of(example.getId()))), List.of(), "editor"))
+        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
+                new SenseCluster("AI meaning", null, List.of(example.getId()))), List.of()))
                 .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isSameAs(sense);
         assertThat(example.isApproved()).isTrue();
@@ -277,17 +260,15 @@ class SenseServiceTest {
         ExampleService.assignToSense(example, original);
         when(examples.findForReview(review.getId())).thenReturn(List.of(example));
 
-        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
+        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
                 new SenseCluster("First", null, List.of(example.getId())),
-                new SenseCluster("Invalid", null, List.of(UUID.randomUUID()))), List.of(), "editor"))
+                new SenseCluster("Invalid", null, List.of(UUID.randomUUID()))), List.of()))
                 .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isSameAs(original);
         assertThat(saved).containsExactly(original);
 
-        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 99, List.of(), List.of(), "editor"))
-                .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(
-                new SenseCluster("First", null, List.of(example.getId(), example.getId()))), List.of(), "editor"))
+        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
+                new SenseCluster("First", null, List.of(example.getId(), example.getId()))), List.of()))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -419,7 +400,6 @@ class SenseServiceTest {
         assertThatThrownBy(() -> service.update(review.getId(), UUID.randomUUID(), createSenseRequest("Changed", null, true), "editor")).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.delete(review.getId(), UUID.randomUUID(), "editor")).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.merge(review.getId(), UUID.randomUUID(), UUID.randomUUID(), "editor")).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), 42, List.of(), List.of(), "editor")).isInstanceOf(ConflictException.class);
         service.findAllForReview(review.getId());
         verify(senses, never()).save(any());
         verifyNoInteractions(tezaursSenses);

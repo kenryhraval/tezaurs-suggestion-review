@@ -10,7 +10,7 @@ import lv.tezaurs.tip.example.entity.ExampleSource;
 public record SaveExampleRequest(
         @NotNull ExampleSource source,
         Corpus corpus,
-        @PositiveOrZero Long tokenNumber,
+        Long tokenNumber,
         @NotBlank @Size(max = 255) String query,
         @NotBlank @Size(max = 10000) String citation,
         @Size(max = 4000) String url,

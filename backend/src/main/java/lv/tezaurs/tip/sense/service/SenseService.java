@@ -28,6 +28,7 @@ import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -160,7 +161,7 @@ public class SenseService {
         return toResponses(senses);
     }
 
-    @Transactional
+    @Transactional(propagation = Propagation.MANDATORY)
     public String moveToReview(UUID reviewId, UUID senseId, UUID targetReviewId) {
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
@@ -262,14 +263,9 @@ public class SenseService {
         }
     }
 
-    @Transactional
-    public List<SenseResponse> applyClusteringResults(UUID reviewId, Integer expectedEntryId,
-            List<SenseCluster> senseClusters, List<UnassignedExamples> unassignedExamples, String authorization) {
-        Review review = lockReviewForSenseEdit(reviewId, authorization);
-        if (!Objects.equals(review.getMatchedEntryId(), expectedEntryId)) {
-            throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet klasterēšanu.");
-        }
-
+    @Transactional(propagation = Propagation.MANDATORY)
+    List<SenseResponse> applyClusteringResults(UUID reviewId, List<SenseCluster> senseClusters,
+            List<UnassignedExamples> unassignedExamples) {
         List<Sense> senses = findSenses(reviewId);
         Map<UUID, Sense> savedSensesById = new HashMap<>();
         senses.forEach(sense -> savedSensesById.put(sense.getId(), sense));
@@ -278,17 +274,14 @@ public class SenseService {
         exampleRepository.findForReview(reviewId)
                 .forEach(example -> examplesById.put(example.getId(), example));
 
-        // Recheck the saved data after the model call, before applying any changes.
+        Set<UUID> reportedExampleIds = new HashSet<>();
         for (SenseCluster cluster : senseClusters) {
             if (cluster.senseId() != null && !savedSensesById.containsKey(cluster.senseId())) {
                 throw new ConflictException("Nozīme vairs nav pieejama. Atkārtojiet klasterēšanu.");
             }
-        }
-
-        Set<UUID> reportedExampleIds = new HashSet<>();
-        for (SenseCluster cluster : senseClusters) {
             validateClusteringExamples(cluster.exampleIds(), examplesById, reportedExampleIds);
         }
+
         for (UnassignedExamples unassigned : unassignedExamples) {
             validateClusteringExamples(unassigned.exampleIds(), examplesById, reportedExampleIds);
         }
@@ -328,19 +321,6 @@ public class SenseService {
                 throw new ConflictException("Piemēri mainījušies vai nepieder šim perēklim. Atkārtojiet klasterēšanu.");
             }
         }
-    }
-
-    @Transactional
-    public SenseResponse saveGeneratedDefinition(UUID reviewId, Integer expectedEntryId, UUID senseId, String definition, String authorization) {
-        Review review = lockReviewForSenseEdit(reviewId, authorization);
-        if (!Objects.equals(review.getMatchedEntryId(), expectedEntryId)) {
-            throw new ConflictException("Pārbaudes Tēzaurā izvēle ir mainījusies. Atkārtojiet skaidrojumu ģenerēšanu.");
-        }
-
-        Sense sense = requireSense(senseId, findSenses(reviewId));
-
-        sense.setGeneratedDefinition(definition);
-        return SenseResponse.from(sense);
     }
 
     private void ensureExistingSenseReferences(Review review, List<Sense> senses) {

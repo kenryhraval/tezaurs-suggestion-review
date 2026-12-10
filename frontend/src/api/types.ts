@@ -52,7 +52,7 @@ export type Review = {
   status: ReviewStatus
   canDetachSuggestion: boolean
   availableStatusActions: ReviewStatus[]
-  stage: ReviewStage
+  stage: ReviewStage | null
   assignee: string | null
   editingLocked: boolean
   type: ReviewType
@@ -70,8 +70,8 @@ export type ReviewHistoryItem = {
   changedAt: string
   previousStatus: ReviewStatus
   newStatus: ReviewStatus
-  previousStage: ReviewStage
-  newStage: ReviewStage
+  previousStage: ReviewStage | null
+  newStage: ReviewStage | null
   previousType: ReviewType
   newType: ReviewType
   previousAssignee: string | null

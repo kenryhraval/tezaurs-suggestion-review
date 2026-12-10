@@ -72,7 +72,7 @@ public class ExampleController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveExampleRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return exampleService.saveExamples(reviewId, List.of(request), authorization, null).getFirst();
+        return exampleService.saveExamples(reviewId, List.of(request), authorization).getFirst();
     }
 
     @PutMapping("/{exampleId}")

@@ -42,9 +42,8 @@ class SenseDefinitionServiceTest {
     private final CommercialModelService model = mock(CommercialModelService.class);
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
-    private final SenseService senses = mock(SenseService.class);
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
-    private final SenseDefinitionService definitions = new SenseDefinitionService(examples, model, tezaursModel, senseRepository, senses,
+    private final SenseDefinitionService definitions = new SenseDefinitionService(examples, model, tezaursModel, senseRepository,
                     new ReviewEditService(reviews, currentUserService));
     private final Review review = new Review("vārds", ReviewStatus.NEW, "review01");
     private final Sense target = createSense("Jauna nozīme", null);
@@ -58,7 +57,7 @@ class SenseDefinitionServiceTest {
         review.setStatus(ReviewStatus.IN_PROGRESS);
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
-        when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
+        when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                 .thenReturn(List.of(target, other, dictionarySense));
     }
@@ -71,14 +70,16 @@ class SenseDefinitionServiceTest {
         when(examples.findForReview(review.getId())).thenReturn(List.of(selected, unapproved, dictionaryExample));
         when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel(" Jaunais skaidrojums "));
 
-        definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor");
+        var response = definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor");
 
         var targetInput = new DefinitionRequestForModel.Sense(target.getGloss(), List.of(selected.getCitation()));
         var context = List.of(
                 new DefinitionRequestForModel.Sense(other.getGloss(), List.of()),
                 new DefinitionRequestForModel.Sense(dictionarySense.getGloss(), List.of()));
         verify(model).define(null, new DefinitionRequestForModel("vārds", targetInput, context));
-        verify(senses).saveGeneratedDefinition(review.getId(), 100, target.getId(), "Jaunais skaidrojums", "editor");
+        assertThat(target.getGeneratedDefinition()).isEqualTo("Jaunais skaidrojums");
+        assertThat(response.generatedDefinition()).isEqualTo(target.getGeneratedDefinition());
+        assertThat(response.gloss()).isEqualTo("Jauna nozīme");
     }
 
     @Test
@@ -111,7 +112,7 @@ class SenseDefinitionServiceTest {
             assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
                     .isInstanceOf(SenseModelException.class);
         }
-        verify(senses, never()).saveGeneratedDefinition(any(), any(), any(), any(), any());
+        assertThat(target.getGeneratedDefinition()).isNull();
     }
 
     @Test

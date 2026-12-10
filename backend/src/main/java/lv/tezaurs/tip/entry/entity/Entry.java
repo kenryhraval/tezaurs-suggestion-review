@@ -6,7 +6,6 @@ import jakarta.persistence.EnumType;
 import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
-import jakarta.persistence.Version;
 import java.time.Instant;
 import java.util.HashMap;
 import java.util.Map;
@@ -58,10 +57,6 @@ public class Entry {
     @JdbcTypeCode(SqlTypes.JSON)
     @Column(nullable = false, columnDefinition = "jsonb")
     private Map<String, Object> flags = new HashMap<>();
-
-    @Version
-    @Column(nullable = false)
-    private long version;
 
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)

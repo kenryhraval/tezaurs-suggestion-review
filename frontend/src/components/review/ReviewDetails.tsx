@@ -46,7 +46,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
   const editable = status === 'IN_PROGRESS' && !lockedForCurrentUser
   const canDecide = status === 'IN_PROGRESS' && username !== null && assignee === username
   const showTezaurs = status !== 'NEW' && status !== 'GARBAGE' && status !== 'READY_FOR_REVIEW'
-  const showUsage = showTezaurs && stage !== 'CHECKING_TEZAURS'
+  const showUsage = showTezaurs && (stage === 'CHECKING_USAGE' || stage === 'DRAFTING')
   const showDraft = showTezaurs && stage === 'DRAFTING'
 
   // load review resources and keep them up to date

@@ -515,7 +515,7 @@ class ReviewServiceTest {
             var trashed = service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.GARBAGE), "reviewer");
 
             assertThat(trashed.type()).isEqualTo(ReviewType.UNKNOWN);
-            assertThat(trashed.stage()).isEqualTo(ReviewStage.CHECKING_TEZAURS);
+            assertThat(trashed.stage()).isNull();
             assertThat(trashed.usageDecision()).isNull();
             verify(reviewExamples).deleteForReview(review.getId());
             verify(senses).deleteForReview(review.getId());
@@ -524,6 +524,11 @@ class ReviewServiceTest {
             var restored = service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.READY_FOR_REVIEW), "reviewer");
 
             assertThat(restored.status()).isEqualTo(ReviewStatus.READY_FOR_REVIEW);
+            assertThat(restored.stage()).isNull();
+
+            changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "reviewer");
+
+            assertThat(review.getStage()).isEqualTo(ReviewStage.CHECKING_TEZAURS);
         }
 
         @Test

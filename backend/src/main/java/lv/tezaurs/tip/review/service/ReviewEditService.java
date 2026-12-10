@@ -131,8 +131,9 @@ public class ReviewEditService {
         }
     }
 
-    public Review getReviewAndRequireSenseModelAccess(UUID reviewId, String authorization) {
-        Review review = getRequiredReview(reviewId);
+    @Transactional(propagation = Propagation.MANDATORY)
+    public Review lockReviewForSenseModel(UUID reviewId, String authorization) {
+        Review review = lockRequiredReview(reviewId);
         String username = currentUser.requireUsername(authorization);
         requireCanEditExamplesAndSenses(review, username);
         return review;

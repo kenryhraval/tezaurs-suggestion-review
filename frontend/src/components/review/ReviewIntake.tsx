@@ -17,16 +17,13 @@ type Props = {
 
 export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, expanded, onExpandedChange }: Props) {
   const { status, availableStatusActions } = review
-  const warnAboutWork = status !== 'NEW' || review.type !== 'UNKNOWN' || review.stage !== 'CHECKING_TEZAURS'
   const [confirmingTrash, setConfirmingTrash] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  let selectedStatus: ReviewStatus | null = null
-  if (status === 'GARBAGE') {
-    selectedStatus = 'GARBAGE'
-  } else if (status !== 'NEW') {
-    selectedStatus = 'READY_FOR_REVIEW'
-  }
+  // make button selected also in other states after READY_FOR_REVIEW
+  const selectedStatus = status === 'NEW' ? null
+    : status === 'GARBAGE' ? 'GARBAGE'
+    : 'READY_FOR_REVIEW'
 
   function handleStatusSelection(nextStatus: ReviewStatus) {
     setError('')
@@ -94,10 +91,8 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
       {confirmingTrash && (
         <ConfirmationDialog
           title="Pārvietot uz atkritumiem"
-          message={warnAboutWork
-            ? 'Saglabātie piemēri, nozīmes un melnraksts tiks neatgriezeniski dzēsti.'
-            : 'Perēklis tiks atzīmēts kā “Atkritums”.'}
-          destructive={warnAboutWork}
+          message="Pārvietojot perēkli uz atkritumiem, viss saglabātais darbs tiks dzēsts."
+          destructive
           busy={saving}
           error={error}
           onConfirm={() => saveReviewStatus('GARBAGE')}

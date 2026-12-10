@@ -18,7 +18,6 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.Executors;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.CorpusUnavailableException;
 import lv.tezaurs.tip.common.util.CorpusTextFormatter;
@@ -32,6 +31,7 @@ import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.review.service.ReviewEditService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.core.JacksonException;
 import tools.jackson.databind.JsonNode;
@@ -49,11 +49,9 @@ public class CorpusService {
     private final ReviewEditService reviewEdits;
     private final ExampleService exampleService;
 
+    @Transactional
     public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
-        Review review = reviewEdits.getRequiredReview(reviewId);
-        reviewEdits.requireCanEditExamples(review, authorization);
-        // Reject the save if the review changes while we fetch corpus results without holding its row lock.
-        long reviewVersion = review.getVersion();
+        reviewEdits.lockReviewForExampleEdit(reviewId, authorization);
 
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
         Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());
@@ -65,7 +63,7 @@ public class CorpusService {
             examplesToSave = fetchRandomUnselectedExamples(request, selectedTokenNumbers, remainingSlots);
         }
 
-        exampleService.saveExamples(reviewId, examplesToSave, authorization, reviewVersion);
+        exampleService.saveExamples(reviewId, examplesToSave, authorization);
     }
 
     private List<SaveExampleRequest> fetchAllUnselectedExamples(SelectCorpusExamplesRequest request,

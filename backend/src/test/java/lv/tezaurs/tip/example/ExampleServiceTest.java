@@ -73,7 +73,7 @@ class ExampleServiceTest {
                 .thenReturn(Optional.of(existing));
         when(exampleRepository.countByReviewId(review.getId())).thenReturn(4_999L);
         var responses = service.saveExamples(review.getId(), List.of(request, createExternalExampleRequest("https://example.com")),
-                "user", review.getVersion());
+                "user");
 
         assertThat(responses).hasSize(2);
         assertThat(responses.getFirst().id()).isEqualTo(existing.getId());
@@ -88,20 +88,20 @@ class ExampleServiceTest {
 
         var first = createExternalExampleRequest("https://example.com/first");
         var second = createExternalExampleRequest("https://example.com/second");
-        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(first, second), "user", review.getVersion()))
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(first, second), "user"))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("līdz 5000");
 
         verify(exampleRepository).save(any());
     }
 
     @Test
-    void bulkCorpusSaveRejectsAnEditorAfterTheAssigneeLocksTheReview() {
+    void rejectsSavingExamplesWhenAnotherEditorLockedTheReview() {
         review.setAssignee("reviewer");
         review.setEditingLocked(true);
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "vārds", "Piemērs", null, null, null, null, null);
 
-        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), "user", review.getVersion()))
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), "user"))
                 .isInstanceOf(ConflictException.class);
         verify(exampleRepository, never()).save(any());
     }
@@ -137,7 +137,7 @@ class ExampleServiceTest {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "lemt", "Viņi lemj.", "https://korpuss.lv", null, null, 5, 100);
 
-        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), null, null))
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), null))
                 .isInstanceOf(ConflictException.class).hasMessage("Piemēra izcēluma robežas nav derīgas.");
         verify(exampleRepository, never()).save(any());
     }
@@ -153,17 +153,17 @@ class ExampleServiceTest {
     @Test
     void rejectsUnsafeSourceUrlsAndInconsistentCorpusMetadata() {
         for (String url : new String[]{"javascript:alert(1)", "https://", "bad url", "file:///tmp/example"}) {
-            assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(createExternalExampleRequest(url)), null, null))
+            assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(createExternalExampleRequest(url)), null))
                     .isInstanceOf(ConflictException.class);
         }
         var savedExamples = service.saveExamples(review.getId(),
-                List.of(createExternalExampleRequest("https://example.com")), null, null);
+                List.of(createExternalExampleRequest("https://example.com")), null);
         assertThat(savedExamples.getFirst().source()).isEqualTo(ExampleSource.EXTERNAL);
         assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(new SaveExampleRequest(
-                ExampleSource.CORPUS, null, null, "vārds", "citāts", "https://example.com", null, null, null, null)), null, null))
+                ExampleSource.CORPUS, null, null, "vārds", "citāts", "https://example.com", null, null, null, null)), null))
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(new SaveExampleRequest(
-                ExampleSource.EXTERNAL, Corpus.LVK2022, null, "vārds", "citāts", "https://example.com", null, null, null, null)), null, null))
+                ExampleSource.EXTERNAL, Corpus.LVK2022, null, "vārds", "citāts", "https://example.com", null, null, null, null)), null))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -177,8 +177,8 @@ class ExampleServiceTest {
         when(exampleRepository.findByReviewIdAndCorpusAndTokenNumber(review.getId(), Corpus.LVK2022, 123L))
                 .thenReturn(Optional.of(existing));
 
-        assertThat(service.saveExamples(review.getId(), List.of(existingRequest), null, null).getFirst().id()).isEqualTo(existing.getId());
-        assertThat(service.saveExamples(review.getId(), List.of(otherRequest), null, null).getFirst().id()).isNotEqualTo(existing.getId());
+        assertThat(service.saveExamples(review.getId(), List.of(existingRequest), null).getFirst().id()).isEqualTo(existing.getId());
+        assertThat(service.saveExamples(review.getId(), List.of(otherRequest), null).getFirst().id()).isNotEqualTo(existing.getId());
         verify(exampleRepository).save(any());
     }
 

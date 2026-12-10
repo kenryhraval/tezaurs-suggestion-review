@@ -1,9 +1,6 @@
 import { useEffect, useState } from 'react'
-import { Link } from 'react-router'
 import { getReviewHistory } from '../../api/reviews'
 import type { Review, ReviewHistoryItem, ReviewHistoryPage } from '../../api/types'
-import { reviewPath } from '../../review/links'
-import { reviewStatusLabels, reviewTypeLabels } from '../../review/statuses'
 
 const historyDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short', timeStyle: 'short' })
 const submissionDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short' })
@@ -19,56 +16,77 @@ function describeChanges(item: ReviewHistoryItem) {
     const term = submittedTerm ? ` “${submittedTerm}”` : ''
     const date = submittedAt ? ` (iesniegts ${submissionDate.format(new Date(submittedAt))})` : ''
 
-    if (action === 'MERGED') {
-      return `pievienoja ieteikumu${term}${date}`
-    }
-
-    const related = relatedReviewPublicId
-      ? <Link to={reviewPath(relatedReviewPublicId)}>“{relatedReviewTerm}”</Link>
-      : <>“{relatedReviewTerm}”</>
+    const related = relatedReviewPublicId ?? relatedReviewTerm
 
     switch (action) {
-      case 'DETACHED': return <>atdalīja ieteikumu{term}{date} uz {related}</>
-      case 'CREATED_FROM_DETACH': return <>izveidoja no ieteikuma{term}{date}, kas atdalīts no {related}</>
-      case 'SENSE_DETACHED': return <>atdalīja nozīmi “{senseGloss}” uz {related}</>
-      case 'CREATED_FROM_SENSE': return <>izveidoja no nozīmes “{senseGloss}”, kas atdalīta no {related}</>
+      case 'MERGED': return `pievienoja ieteikumu${term}${date}`
+      case 'DETACHED': return `atdalīja ieteikumu${term}${date} uz ${related}`
+      case 'CREATED_FROM_DETACH': return `izveidoja no ieteikuma${term}${date}, kas atdalīts no ${related}`
+      case 'SENSE_DETACHED': return `atdalīja nozīmi “${senseGloss}” uz ${related}`
+      case 'CREATED_FROM_SENSE': return `izveidoja no nozīmes “${senseGloss}”, kas atdalīta no ${related}`
     }
   }
 
   if (item.newStatus === 'GARBAGE' && item.previousStatus !== 'GARBAGE') {
-    const clearedWork = item.previousType !== item.newType || item.previousStage !== item.newStage
-    return clearedWork
-      ? 'pārvietoja uz atkritumiem un dzēsa saglabāto darbu'
-      : 'pārvietoja uz atkritumiem'
+    return 'pārvietoja uz atkritumiem un dzēsa saglabāto darbu'
   }
 
   const changes = []
+  const statusChanged = item.newStatus !== item.previousStatus
   const assigneeChanged = item.newAssignee !== item.previousAssignee
-  const tookReview = assigneeChanged && item.newAssignee === item.changedBy
-  const releasedReview = assigneeChanged && item.newAssignee === null && item.newStatus === 'READY_FOR_REVIEW'
+  const releasedReview = item.previousStatus === 'IN_PROGRESS' && item.newStatus === 'READY_FOR_REVIEW'
 
-  if (item.newStatus !== item.previousStatus
-    && !(tookReview && item.newStatus === 'IN_PROGRESS') && !releasedReview) {
-    changes.push(`mainīja stāvokli uz “${reviewStatusLabels[item.newStatus]}”`)
+  if (statusChanged) {
+    switch (item.newStatus) {
+      case 'READY_FOR_REVIEW':
+        changes.push(releasedReview ? 'atteicās no perēkļa apstrādes' : 'atzīmēja perēkli kā skatāmu')
+        break
+      case 'COMPLETED':
+        changes.push('pabeidza perēkļa apstrādi ar gatavu šķirkli')
+        break
+      case 'ALREADY_EXISTS':
+        changes.push('izlēma, ka šķirklis un nozīme jau ir vārdnīcā')
+        break
+      case 'INSUFFICIENT_DATA':
+        changes.push('atzina, ka trūkst datu, lai lemtu par lietojumu')
+        break
+      case 'INVENTED':
+        changes.push('izlēma, ka vārds netiek lietots jeb izdomāts')
+        break
+      case 'NEEDS_EXPERT':
+        changes.push('atzina, ka nepieciešams eksperta vērtējums')
+        break
+    }
   }
-  if (item.newStage !== item.previousStage) {
-    const stage = item.newStage === 'CHECKING_TEZAURS' ? 'Pārbaude Tēzaurā'
-      : item.newStage === 'CHECKING_USAGE' ? 'Lietojuma pārbaude'
-      : 'Melnraksta sagatavošana'
-    changes.push(`mainīja stadiju uz “${stage}”`)
-  }
+
   if (item.newType !== item.previousType) {
-    changes.push(`mainīja veidu uz “${reviewTypeLabels[item.newType]}”`)
+    switch (item.newType) {
+      case 'ENTRY':
+        changes.push('noteica, ka perēklis veido jaunu šķirkli')
+        break
+      case 'SENSE':
+        changes.push('noteica, ka perēklis papildina esošu šķirkli')
+        break
+    }
   }
-  if (assigneeChanged) {
-    if (tookReview) {
-      changes.push('paņēma apstrādē')
-    } else if (releasedReview) {
-      changes.push('atteicās no apstrādes')
-    } else if (item.newAssignee === null) {
-      changes.push('noņēma piesaisti redaktoram')
-    } else {
-      changes.push(`uzdeva apstrādi lietotājam “${item.newAssignee}”`)
+
+  if (assigneeChanged && item.newAssignee !== null) {
+    changes.push('paņēma apstrādē')
+  } else if (assigneeChanged && !statusChanged) {
+    changes.push('noņēma piesaisti redaktoram')
+  }
+
+  if (item.newStage !== item.previousStage && !(statusChanged && item.newStatus !== 'IN_PROGRESS')) {
+    switch (item.newStage) {
+      case 'CHECKING_TEZAURS':
+        changes.push('sāka pārbaudi vārdnīcā')
+        break
+      case 'CHECKING_USAGE':
+        changes.push('sāka pārbaudi korpusos')
+        break
+      case 'DRAFTING':
+        changes.push('sāka melnraksta izveidi')
+        break
     }
   }
   return historyActions.format(changes)

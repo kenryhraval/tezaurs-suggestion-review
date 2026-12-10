@@ -143,16 +143,11 @@ public class ExampleService {
     }
 
     @Transactional
-    public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String authorization,
-            Long expectedReviewVersion) {
+    public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String authorization) {
 
         Review review = reviewEdits.lockRequiredReview(reviewId);
         String username = currentUser.usernameFrom(authorization).orElse(null);
         reviewEdits.requireCanEditExamplesAs(review, username);
-
-        if (expectedReviewVersion != null && review.getVersion() != expectedReviewVersion) {
-            throw new ConflictException("Perēklis ir mainījies. Atkārtojiet piemēru atlasi.");
-        }
 
         long savedExampleCount = exampleRepository.countByReviewId(reviewId);
         List<ExampleResponse> savedExamples = new ArrayList<>(requests.size());

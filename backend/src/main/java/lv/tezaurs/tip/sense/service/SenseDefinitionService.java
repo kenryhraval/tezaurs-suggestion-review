@@ -22,6 +22,7 @@ import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -34,11 +35,11 @@ public class SenseDefinitionService {
     private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
-    private final SenseService senseService;
     private final ReviewEditService reviewEdits;
 
+    @Transactional
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String authorization) {
-        Review review = reviewEdits.getReviewAndRequireSenseModelAccess(reviewId, authorization);
+        Review review = reviewEdits.lockReviewForSenseModel(reviewId, authorization);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
         Sense targetSense = savedSenses.stream()
                 .filter(sense -> sense.getId().equals(senseId))
@@ -69,10 +70,10 @@ public class SenseDefinitionService {
             throw new SenseModelException(new IllegalArgumentException("Definition is blank or exceeds 10000 characters"));
         }
 
-        return senseService.saveGeneratedDefinition(reviewId, review.getMatchedEntryId(), senseId, definition.trim(), authorization);
+        targetSense.setGeneratedDefinition(definition.trim());
+        return SenseResponse.from(targetSense);
     }
 
-    // Same input as for Artūrs models: up to MAX_DEFINITION_USAGES examples, other senses only by their gloss.
     private DefinitionResponseFromModel defineWithCommercialModel(String modelId, String lemma,
             Sense targetSense, List<Example> targetSenseExamples, List<Sense> otherSenses) {
         List<String> targetExamples = targetSenseExamples.stream()

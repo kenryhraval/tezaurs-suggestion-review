@@ -306,7 +306,7 @@ public class ReviewService {
         reviewEdits.requireActiveAssignee(review, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
-        if (review.getStage() == ReviewStage.CHECKING_TEZAURS) {
+        if (review.getStage() == null || review.getStage() == ReviewStage.CHECKING_TEZAURS) {
             throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
         }
 
@@ -364,11 +364,14 @@ public class ReviewService {
             review.setType(ReviewType.UNKNOWN);
             review.setMatchedEntryId(null);
             review.setMeaningAlreadyExists(null);
-            resetUsageCheck(review, ReviewStage.CHECKING_TEZAURS);
+            resetUsageCheck(review, null);
         }
 
         review.setStatus(newStatus);
         if (newStatus == ReviewStatus.IN_PROGRESS) {
+            if (review.getStage() == null) {
+                review.setStage(ReviewStage.CHECKING_TEZAURS);
+            }
             review.setAssignee(username);
         } else {
             review.setAssignee(null);

@@ -58,7 +58,7 @@ class SenseClusteringServiceTest {
         when(currentUserService.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
-        when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
+        when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                 .thenReturn(List.of(existingSense));
     }
@@ -79,7 +79,7 @@ class SenseClusteringServiceTest {
                 new SenseCluster("Jauna nozīme", null, List.of(newMatch.getId()), "Cits lietojums", "pārnesta", 0.8));
         var unassigned = List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(noise.getId())));
         var updatedSenses = List.of(SenseResponse.from(existingSense));
-        when(senses.applyClusteringResults(review.getId(), 100, assignments, unassigned, "editor")).thenReturn(updatedSenses);
+        when(senses.applyClusteringResults(review.getId(), assignments, unassigned)).thenReturn(updatedSenses);
 
         assertThat(service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor")).isEqualTo(updatedSenses);
 
@@ -100,8 +100,8 @@ class SenseClusteringServiceTest {
 
         verify(tezaursModel).cluster(eq("tezaurs-eager"),
                 argThat(input -> input.usages().equals(List.of("Šis «vārds» ir dzirdams raidījumā “Rīts”."))));
-        verify(senses).applyClusteringResults(review.getId(), 100,
-                List.of(new SenseCluster("Esošā nozīme", existingSense.getId(), List.of(usable.getId()))), List.of(), "editor");
+        verify(senses).applyClusteringResults(review.getId(),
+                List.of(new SenseCluster("Esošā nozīme", existingSense.getId(), List.of(usable.getId()))), List.of());
     }
 
     @Test
@@ -138,9 +138,9 @@ class SenseClusteringServiceTest {
 
         service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor");
 
-        verify(senses).applyClusteringResults(review.getId(), 100, List.of(
+        verify(senses).applyClusteringResults(review.getId(), List.of(
                 new SenseCluster("Pirmā nozīme", null, List.of(first.getId())),
-                new SenseCluster("Otra nozīme", null, List.of(second.getId()))), List.of(), "editor");
+                new SenseCluster("Otra nozīme", null, List.of(second.getId()))), List.of());
     }
 
     @Test
@@ -155,7 +155,7 @@ class SenseClusteringServiceTest {
             assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor"))
                     .isInstanceOf(SenseModelException.class);
         }
-        verify(senses, never()).applyClusteringResults(any(), any(), anyList(), anyList(), any());
+        verify(senses, never()).applyClusteringResults(any(), anyList(), anyList());
     }
 
     @Test

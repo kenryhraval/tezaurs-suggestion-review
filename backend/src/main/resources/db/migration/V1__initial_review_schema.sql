@@ -1,33 +1,18 @@
 CREATE TABLE reviews (
     id UUID PRIMARY KEY,
-    public_id TEXT NOT NULL UNIQUE
-        CHECK (public_id ~ '^[a-z0-9]{6,}$'),
+    public_id TEXT NOT NULL UNIQUE,
     reviewed_term TEXT NOT NULL,
     status VARCHAR(32) NOT NULL,
-    assignee VARCHAR(255) CHECK (btrim(assignee) <> ''),
-    editing_locked BOOLEAN NOT NULL DEFAULT FALSE CHECK (NOT editing_locked OR (assignee IS NOT NULL AND status = 'IN_PROGRESS')),
+    assignee VARCHAR(255),
+    editing_locked BOOLEAN NOT NULL DEFAULT FALSE,
     type VARCHAR(16) NOT NULL,
     matched_entry_id INTEGER,
     meaning_already_exists BOOLEAN,
-    stage VARCHAR(32) NOT NULL DEFAULT 'CHECKING_TEZAURS'
-        CHECK (stage IN ('CHECKING_TEZAURS', 'CHECKING_USAGE', 'DRAFTING')),
-    usage_decision VARCHAR(32)
-        CHECK (usage_decision IN ('USED', 'NOT_CONFIRMED', 'INVENTED')),
+    stage VARCHAR(32),
+    usage_decision VARCHAR(32),
     completion_note TEXT,
-    version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT ck_review_status CHECK (
-        status IN (
-            'NEW', 'READY_FOR_REVIEW', 'GARBAGE', 'COMPLETED', 'IN_PROGRESS',
-            'INVENTED', 'ALREADY_EXISTS', 'INSUFFICIENT_DATA', 'NEEDS_EXPERT'
-        )
-    ),
-    CONSTRAINT ck_review_type CHECK (type IN ('UNKNOWN', 'ENTRY', 'SENSE')),
-    CONSTRAINT ck_review_type_match CHECK (
-        (type IN ('UNKNOWN', 'ENTRY') AND matched_entry_id IS NULL)
-        OR (type = 'SENSE' AND matched_entry_id IS NOT NULL)
-    )
+    updated_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE review_history (
@@ -54,18 +39,15 @@ CREATE TABLE entries (
     review_id UUID NOT NULL UNIQUE REFERENCES reviews (id) ON DELETE CASCADE,
     heading VARCHAR(255) NOT NULL,
     homonym_no INTEGER NOT NULL,
-    type VARCHAR(32) NOT NULL CHECK (type IN ('WORD', 'MULTIWORD_EXPRESSION', 'WORD_PART')),
+    type VARCHAR(32) NOT NULL,
     etymology TEXT,
     normative_comment TEXT,
     scientific_name TEXT,
     source TEXT,
     notes TEXT,
     flags JSONB NOT NULL DEFAULT '{}'::jsonb,
-    version BIGINT NOT NULL DEFAULT 0,
     created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT ck_review_entries_heading_not_blank CHECK (btrim(heading) <> ''),
-    CONSTRAINT ck_review_entries_homonym_no CHECK (homonym_no >= 1)
+    updated_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE TABLE lexemes (
@@ -82,8 +64,7 @@ CREATE TABLE lexemes (
     flags JSONB NOT NULL DEFAULT '{}'::jsonb,
     order_no INTEGER NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT ck_review_lexemes_lemma_not_blank CHECK (btrim(lemma) <> '')
+    updated_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE INDEX ix_review_lexemes_entry
@@ -100,13 +81,11 @@ CREATE TABLE senses (
     model_confidence DOUBLE PRECISION,
     approved BOOLEAN NOT NULL DEFAULT FALSE,
     existing_sense_id INTEGER,
-    origin VARCHAR(16) CHECK (origin IN ('SUGGESTED', 'CLUSTERED', 'MANUAL')),
+    origin VARCHAR(16),
     order_no INTEGER,
     flags JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL,
-    updated_at TIMESTAMPTZ NOT NULL,
-    CONSTRAINT ck_review_senses_gloss_not_blank CHECK (btrim(gloss) <> ''),
-    CONSTRAINT ck_review_senses_origin CHECK ((existing_sense_id IS NULL) = (origin IS NOT NULL))
+    updated_at TIMESTAMPTZ NOT NULL
 );
 
 CREATE INDEX ix_review_senses_by_review
@@ -117,16 +96,16 @@ CREATE TABLE examples (
     review_id UUID NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
     sense_id UUID REFERENCES senses (id) ON DELETE SET NULL,
     approved BOOLEAN NOT NULL DEFAULT FALSE,
-    source VARCHAR(16) NOT NULL CHECK (source IN ('CORPUS', 'EXTERNAL')),
+    source VARCHAR(16) NOT NULL,
     corpus VARCHAR(32),
-    token_number BIGINT CHECK (token_number >= 0),
+    token_number BIGINT,
     search_query VARCHAR(255) NOT NULL,
     citation TEXT NOT NULL,
     match_start INTEGER,
     match_end INTEGER,
     model_noise_code TEXT,
     model_noise_reason TEXT,
-    url TEXT CHECK (source <> 'EXTERNAL' OR url IS NOT NULL),
+    url TEXT,
     reference TEXT,
     note TEXT,
     created_by VARCHAR(255),
