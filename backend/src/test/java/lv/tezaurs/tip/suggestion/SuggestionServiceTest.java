@@ -15,7 +15,7 @@ import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.repository.ReviewSuggestionRepository;
 import lv.tezaurs.tip.review.service.ReviewService;
-import lv.tezaurs.tip.jobs.SuggestionImportJob;
+import lv.tezaurs.tip.suggestion.job.SuggestionImportJob;
 import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
 import lv.tezaurs.tip.suggestion.repository.IncubatorSuggestionRepository;
 import lv.tezaurs.tip.suggestion.repository.SuggestionImportRepository.SourceSuggestion;

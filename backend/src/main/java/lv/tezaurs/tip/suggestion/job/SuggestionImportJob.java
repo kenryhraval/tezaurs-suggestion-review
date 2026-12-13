@@ -1,4 +1,4 @@
-package lv.tezaurs.tip.jobs;
+package lv.tezaurs.tip.suggestion.job;
 
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
