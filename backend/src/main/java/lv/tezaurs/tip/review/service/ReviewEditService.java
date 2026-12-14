@@ -20,16 +20,16 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ReviewEditService {
-    private final ReviewRepository reviews;
-    private final CurrentUserService currentUser;
+    private final ReviewRepository reviewRepository;
+    private final CurrentUserService currentUserService;
 
     public Review getRequiredReview(UUID reviewId) {
-        return reviews.findById(reviewId).orElseThrow(() -> reviewNotFound(reviewId));
+        return reviewRepository.findById(reviewId).orElseThrow(() -> reviewNotFound(reviewId));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public Review lockRequiredReview(UUID reviewId) {
-        return reviews.findLockedById(reviewId).orElseThrow(() -> reviewNotFound(reviewId));
+        return reviewRepository.findLockedById(reviewId).orElseThrow(() -> reviewNotFound(reviewId));
     }
 
     public boolean canBeMergeSource(ReviewStatus status) {
@@ -60,17 +60,13 @@ public class ReviewEditService {
         }
     }
 
-    public void requireReviewWithKnownType(UUID reviewId) {
-        requireKnownType(getRequiredReview(reviewId));
-    }
-
     @Transactional(propagation = Propagation.MANDATORY)
     public void lockReviewForExampleEdit(UUID reviewId, String authorization) {
         requireCanEditExamples(lockRequiredReview(reviewId), authorization);
     }
 
     public void requireCanEditExamples(Review review, String authorization) {
-        requireCanEditExamplesAs(review, currentUser.usernameFrom(authorization).orElse(null));
+        requireCanEditExamplesAs(review, currentUserService.usernameFrom(authorization).orElse(null));
     }
 
     public void requireCanEditExamplesAs(Review review, String username) {
@@ -78,11 +74,11 @@ public class ReviewEditService {
     }
 
     public void requireCanEditSenses(Review review, String authorization) {
-        requireCanEditExamplesAndSenses(review, currentUser.usernameFrom(authorization).orElse(null));
+        requireCanEditExamplesAndSenses(review, currentUserService.usernameFrom(authorization).orElse(null));
     }
 
     public void requireCanEditEntry(Review review, String authorization) {
-        requireEditLockAllowsChanges(review, currentUser.usernameFrom(authorization).orElse(null));
+        requireEditLockAllowsChanges(review, currentUserService.usernameFrom(authorization).orElse(null));
         if (!isInProgressAndDrafting(review) || review.getType() != ReviewType.ENTRY) {
             throw new ConflictException(
                     "Jauna šķirkļa melnrakstu var labot tikai stāvoklī “Apstrādē”, kad vārda lietojums ir apstiprināts.");
@@ -134,7 +130,7 @@ public class ReviewEditService {
     @Transactional(propagation = Propagation.MANDATORY)
     public Review lockReviewForSenseModel(UUID reviewId, String authorization) {
         Review review = lockRequiredReview(reviewId);
-        String username = currentUser.requireUsername(authorization);
+        String username = currentUserService.requireUsername(authorization);
         requireCanEditExamplesAndSenses(review, username);
         return review;
     }

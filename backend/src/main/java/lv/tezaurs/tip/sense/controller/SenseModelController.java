@@ -21,15 +21,15 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/reviews/{reviewId}/senses")
 @RequiredArgsConstructor
 public class SenseModelController {
-    private final SenseClusteringService clusteringService;
-    private final SenseDefinitionService definitionService;
+    private final SenseClusteringService senseClusteringService;
+    private final SenseDefinitionService senseDefinitionService;
 
     @PostMapping("/cluster")
     List<SenseResponse> clusterExamples(
             @PathVariable UUID reviewId,
             @Valid @RequestBody ClusterSensesRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return clusteringService.clusterExamples(reviewId, request, authorization);
+        return senseClusteringService.clusterExamples(reviewId, request, authorization);
     }
 
     @PostMapping("/{senseId}/definition")
@@ -38,6 +38,6 @@ public class SenseModelController {
             @PathVariable UUID senseId,
             @Valid @RequestBody GenerateDefinitionRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return definitionService.generateSenseDefinition(reviewId, senseId, request, authorization);
+        return senseDefinitionService.generateSenseDefinition(reviewId, senseId, request, authorization);
     }
 }

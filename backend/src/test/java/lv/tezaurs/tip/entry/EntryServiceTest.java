@@ -28,8 +28,7 @@ import lv.tezaurs.tip.entry.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.repository.LexemeRepository;
 import lv.tezaurs.tip.review.service.ReviewEditService;
-import lv.tezaurs.tip.tezaurs.entity.TezaursEntry;
-import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
+import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -40,7 +39,7 @@ class EntryServiceTest {
     private EntryRepository entryRepository;
     private LexemeRepository lexemeRepository;
     private ReviewRepository reviewRepository;
-    private TezaursEntryRepository tezaursEntryRepository;
+    private TezaursService tezaurs;
     private TezaursFlagService flagService;
     private EntryService service;
 
@@ -49,10 +48,10 @@ class EntryServiceTest {
         entryRepository = mock(EntryRepository.class);
         lexemeRepository = mock(LexemeRepository.class);
         reviewRepository = mock(ReviewRepository.class);
-        tezaursEntryRepository = mock(TezaursEntryRepository.class);
+        tezaurs = mock(TezaursService.class);
         flagService = mock(TezaursFlagService.class);
         service = new EntryService(entryRepository, lexemeRepository,
-                tezaursEntryRepository, flagService, new ReviewEditService(reviewRepository, new CurrentUserService()));
+                tezaurs, flagService, new ReviewEditService(reviewRepository, new CurrentUserService()));
 
         when(entryRepository.save(any(Entry.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -91,10 +90,7 @@ class EntryServiceTest {
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.empty());
 
-        TezaursEntry existingEntry = mock(TezaursEntry.class);
-        when(existingEntry.getHomonymNo()).thenReturn(2);
-        when(tezaursEntryRepository.findFirstByHeadingOrderByHomonymNoDesc("jauns vārds"))
-                .thenReturn(Optional.of(existingEntry));
+        when(tezaurs.maximumHomonymNumber("jauns vārds")).thenReturn(2);
         Entry otherDraft = mock(Entry.class);
         when(otherDraft.getHomonymNo()).thenReturn(4);
         when(entryRepository.findFirstByHeadingOrderByHomonymNoDesc("jauns vārds"))
@@ -132,7 +128,7 @@ class EntryServiceTest {
         assertThat(response.heading()).isEqualTo(heading);
         assertThat(response.notes()).isEqualTo("updated note");
         assertThat(response.humanKey()).isEqualTo(heading + ":2");
-        verifyNoInteractions(tezaursEntryRepository);
+        verifyNoInteractions(tezaurs);
         verify(entryRepository, never()).findFirstByHeadingOrderByHomonymNoDesc(any());
     }
 

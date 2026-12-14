@@ -9,7 +9,7 @@ import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
 import lv.tezaurs.tip.example.entity.Example;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.model.dto.DefinitionRequestForModel;
 import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
@@ -31,22 +31,22 @@ public class SenseDefinitionService {
     // Approved examples of the sense sent to any model when generating its definition.
     private static final int MAX_DEFINITION_USAGES = 10;
 
-    private final ExampleRepository exampleRepository;
+    private final ExampleService exampleService;
     private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
-    private final ReviewEditService reviewEdits;
+    private final ReviewEditService reviewEditService;
 
     @Transactional
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String authorization) {
-        Review review = reviewEdits.lockReviewForSenseModel(reviewId, authorization);
+        Review review = reviewEditService.lockReviewForSenseModel(reviewId, authorization);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
         Sense targetSense = savedSenses.stream()
                 .filter(sense -> sense.getId().equals(senseId))
                 .findFirst()
                 .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
 
-        List<Example> reviewExamples = exampleRepository.findForReview(reviewId);
+        List<Example> reviewExamples = exampleService.findForReview(reviewId);
         List<Example> targetSenseExamples = reviewExamples.stream()
                 .filter(example -> belongsToSense(example, senseId))
                 .filter(Example::isApproved)

@@ -13,10 +13,10 @@ import lv.tezaurs.tip.entry.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.repository.LexemeRepository;
 import lv.tezaurs.tip.review.service.ReviewEditService;
-import lv.tezaurs.tip.tezaurs.entity.TezaursEntry;
-import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
+import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.springframework.stereotype.Service;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -24,13 +24,13 @@ import org.springframework.transaction.annotation.Transactional;
 public class EntryService {
     private final EntryRepository entryRepository;
     private final LexemeRepository lexemeRepository;
-    private final TezaursEntryRepository tezaursEntryRepository;
-    private final TezaursFlagService flagService;
-    private final ReviewEditService reviewEdits;
+    private final TezaursService tezaursService;
+    private final TezaursFlagService tezaursFlagService;
+    private final ReviewEditService reviewEditService;
 
     @Transactional(readOnly = true)
     public Optional<EntryResponse> find(UUID reviewId) {
-        reviewEdits.getRequiredReview(reviewId);
+        reviewEditService.getRequiredReview(reviewId);
 
         return entryRepository.findByReviewId(reviewId)
                 .map(entry -> EntryResponse.from(entry,
@@ -56,8 +56,8 @@ public class EntryService {
 
     @Transactional
     public EntryResponse create(UUID reviewId, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        reviewEdits.requireCanEditEntry(review, authorization);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        reviewEditService.requireCanEditEntry(review, authorization);
         Optional<Entry> existing = entryRepository.findByReviewId(reviewId);
 
         if (existing.isPresent()) {
@@ -79,12 +79,12 @@ public class EntryService {
 
     @Transactional
     public EntryResponse update(UUID reviewId, SaveEntryRequest request, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        reviewEdits.requireCanEditEntry(review, authorization);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        reviewEditService.requireCanEditEntry(review, authorization);
         Entry entry = entryRepository.findByReviewId(reviewId)
                 .orElseThrow(() -> new NotFoundException("Šķirkļa melnraksts netika atrasts."));
 
-        flagService.validate("E", request.flags());
+        tezaursFlagService.validate("E", request.flags());
 
         updateEntry(entry, request, entry.getHomonymNo());
 
@@ -103,11 +103,13 @@ public class EntryService {
                 request.flags());
     }
 
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteDraftForReview(UUID reviewId) {
+        entryRepository.deleteForReview(reviewId);
+    }
+
     private int nextHomonymNumber(String heading) {
-        int tezaursMaximum = tezaursEntryRepository
-                .findFirstByHeadingOrderByHomonymNoDesc(heading)
-                .map(TezaursEntry::getHomonymNo)
-                .orElse(0);
+        int tezaursMaximum = tezaursService.maximumHomonymNumber(heading);
         int draftMaximum = entryRepository
                 .findFirstByHeadingOrderByHomonymNoDesc(heading)
                 .map(Entry::getHomonymNo)

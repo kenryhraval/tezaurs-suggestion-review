@@ -20,11 +20,11 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/reviews/{reviewId}/entry")
 @RequiredArgsConstructor
 public class EntryController {
-    private final EntryService service;
+    private final EntryService entryService;
 
     @GetMapping
     ResponseEntity<EntryResponse> find(@PathVariable UUID reviewId) {
-        return service.find(reviewId).map(ResponseEntity::ok)
+        return entryService.find(reviewId).map(ResponseEntity::ok)
                 .orElseGet(() -> ResponseEntity.noContent().build());
     }
 
@@ -33,6 +33,6 @@ public class EntryController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveEntryRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.update(reviewId, request, authorization);
+        return entryService.update(reviewId, request, authorization);
     }
 }

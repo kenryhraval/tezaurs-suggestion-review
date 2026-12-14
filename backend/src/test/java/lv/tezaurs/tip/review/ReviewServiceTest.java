@@ -16,9 +16,8 @@ import java.util.UUID;
 import lv.tezaurs.tip.user.service.CurrentUserService;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
-import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.service.EntryService;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
 import lv.tezaurs.tip.review.dto.ReviewResponse;
 import lv.tezaurs.tip.review.dto.ReviewSort;
@@ -36,11 +35,9 @@ import lv.tezaurs.tip.review.entity.UsageDecision;
 import lv.tezaurs.tip.review.repository.ReviewHistoryRepository;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.repository.ReviewSuggestionRepository;
-import lv.tezaurs.tip.sense.entity.Sense;
-import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.sense.service.SenseService;
 import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
-import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
+import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Nested;
 import org.junit.jupiter.api.Test;
@@ -48,6 +45,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
 
@@ -55,16 +53,15 @@ class ReviewServiceTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final ReviewHistoryRepository history = mock(ReviewHistoryRepository.class);
     private final ReviewSuggestionRepository reviewSuggestions = mock(ReviewSuggestionRepository.class);
-    private final TezaursEntryRepository tezaursEntries = mock(TezaursEntryRepository.class);
+    private final TezaursService tezaursEntries = mock(TezaursService.class);
     private final EntryService entries = mock(EntryService.class);
-    private final EntryRepository draftEntries = mock(EntryRepository.class);
-    private final ExampleRepository reviewExamples = mock(ExampleRepository.class);
-    private final SenseRepository senses = mock(SenseRepository.class);
+    private final ExampleService reviewExamples = mock(ExampleService.class);
+    private final SenseService senses = mock(SenseService.class);
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
     private final ReviewEditService reviewEdits = new ReviewEditService(reviews, currentUserService);
     private final ReviewHistoryService reviewHistory = new ReviewHistoryService(history, reviewEdits);
     private final ReviewService service = new ReviewService(reviews, reviewHistory, reviewSuggestions, tezaursEntries,
-            entries, senses, mock(SenseService.class), draftEntries, reviewExamples,
+            entries, senses, reviewExamples,
             reviewEdits, currentUserService);
 
     @BeforeEach
@@ -275,7 +272,7 @@ class ReviewServiceTest {
         private void changeReviewType(Review review, ReviewType type, Integer entryId, String username) {
             stubReviewLookup(review);
             if (entryId != null) {
-                when(tezaursEntries.existsById(entryId)).thenReturn(true);
+                when(tezaursEntries.entryExists(entryId)).thenReturn(true);
             }
             service.changeType(review.getId(),
                     new UpdateReviewTypeRequest(type, entryId), username);
@@ -310,7 +307,7 @@ class ReviewServiceTest {
                     new UpdateReviewTypeRequest(ReviewType.SENSE, 42), "reviewer");
             assertThat(unchangedSelection.meaningAlreadyExists()).isFalse();
             assertThat(unchangedSelection.stage()).isEqualTo(ReviewStage.CHECKING_USAGE);
-            verifyNoInteractions(reviewExamples, draftEntries, senses);
+            verifyNoInteractions(reviewExamples, entries, senses);
         }
 
         @Test
@@ -364,7 +361,7 @@ class ReviewServiceTest {
         void cannotCloseAsAlreadyExistingWhenTheSelectedEntryNoLongerExists() {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.SENSE, 42, "reviewer");
-            when(tezaursEntries.existsById(42)).thenReturn(false);
+            when(tezaursEntries.entryExists(42)).thenReturn(false);
 
             assertThatThrownBy(() -> changeReviewStatus(review, ReviewStatus.ALREADY_EXISTS, "reviewer"))
                     .isInstanceOf(ConflictException.class)
@@ -432,14 +429,14 @@ class ReviewServiceTest {
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.ALREADY_EXISTS);
             assertThat(review.getMatchedEntryId()).isEqualTo(42);
 
-            verify(reviewExamples, never()).deleteForReview(review.getId());
+            verify(reviewExamples, never()).deleteExamplesForReview(review.getId());
 
             changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "editor");
             changeReviewType(review, ReviewType.SENSE, 99, "editor");
 
-            verify(reviewExamples).deleteForReview(review.getId());
-            verify(senses).deleteForReview(review.getId());
-            verify(draftEntries).deleteForReview(review.getId());
+            verify(reviewExamples).deleteExamplesForReview(review.getId());
+            verify(senses).deleteSensesForReview(review.getId());
+            verify(entries).deleteDraftForReview(review.getId());
 
             assertThat(review.getType()).isEqualTo(ReviewType.SENSE);
             assertThat(review.getMatchedEntryId()).isEqualTo(99);
@@ -495,8 +492,7 @@ class ReviewServiceTest {
             service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, false), "reviewer");
             saveUsageDecision(review, UsageDecision.USED, "reviewer");
 
-            when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
-                    .thenReturn(List.of(createApprovedSense(review.getId())));
+            when(senses.hasApprovedDraft(review.getId())).thenReturn(true);
             review.setAssignee("editor");
             review.setEditingLocked(true);
             changeReviewStatus(review, nextStatus, "editor");
@@ -517,9 +513,9 @@ class ReviewServiceTest {
             assertThat(trashed.type()).isEqualTo(ReviewType.UNKNOWN);
             assertThat(trashed.stage()).isNull();
             assertThat(trashed.usageDecision()).isNull();
-            verify(reviewExamples).deleteForReview(review.getId());
-            verify(senses).deleteForReview(review.getId());
-            verify(draftEntries).deleteForReview(review.getId());
+            verify(reviewExamples).deleteExamplesForReview(review.getId());
+            verify(senses).deleteSensesForReview(review.getId());
+            verify(entries).deleteDraftForReview(review.getId());
 
             var restored = service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.READY_FOR_REVIEW), "reviewer");
 
@@ -611,11 +607,6 @@ class ReviewServiceTest {
             assertThat(review.getUsageDecision()).isEqualTo(decision);
         }
 
-        private static Sense createApprovedSense(UUID reviewId) {
-            Sense sense = new Sense(reviewId);
-            sense.setApproved(true);
-            return sense;
-        }
     }
 
     @Nested
@@ -654,23 +645,11 @@ class ReviewServiceTest {
         }
 
         @Test
-        void unapprovedCandidatesAndExistingSensesDoNotAllowCompletion() {
-            Review review = stubReviewForCompletion(ReviewType.SENSE, 42);
-            Sense candidate = new Sense(UUID.randomUUID(), review.getId(), "Priekšlikums", null, 1);
-            Sense existing = new Sense(UUID.randomUUID(), review.getId(), "Esoša nozīme", 7, 2);
-            when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
-                    .thenReturn(List.of(candidate, existing));
-
-            assertCompletionRejected(review, "Pievienojiet melnrakstam vismaz vienu jaunu nozīmi.");
-        }
-
-        @Test
         void completesNewEntriesWithConfirmedUsageAndRequiredDrafts() {
             Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
             review.setStage(ReviewStage.DRAFTING);
             when(entries.isReady(review.getId())).thenReturn(true);
-            when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
-                    .thenReturn(List.of(createApprovedSense(review.getId())));
+            when(senses.hasApprovedDraft(review.getId())).thenReturn(true);
 
             assertThat(service.changeStatus(review.getId(),
                     new UpdateStatusRequest(ReviewStatus.COMPLETED), "reviewer").status())
@@ -680,8 +659,7 @@ class ReviewServiceTest {
         @Test
         void completesNewSenseReviewsWithoutANewEntryDraft() {
             Review review = stubReviewForCompletion(ReviewType.SENSE, 42);
-            when(senses.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
-                    .thenReturn(List.of(createApprovedSense(review.getId())));
+            when(senses.hasApprovedDraft(review.getId())).thenReturn(true);
 
             assertThat(service.changeStatus(review.getId(),
                     new UpdateStatusRequest(ReviewStatus.COMPLETED), "reviewer").status())
@@ -727,11 +705,6 @@ class ReviewServiceTest {
             when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
             return review;
         }
-        private static Sense createApprovedSense(UUID reviewId) {
-            Sense sense = new Sense(reviewId);
-            sense.setApproved(true);
-            return sense;
-        }
     }
 
     @Nested
@@ -740,7 +713,12 @@ class ReviewServiceTest {
         void createsAReviewWithASixCharacterLowercaseAlphanumericId() {
             when(reviews.save(any(Review.class))).thenAnswer(call -> call.getArgument(0));
 
-            Review created = service.createFromSuggestion("vārds", ReviewStatus.NEW);
+            var suggestion = new IncubatorSuggestion(42, "vārds", "skaidrojums");
+            service.createFromSuggestion(suggestion.getLemma(), ReviewStatus.NEW, suggestion);
+            var link = ArgumentCaptor.forClass(ReviewSuggestion.class);
+            verify(reviewSuggestions).save(link.capture());
+            Review created = link.getValue().getReview();
+            assertThat(link.getValue().getSourceSuggestion()).isSameAs(suggestion);
 
             assertThat(created.getPublicId()).matches("[a-z0-9]{6}");
             assertThat(created.getReviewedTerm()).isEqualTo("vārds");

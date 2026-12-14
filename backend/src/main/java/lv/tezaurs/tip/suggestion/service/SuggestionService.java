@@ -1,13 +1,8 @@
 package lv.tezaurs.tip.suggestion.service;
 
-import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
-import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewSuggestion;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
-import lv.tezaurs.tip.review.repository.ReviewSuggestionRepository;
 import lv.tezaurs.tip.review.service.ReviewService;
 import lv.tezaurs.tip.suggestion.dto.SuggestionCountsResponse;
 import lv.tezaurs.tip.suggestion.repository.IncubatorSuggestionRepository;
@@ -19,29 +14,26 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Slf4j
 public class SuggestionService {
-    private final SuggestionImportRepository importRepository;
-    private final IncubatorSuggestionRepository sourceRepository;
-    private final ReviewRepository reviewRepository;
-    private final ReviewSuggestionRepository linkRepository;
+    private final SuggestionImportRepository suggestionImportRepository;
+    private final IncubatorSuggestionRepository incubatorSuggestionRepository;
     private final ReviewService reviewService;
 
     @Transactional(readOnly = true)
     public SuggestionCountsResponse counts() {
-        return new SuggestionCountsResponse(sourceRepository.count(),
-                reviewRepository.countByStatusNotIn(List.of(ReviewStatus.NEW, ReviewStatus.GARBAGE)));
+        return new SuggestionCountsResponse(incubatorSuggestionRepository.count(),
+                reviewService.countProcessedReviews());
     }
 
     @Transactional
     public int importSuggestions() {
-        if (!importRepository.tryAcquireImportLock()) {
+        if (!suggestionImportRepository.tryAcquireImportLock()) {
             return 0;
         }
 
-        var suggestions = importRepository.findUnlinkedSuggestions();
+        var suggestions = suggestionImportRepository.findUnlinkedSuggestions();
         for (var source : suggestions) {
-            Review importedReview = reviewService.createFromSuggestion(
-                    source.lemma(), statusFromLegacySuggestion(source.id(), source.status()));
-            linkRepository.save(new ReviewSuggestion(sourceRepository.getReferenceById(source.id()), importedReview));
+            reviewService.createFromSuggestion(source.lemma(), statusFromLegacySuggestion(source.id(), source.status()),
+                    incubatorSuggestionRepository.getReferenceById(source.id()));
         }
 
         return suggestions.size();

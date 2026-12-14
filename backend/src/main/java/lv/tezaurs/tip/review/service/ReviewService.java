@@ -27,18 +27,17 @@ import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.repository.ReviewSuggestionRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
-import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.service.EntryService;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
-import lv.tezaurs.tip.sense.entity.Sense;
-import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.sense.service.SenseService;
-import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
+import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
 import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
+import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
+import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
 
 @Service
@@ -48,20 +47,27 @@ public class ReviewService {
     private static final int PUBLIC_ID_LENGTH = 6;
 
     private final ReviewRepository reviewRepository;
-    private final ReviewHistoryService reviewHistory;
+    private final ReviewHistoryService reviewHistoryService;
     private final ReviewSuggestionRepository reviewSuggestionRepository;
-    private final TezaursEntryRepository tezaursEntryRepository;
+    private final TezaursService tezaursService;
     private final EntryService entryService;
-    private final SenseRepository senseRepository;
     private final SenseService senseService;
-    private final EntryRepository entryRepository;
-    private final ExampleRepository exampleRepository;
+    private final ExampleService exampleService;
     private final SecureRandom random = new SecureRandom();
-    private final ReviewEditService reviewEdits;
-    private final CurrentUserService currentUser;
+    private final ReviewEditService reviewEditService;
+    private final CurrentUserService currentUserService;
 
-    @Transactional
-    public Review createFromSuggestion(String submittedTerm, ReviewStatus initialStatus) {
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void createFromSuggestion(String submittedTerm, ReviewStatus initialStatus, IncubatorSuggestion suggestion) {
+        Review review = createReview(submittedTerm, initialStatus);
+        reviewSuggestionRepository.save(new ReviewSuggestion(suggestion, review));
+    }
+
+    public long countProcessedReviews() {
+        return reviewRepository.countByStatusNotIn(List.of(ReviewStatus.NEW, ReviewStatus.GARBAGE));
+    }
+
+    private Review createReview(String submittedTerm, ReviewStatus initialStatus) {
         String publicId = generatePublicId();
 
         return reviewRepository.save(new Review(submittedTerm, initialStatus, publicId));
@@ -100,7 +106,7 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public ReviewResponse findById(UUID reviewId, String authorization) {
-        return toResponse(reviewEdits.getRequiredReview(reviewId), currentUser.usernameFrom(authorization).orElse(null));
+        return toResponse(reviewEditService.getRequiredReview(reviewId), currentUserService.usernameFrom(authorization).orElse(null));
     }
 
     @Transactional(readOnly = true)
@@ -108,15 +114,15 @@ public class ReviewService {
         Review review = reviewRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new NotFoundException("Perēklis “" + publicId + "” netika atrasts."));
 
-        return toResponse(review, currentUser.usernameFrom(authorization).orElse(null));
+        return toResponse(review, currentUserService.usernameFrom(authorization).orElse(null));
     }
 
     @Transactional
     public ReviewResponse changeStatus(UUID reviewId, UpdateStatusRequest request, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
         ReviewStatus nextStatus = request.status();
-        String username = currentUser.requireUsername(authorization);
-        reviewEdits.requireCanEditStatus(review, nextStatus, username);
+        String username = currentUserService.requireUsername(authorization);
+        reviewEditService.requireCanEditStatus(review, nextStatus, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
         boolean releasing = review.getStatus() == ReviewStatus.IN_PROGRESS && nextStatus == ReviewStatus.READY_FOR_REVIEW;
@@ -130,34 +136,34 @@ public class ReviewService {
             review.setCompletionNote(note.isEmpty() ? null : note);
         }
 
-        reviewHistory.recordWorkflowChange(review, previous, username);
+        reviewHistoryService.recordWorkflowChange(review, previous, username);
         return toResponse(review, username);
     }
 
     // Homonyms: moves a new sense and its examples to a new review with the same term.
     @Transactional
     public List<SenseResponse> moveSenseToNewReview(UUID reviewId, UUID senseId, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        String username = currentUser.requireUsername(authorization);
-        reviewEdits.requireCanDetachSense(review, authorization);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        String username = currentUserService.requireUsername(authorization);
+        reviewEditService.requireCanDetachSense(review, authorization);
 
-        Review newReview = createFromSuggestion(review.getReviewedTerm(), ReviewStatus.READY_FOR_REVIEW);
+        Review newReview = createReview(review.getReviewedTerm(), ReviewStatus.READY_FOR_REVIEW);
         newReview.setType(review.getType());
         newReview.setMatchedEntryId(review.getMatchedEntryId());
         newReview.setMeaningAlreadyExists(review.getMeaningAlreadyExists());
         newReview.setStage(ReviewStage.CHECKING_USAGE);
 
         String gloss = senseService.moveToReview(reviewId, senseId, newReview.getId());
-        reviewHistory.recordSenseDetach(review, newReview, gloss, username);
+        reviewHistoryService.recordSenseDetach(review, newReview, gloss, username);
 
         return senseService.findAllForReview(reviewId);
     }
 
     @Transactional
     public ReviewResponse changeLock(UUID reviewId, boolean locked, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        String username = currentUser.requireUsername(authorization);
-        reviewEdits.requireActiveAssignee(review, username);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        String username = currentUserService.requireUsername(authorization);
+        reviewEditService.requireActiveAssignee(review, username);
 
         review.setEditingLocked(locked);
 
@@ -175,7 +181,7 @@ public class ReviewService {
                         PageRequest.of(page, 10))
                 .stream()
                 .map(review -> DuplicateReviewCandidateResponse.from(
-                        review, reviewEdits.canBeMergeSource(review.getStatus())))
+                        review, reviewEditService.canBeMergeSource(review.getStatus())))
                 .toList();
     }
 
@@ -185,12 +191,12 @@ public class ReviewService {
             throw new ConflictException("Perēkli nevar apvienot ar sevi.");
         }
 
-        Review targetReview = reviewEdits.lockRequiredReview(targetReviewId);
-        String username = currentUser.requireUsername(authorization);
-        reviewEdits.requireCanMergeIntoReview(targetReview, username);
+        Review targetReview = reviewEditService.lockRequiredReview(targetReviewId);
+        String username = currentUserService.requireUsername(authorization);
+        reviewEditService.requireCanMergeIntoReview(targetReview, username);
         List<Review> sources = sourceReviewIds.stream().distinct().sorted()
                 .map(sourceId -> lockEditableReview(sourceId, username)).toList();
-        if (sources.stream().anyMatch(source -> !reviewEdits.canBeMergeSource(source.getStatus()))) {
+        if (sources.stream().anyMatch(source -> !reviewEditService.canBeMergeSource(source.getStatus()))) {
             throw new ConflictException("Var pievienot tikai perēkļus stāvoklī “Jauns”, “Skatāms” vai “Atkritums”.");
         }
 
@@ -203,7 +209,7 @@ public class ReviewService {
     private void moveSuggestions(Review sourceReview, Review targetReview, String username) {
         for (ReviewSuggestion link : List.copyOf(sourceReview.getSuggestions())) {
             link.reassignTo(targetReview);
-            reviewHistory.recordMerge(targetReview, link.getSourceSuggestion(), username);
+            reviewHistoryService.recordMerge(targetReview, link.getSourceSuggestion(), username);
         }
 
         // Persist the moved links before deleting the source review with ON DELETE CASCADE.
@@ -213,9 +219,9 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse moveSuggestionToNewReview(UUID reviewId, Integer suggestionId, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        String username = currentUser.requireUsername(authorization);
-        reviewEdits.requireCanDetachSuggestion(review, username);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        String username = currentUserService.requireUsername(authorization);
+        reviewEditService.requireCanDetachSuggestion(review, username);
         ReviewSuggestion link = review.getSuggestions().stream()
                 .filter(item -> item.getSourceSuggestion().getId().equals(suggestionId))
                 .findFirst()
@@ -225,31 +231,31 @@ public class ReviewService {
             throw new ConflictException("Perēkļa vienīgo ieteikumu nevar atdalīt.");
         }
 
-        Review newReview = createFromSuggestion(link.getSourceSuggestion().getLemma(), ReviewStatus.NEW);
+        Review newReview = createReview(link.getSourceSuggestion().getLemma(), ReviewStatus.NEW);
         link.reassignTo(newReview);
-        reviewHistory.recordDetach(review, newReview, link.getSourceSuggestion(), username);
+        reviewHistoryService.recordDetach(review, newReview, link.getSourceSuggestion(), username);
 
         return toResponse(review, username);
     }
 
     @Transactional
     public ReviewResponse updateTitle(UUID reviewId, UpdateReviewTitleRequest request, String authorization) {
-        String username = currentUser.requireUsername(authorization);
+        String username = currentUserService.requireUsername(authorization);
         Review review = lockEditableReview(reviewId, username);
-        reviewEdits.requireInProgress(review);
+        reviewEditService.requireInProgress(review);
 
         String previousTitle = review.getReviewedTerm();
         review.setReviewedTerm(request.reviewedTerm().trim());
-        reviewHistory.recordTitleChange(review, previousTitle, username);
+        reviewHistoryService.recordTitleChange(review, previousTitle, username);
 
         return toResponse(review, username);
     }
 
     @Transactional
     public ReviewResponse changeType(UUID reviewId, UpdateReviewTypeRequest request, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        String username = currentUser.requireUsername(authorization);
-        reviewEdits.requireActiveAssignee(review, username);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        String username = currentUserService.requireUsername(authorization);
+        reviewEditService.requireActiveAssignee(review, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
         validateTypeChange(request);
@@ -268,15 +274,15 @@ public class ReviewService {
                     ? ReviewStage.CHECKING_USAGE : ReviewStage.CHECKING_TEZAURS);
         }
 
-        reviewHistory.recordWorkflowChange(review, previous, username);
+        reviewHistoryService.recordWorkflowChange(review, previous, username);
         return toResponse(review, username);
     }
 
     @Transactional
     public ReviewResponse recordTezaursMeaningCheck(UUID reviewId, MeaningDecisionRequest request, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        String username = currentUser.requireUsername(authorization);
-        reviewEdits.requireActiveAssignee(review, username);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        String username = currentUserService.requireUsername(authorization);
+        reviewEditService.requireActiveAssignee(review, username);
         if (review.getType() != ReviewType.SENSE || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId())) {
             throw new ConflictException("Šķirkļa izvēle ir mainījusies. Atkārtojiet pārbaudi Tēzaurā.");
         }
@@ -295,15 +301,15 @@ public class ReviewService {
             applyStatusChange(review, ReviewStatus.ALREADY_EXISTS, username);
         }
 
-        reviewHistory.recordWorkflowChange(review, previous, username);
+        reviewHistoryService.recordWorkflowChange(review, previous, username);
         return toResponse(review, username);
     }
 
     @Transactional
     public ReviewResponse recordUsageDecision(UUID reviewId, UsageDecisionRequest request, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        String username = currentUser.requireUsername(authorization);
-        reviewEdits.requireActiveAssignee(review, username);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        String username = currentUserService.requireUsername(authorization);
+        reviewEditService.requireActiveAssignee(review, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
         if (review.getStage() == null || review.getStage() == ReviewStage.CHECKING_TEZAURS) {
@@ -331,13 +337,13 @@ public class ReviewService {
             review.setStage(ReviewStage.CHECKING_USAGE);
         }
 
-        reviewHistory.recordWorkflowChange(review, previous, username);
+        reviewHistoryService.recordWorkflowChange(review, previous, username);
         return toResponse(review, username);
     }
 
     private ReviewResponse toResponse(Review review, String username) {
-        return ReviewResponse.from(review, reviewEdits.availableStatusActions(review, username),
-                reviewEdits.canDetachSuggestion(review, username));
+        return ReviewResponse.from(review, reviewEditService.availableStatusActions(review, username),
+                reviewEditService.canDetachSuggestion(review, username));
     }
 
     private void applyStatusChange(Review review, ReviewStatus newStatus, String username) {
@@ -349,7 +355,7 @@ public class ReviewService {
             }
             return;
         }
-        if (!reviewEdits.canTransitionStatus(currentStatus, newStatus)) {
+        if (!reviewEditService.canTransitionStatus(currentStatus, newStatus)) {
             throw new ConflictException("Izvēlētā darbība nav atļauta pašreizējā stāvoklī.");
         }
         if (newStatus == ReviewStatus.ALREADY_EXISTS) {
@@ -380,9 +386,9 @@ public class ReviewService {
     }
 
     private void deleteReviewWork(Review review) {
-        exampleRepository.deleteForReview(review.getId());
-        senseRepository.deleteForReview(review.getId());
-        entryRepository.deleteForReview(review.getId());
+        exampleService.deleteExamplesForReview(review.getId());
+        senseService.deleteSensesForReview(review.getId());
+        entryService.deleteDraftForReview(review.getId());
         review.setCompletionNote(null);
     }
 
@@ -407,7 +413,7 @@ public class ReviewService {
         if (type != ReviewType.SENSE || matchedEntryId == null) {
             throw new ConflictException("Izvēlieties atbilstošo Tēzaura šķirkli.");
         }
-        if (!tezaursEntryRepository.existsById(matchedEntryId)) {
+        if (!tezaursService.entryExists(matchedEntryId)) {
             throw new ConflictException("Izvēlētais Tēzaura šķirklis netika atrasts.");
         }
     }
@@ -425,8 +431,7 @@ public class ReviewService {
             }
         }
 
-        List<Sense> senses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId());
-        if (senses.stream().noneMatch(Sense::isApprovedDraft)) {
+        if (!senseService.hasApprovedDraft(review.getId())) {
             throw new ConflictException("Pievienojiet melnrakstam vismaz vienu jaunu nozīmi.");
         }
     }
@@ -441,8 +446,8 @@ public class ReviewService {
     }
 
     private Review lockEditableReview(UUID reviewId, String username) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        reviewEdits.requireEditLockAllowsChanges(review, username);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        reviewEditService.requireEditLockAllowsChanges(review, username);
         return review;
     }
 }

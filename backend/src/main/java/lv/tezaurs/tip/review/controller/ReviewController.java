@@ -39,8 +39,8 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/reviews")
 @RequiredArgsConstructor
 public class ReviewController {
-    private final ReviewService service;
-    private final ReviewHistoryService history;
+    private final ReviewService reviewService;
+    private final ReviewHistoryService reviewHistoryService;
 
     @GetMapping
     ReviewPageResponse list(
@@ -51,31 +51,31 @@ public class ReviewController {
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "20") @Min(1) @Max(100) int size,
             @RequestParam(defaultValue = "NEWEST") ReviewSort sort) {
-        return service.list(status, types, assignee, query, page, size, sort);
+        return reviewService.list(status, types, assignee, query, page, size, sort);
     }
 
     @GetMapping("/assignees")
     List<String> listAssignees() {
-        return service.listAssignees();
+        return reviewService.listAssignees();
     }
 
     @GetMapping("/{reviewId}")
     ReviewResponse findById(
             @PathVariable UUID reviewId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return service.findById(reviewId, authorization);
+        return reviewService.findById(reviewId, authorization);
     }
 
     @GetMapping("/by-public-id/{publicId}")
     ReviewResponse findByPublicId(
             @PathVariable @Pattern(regexp = "[a-z0-9]{6,}") String publicId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return service.findByPublicId(publicId, authorization);
+        return reviewService.findByPublicId(publicId, authorization);
     }
 
     @GetMapping("/{reviewId}/history")
     ReviewHistoryPageResponse getHistory(@PathVariable UUID reviewId, @RequestParam(required = false) @Min(1) Long before) {
-        return history.getHistory(reviewId, before);
+        return reviewHistoryService.getHistory(reviewId, before);
     }
 
     @PostMapping("/{reviewId}/status")
@@ -83,7 +83,7 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateStatusRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.changeStatus(reviewId, request, authorization);
+        return reviewService.changeStatus(reviewId, request, authorization);
     }
 
     @PostMapping("/{reviewId}/lock")
@@ -91,14 +91,14 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateReviewLockRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.changeLock(reviewId, request.locked(), authorization);
+        return reviewService.changeLock(reviewId, request.locked(), authorization);
     }
 
     @GetMapping("/duplicate-candidates")
     List<DuplicateReviewCandidateResponse> findDuplicateCandidates(
             @RequestParam String query, @RequestParam(value = "excludedReviewId", required = false) UUID excludedReviewId,
             @RequestParam(defaultValue = "0") @Min(0) int page) {
-        return service.findDuplicateCandidates(query, excludedReviewId, page);
+        return reviewService.findDuplicateCandidates(query, excludedReviewId, page);
     }
 
     @PostMapping("/{reviewId}/merge")
@@ -106,7 +106,7 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody @NotEmpty List<@NotNull UUID> sourceReviewIds,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.mergeIntoReview(reviewId, sourceReviewIds, authorization);
+        return reviewService.mergeIntoReview(reviewId, sourceReviewIds, authorization);
     }
 
     @PostMapping("/{reviewId}/term-correction")
@@ -114,7 +114,7 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateReviewTitleRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.updateTitle(reviewId, request, authorization);
+        return reviewService.updateTitle(reviewId, request, authorization);
     }
 
     @DeleteMapping("/{reviewId}/suggestions/{suggestionId}")
@@ -122,7 +122,7 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @PathVariable Integer suggestionId,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.moveSuggestionToNewReview(reviewId, suggestionId, authorization);
+        return reviewService.moveSuggestionToNewReview(reviewId, suggestionId, authorization);
     }
 
     @PostMapping("/{reviewId}/type")
@@ -130,7 +130,7 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateReviewTypeRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.changeType(reviewId, request, authorization);
+        return reviewService.changeType(reviewId, request, authorization);
     }
 
     @PostMapping("/{reviewId}/tezaurs-meaning")
@@ -138,7 +138,7 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody MeaningDecisionRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.recordTezaursMeaningCheck(reviewId, request, authorization);
+        return reviewService.recordTezaursMeaningCheck(reviewId, request, authorization);
     }
 
     @PostMapping("/{reviewId}/usage/decision")
@@ -146,7 +146,7 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UsageDecisionRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.recordUsageDecision(reviewId, request, authorization);
+        return reviewService.recordUsageDecision(reviewId, request, authorization);
     }
 
 }

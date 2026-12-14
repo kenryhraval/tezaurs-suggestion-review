@@ -11,10 +11,10 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/suggestions")
 @RequiredArgsConstructor
 public class SuggestionController {
-    private final SuggestionService service;
+    private final SuggestionService suggestionService;
 
     @GetMapping("/counts")
     SuggestionCountsResponse counts() {
-        return service.counts();
+        return suggestionService.counts();
     }
 }

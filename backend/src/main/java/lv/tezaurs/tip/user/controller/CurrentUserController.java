@@ -13,12 +13,12 @@ import org.springframework.web.bind.annotation.RestController;
 @RestController
 @RequiredArgsConstructor
 public class CurrentUserController {
-    private final CurrentUserService service;
+    private final CurrentUserService currentUserService;
 
     @GetMapping("/api/me")
     ResponseEntity<CurrentUserResponse> currentUser(
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return service.usernameFrom(authorization)
+        return currentUserService.usernameFrom(authorization)
                 .map(username -> ResponseEntity.ok(new CurrentUserResponse(username)))
                 .orElseGet(() -> ResponseEntity.status(HttpStatus.UNAUTHORIZED).build());
     }

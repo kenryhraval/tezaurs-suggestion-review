@@ -22,14 +22,14 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/reviews/{reviewId}/entry/lexemes")
 @RequiredArgsConstructor
 public class LexemeController {
-    private final LexemeService service;
+    private final LexemeService lexemeService;
 
     @PostMapping
     LexemeResponse create(
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveLexemeRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.create(reviewId, request, authorization);
+        return lexemeService.create(reviewId, request, authorization);
     }
 
     @PutMapping("/{lexemeId}")
@@ -38,7 +38,7 @@ public class LexemeController {
             @PathVariable UUID lexemeId,
             @Valid @RequestBody SaveLexemeRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.update(reviewId, lexemeId, request, authorization);
+        return lexemeService.update(reviewId, lexemeId, request, authorization);
     }
 
     @DeleteMapping("/{lexemeId}")
@@ -47,6 +47,6 @@ public class LexemeController {
             @PathVariable UUID reviewId,
             @PathVariable UUID lexemeId,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        service.delete(reviewId, lexemeId, authorization);
+        lexemeService.delete(reviewId, lexemeId, authorization);
     }
 }

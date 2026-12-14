@@ -14,7 +14,7 @@ import lombok.extern.slf4j.Slf4j;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.SenseModelException;
 import lv.tezaurs.tip.example.entity.Example;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.model.dto.ClusteringResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.CommercialModelService;
@@ -36,22 +36,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class SenseClusteringService {
     private static final Set<String> NOISE_CODES = Set.of("NE", "ERR", "MWE", "UNK", "?");
 
-    private final ExampleRepository exampleRepository;
+    private final ExampleService exampleService;
     private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
     private final SenseService senseService;
-    private final ReviewEditService reviewEdits;
+    private final ReviewEditService reviewEditService;
 
     private record ModelExample(UUID exampleId, String formattedCitation) {
     }
 
     @Transactional
     public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String authorization) {
-        Review review = reviewEdits.lockReviewForSenseModel(reviewId, authorization);
+        Review review = reviewEditService.lockReviewForSenseModel(reviewId, authorization);
         boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
 
-        List<Example> savedExamples = exampleRepository.findForReview(reviewId);
+        List<Example> savedExamples = exampleService.findForReview(reviewId);
         List<ModelExample> submittedExamples = prepareExamplesForClustering(review, savedExamples, usesTezaursModel);
         if (submittedExamples.isEmpty()) {
             throw new ConflictException("Atlasiet vismaz vienu neapstiprinātu piemēru ar meklēto vārdu.");

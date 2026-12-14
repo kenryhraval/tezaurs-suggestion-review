@@ -14,7 +14,7 @@ import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.example.entity.Example;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.example.service.ExampleService;
@@ -25,7 +25,7 @@ import lv.tezaurs.tip.sense.dto.UnassignedExamples;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.entity.SenseOrigin;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
+import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
@@ -40,14 +40,14 @@ public class SenseService {
             .thenComparing(Sense::getOrderNo, Comparator.nullsLast(Comparator.naturalOrder()));
 
     private final SenseRepository senseRepository;
-    private final TezaursSenseRepository tezaursSenseRepository;
-    private final TezaursFlagService flagService;
-    private final ExampleRepository exampleRepository;
-    private final ReviewEditService reviewEdits;
+    private final TezaursService tezaursService;
+    private final TezaursFlagService tezaursFlagService;
+    private final ExampleService exampleService;
+    private final ReviewEditService reviewEditService;
 
     @Transactional(readOnly = true)
     public List<SenseResponse> findAllForReview(UUID reviewId) {
-        reviewEdits.getRequiredReview(reviewId);
+        reviewEditService.getRequiredReview(reviewId);
         return toResponses(findSenses(reviewId));
     }
 
@@ -174,7 +174,7 @@ public class SenseService {
 
         senses.remove(sense);
         renumberSiblings(senses, sense.getParentSenseId());
-        exampleRepository.moveSenseExamplesToReview(senseId, targetReviewId);
+        exampleService.moveSenseExamplesToReview(senseId, targetReviewId);
         senseRepository.moveToReview(senseId, targetReviewId);
         return sense.getGloss(); // for the history
     }
@@ -182,7 +182,7 @@ public class SenseService {
     @Transactional
     public List<SenseResponse> move(UUID reviewId, UUID senseId, UUID adjacentSenseId, String authorization) {
         Review review = lockReviewForSenseEdit(reviewId, authorization);
-        reviewEdits.requireCanReorderSenses(review, authorization);
+        reviewEditService.requireCanReorderSenses(review, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         Sense adjacent = requireSense(adjacentSenseId, senses);
@@ -211,10 +211,10 @@ public class SenseService {
         boolean approved = request.approved() == null ? sense.isApproved() : request.approved();
         validateParent(review, sense.getId(), request, senses, approved);
         if (request.flags() != null) {
-            flagService.validate("S", request.flags());
+            tezaursFlagService.validate("S", request.flags());
         }
         if (approved) {
-            reviewEdits.requireCanApproveSense(review, authorization);
+            reviewEditService.requireCanApproveSense(review, authorization);
         }
         if (!approved && senses.stream().anyMatch(child -> child.isApprovedDraft()
                 && sense.getId().equals(child.getParentSenseId()))) {
@@ -271,7 +271,7 @@ public class SenseService {
         senses.forEach(sense -> savedSensesById.put(sense.getId(), sense));
 
         Map<UUID, Example> examplesById = new HashMap<>();
-        exampleRepository.findForReview(reviewId)
+        exampleService.findForReview(reviewId)
                 .forEach(example -> examplesById.put(example.getId(), example));
 
         Set<UUID> reportedExampleIds = new HashSet<>();
@@ -328,21 +328,21 @@ public class SenseService {
         Map<Integer, Sense> references = new HashMap<>();
         senses.stream().filter(sense -> sense.getExistingSenseId() != null)
                 .forEach(sense -> references.put(sense.getExistingSenseId(), sense));
-        var dictionarySenses = tezaursSenseRepository.findOrderedByEntryId(review.getMatchedEntryId());
+        var dictionarySenses = tezaursService.listSensesForEntry(review.getMatchedEntryId());
         List<Sense> added = new ArrayList<>();
         for (var existing : dictionarySenses) {
-            if (references.containsKey(existing.getId())) continue;
+            if (references.containsKey(existing.id())) continue;
 
-            String gloss = existing.getGloss();
+            String gloss = existing.gloss();
             if (gloss == null || gloss.isBlank()) gloss = "Skaidrojums nav norādīts.";
-            Sense reference = senseRepository.save(new Sense(UUID.randomUUID(), review.getId(), gloss, existing.getId(), null));
+            Sense reference = senseRepository.save(new Sense(UUID.randomUUID(), review.getId(), gloss, existing.id(), null));
             senses.add(reference);
             added.add(reference);
-            references.put(existing.getId(), reference);
+            references.put(existing.id(), reference);
         }
         for (var existing : dictionarySenses) {
-            Sense parent = references.get(existing.getParentSenseId());
-            references.get(existing.getId()).setParentSenseId(parent == null ? null : parent.getId());
+            Sense parent = references.get(existing.parentSenseId());
+            references.get(existing.id()).setParentSenseId(parent == null ? null : parent.getId());
         }
 
         // Added in dictionary order, so appending keeps the order; renumbering then moves them
@@ -381,6 +381,15 @@ public class SenseService {
         return responses;
     }
 
+    public boolean hasApprovedDraft(UUID reviewId) {
+        return findSenses(reviewId).stream().anyMatch(Sense::isApprovedDraft);
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void deleteSensesForReview(UUID reviewId) {
+        senseRepository.deleteForReview(reviewId);
+    }
+
     private List<Sense> findSenses(UUID reviewId) {
         return new ArrayList<>(senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId));
     }
@@ -392,8 +401,8 @@ public class SenseService {
     }
 
     private Review lockReviewForSenseEdit(UUID reviewId, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        reviewEdits.requireCanEditSenses(review, authorization);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        reviewEditService.requireCanEditSenses(review, authorization);
         return review;
     }
 }

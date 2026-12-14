@@ -26,6 +26,7 @@ import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.service.ReviewEditService;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
+import lv.tezaurs.tip.sense.service.SenseLookupService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 
@@ -34,7 +35,7 @@ class ExampleServiceTest {
     private final ExampleRepository exampleRepository = mock(ExampleRepository.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
-    private final ExampleService service = new ExampleService(exampleRepository, senseRepository,
+    private final ExampleService service = new ExampleService(exampleRepository, new SenseLookupService(senseRepository),
             new ReviewEditService(reviews, currentUserService), currentUserService);
     private Review review;
 

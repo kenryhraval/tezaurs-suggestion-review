@@ -16,7 +16,6 @@ import lv.tezaurs.tip.common.error.SenseModelException;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.model.dto.DefinitionRequestForModel;
 import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel.SenseContext;
@@ -38,7 +37,7 @@ import org.mockito.ArgumentCaptor;
 
 class SenseDefinitionServiceTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
-    private final ExampleRepository examples = mock(ExampleRepository.class);
+    private final ExampleService examples = mock(ExampleService.class);
     private final CommercialModelService model = mock(CommercialModelService.class);
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);

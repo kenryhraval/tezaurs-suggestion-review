@@ -14,7 +14,6 @@ import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
-import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
@@ -30,8 +29,8 @@ import lv.tezaurs.tip.sense.dto.UnassignedExamples;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
-import lv.tezaurs.tip.tezaurs.entity.TezaursSense;
-import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
+import lv.tezaurs.tip.tezaurs.dto.TezaursSenseResponse;
+import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -41,9 +40,9 @@ import org.junit.jupiter.params.provider.EnumSource;
 class SenseServiceTest {
     private final SenseRepository senses = mock(SenseRepository.class);
     private final ReviewRepository reviews = mock(ReviewRepository.class);
-    private final TezaursSenseRepository tezaursSenses = mock(TezaursSenseRepository.class);
+    private final TezaursService tezaursSenses = mock(TezaursService.class);
     private final TezaursFlagService flags = mock(TezaursFlagService.class);
-    private final ExampleRepository examples = mock(ExampleRepository.class);
+    private final ExampleService examples = mock(ExampleService.class);
     private final SenseService service = new SenseService(senses, tezaursSenses, flags, examples,
             new ReviewEditService(reviews, new CurrentUserService()));
     private final List<Sense> saved = new ArrayList<>();
@@ -62,6 +61,16 @@ class SenseServiceTest {
             if (!saved.contains(sense)) saved.add(sense);
             return sense;
         });
+    }
+
+    @Test
+    void requiresAnApprovedNewSenseForTheDraft() {
+        addSavedSense("Priekšlikums", false, null);
+        addSavedSense("Esoša nozīme", true, 7);
+
+        assertThat(service.hasApprovedDraft(review.getId())).isFalse();
+        addSavedSense("Jauna nozīme", true, null);
+        assertThat(service.hasApprovedDraft(review.getId())).isTrue();
     }
 
     @Test
@@ -154,11 +163,7 @@ class SenseServiceTest {
 
     @Test
     void createsExistingReferenceCardsOnlyOnceAndProtectsTheirDictionaryContent() {
-        TezaursSense existing = mock(TezaursSense.class);
-        when(existing.getId()).thenReturn(300);
-        when(existing.getParentSenseId()).thenReturn(null);
-        when(existing.getGloss()).thenReturn("Dictionary definition");
-        when(tezaursSenses.findOrderedByEntryId(42)).thenReturn(List.of(existing));
+        when(tezaursSenses.listSensesForEntry(42)).thenReturn(List.of(new TezaursSenseResponse(300, null, "Dictionary definition", null)));
 
         service.initializeDraftSenses(review.getId(), "editor");
         var first = service.findAllForReview(review.getId());
@@ -174,7 +179,6 @@ class SenseServiceTest {
         assertThatThrownBy(() -> service.update(review.getId(), first.getFirst().id(), createSenseRequest("Changed", null, true), "editor"))
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.delete(review.getId(), first.getFirst().id(), "editor")).isInstanceOf(ConflictException.class);
-        verify(tezaursSenses, never()).save(any());
     }
 
     @Test
@@ -221,15 +225,9 @@ class SenseServiceTest {
 
     @Test
     void includesExistingDictionaryParentsInTheResearchHierarchy() {
-        TezaursSense root = mock(TezaursSense.class);
-        when(root.getId()).thenReturn(300);
-        when(root.getParentSenseId()).thenReturn(null);
-        when(root.getGloss()).thenReturn("Parent");
-        TezaursSense child = mock(TezaursSense.class);
-        when(child.getId()).thenReturn(301);
-        when(child.getParentSenseId()).thenReturn(300);
-        when(child.getGloss()).thenReturn("Child");
-        when(tezaursSenses.findOrderedByEntryId(42)).thenReturn(List.of(root, child));
+        when(tezaursSenses.listSensesForEntry(42)).thenReturn(List.of(
+                new TezaursSenseResponse(300, null, "Parent", null),
+                new TezaursSenseResponse(301, 300, "Child", null)));
 
         service.initializeDraftSenses(review.getId(), "editor");
         var result = service.findAllForReview(review.getId());
@@ -362,7 +360,6 @@ class SenseServiceTest {
 
         assertThat(child.getParentSenseId()).isEqualTo(target.getId());
         assertThat(target.getGloss()).isEqualTo("Dictionary wording");
-        verify(tezaursSenses, never()).save(any());
     }
 
     @Test
@@ -375,7 +372,7 @@ class SenseServiceTest {
         assertThat(example.getSense()).isNull();
         assertThat(example.isApproved()).isFalse();
         verify(senses).delete(sense);
-        verify(examples, never()).delete(any());
+        verifyNoInteractions(examples);
     }
 
     @Test

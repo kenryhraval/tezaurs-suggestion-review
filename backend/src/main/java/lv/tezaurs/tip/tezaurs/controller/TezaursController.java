@@ -17,26 +17,26 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/tezaurs")
 @RequiredArgsConstructor
 public class TezaursController {
-    private final TezaursService service;
-    private final TezaursEntrySearchService searchService;
+    private final TezaursService tezaursService;
+    private final TezaursEntrySearchService tezaursEntrySearchService;
 
     @GetMapping("/form-options")
     TezaursFormOptionsResponse formOptions() {
-        return service.formOptions();
+        return tezaursService.formOptions();
     }
 
     @GetMapping("/entries")
     List<TezaursEntryCandidateResponse> searchEntries(@RequestParam String query) {
-        return searchService.findMatches(query);
+        return tezaursEntrySearchService.findMatches(query);
     }
 
     @GetMapping("/entries/{entryId}")
     TezaursEntryCandidateResponse entry(@PathVariable Integer entryId) {
-        return service.findEntry(entryId);
+        return tezaursService.findEntry(entryId);
     }
 
     @GetMapping("/entries/{entryId}/senses")
     List<TezaursSenseResponse> senses(@PathVariable Integer entryId) {
-        return service.findSenses(entryId);
+        return tezaursService.findSenses(entryId);
     }
 }

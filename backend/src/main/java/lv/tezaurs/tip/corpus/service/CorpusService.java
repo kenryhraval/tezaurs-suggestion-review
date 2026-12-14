@@ -46,12 +46,12 @@ public class CorpusService {
     private static final String CASE_INSENSITIVE_PREFIX = "(?i)";
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final JsonMapper json = JsonMapper.builder().build();
-    private final ReviewEditService reviewEdits;
+    private final ReviewEditService reviewEditService;
     private final ExampleService exampleService;
 
     @Transactional
     public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
-        reviewEdits.lockReviewForExampleEdit(reviewId, authorization);
+        reviewEditService.lockReviewForExampleEdit(reviewId, authorization);
 
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
         Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());

@@ -14,8 +14,7 @@ import lv.tezaurs.tip.entry.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.repository.LexemeRepository;
 import lv.tezaurs.tip.review.service.ReviewEditService;
-import lv.tezaurs.tip.tezaurs.repository.TezaursLexemeRoleRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursParadigmRepository;
+import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -25,15 +24,14 @@ import org.springframework.transaction.annotation.Transactional;
 public class LexemeService {
     private final EntryRepository entryRepository;
     private final LexemeRepository lexemeRepository;
-    private final TezaursLexemeRoleRepository lexemeRoleRepository;
-    private final TezaursParadigmRepository paradigmRepository;
-    private final TezaursFlagService flagService;
-    private final ReviewEditService reviewEdits;
+    private final TezaursService tezaursService;
+    private final TezaursFlagService tezaursFlagService;
+    private final ReviewEditService reviewEditService;
 
     @Transactional
     public EntryResponse.LexemeResponse create(UUID reviewId, SaveLexemeRequest request, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        reviewEdits.requireCanEditEntry(review, authorization);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        reviewEditService.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
 
         validate(request);
@@ -58,8 +56,8 @@ public class LexemeService {
     @Transactional
     public EntryResponse.LexemeResponse update(
             UUID reviewId, UUID lexemeId, SaveLexemeRequest request, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        reviewEdits.requireCanEditEntry(review, authorization);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        reviewEditService.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
         Lexeme lexeme = requireLexeme(entry.getId(), lexemeId);
 
@@ -82,8 +80,8 @@ public class LexemeService {
 
     @Transactional
     public void delete(UUID reviewId, UUID lexemeId, String authorization) {
-        Review review = reviewEdits.lockRequiredReview(reviewId);
-        reviewEdits.requireCanEditEntry(review, authorization);
+        Review review = reviewEditService.lockRequiredReview(reviewId);
+        reviewEditService.requireCanEditEntry(review, authorization);
         Entry entry = requireEntry(review);
         Lexeme lexeme = requireLexeme(entry.getId(), lexemeId);
 
@@ -106,14 +104,14 @@ public class LexemeService {
 
     private void validate(SaveLexemeRequest request) {
         validateReferences(request);
-        flagService.validate("L", request.flags());
+        tezaursFlagService.validate("L", request.flags());
     }
 
     private void validateReferences(SaveLexemeRequest request) {
-        if (!lexemeRoleRepository.existsById(request.roleId())) {
+        if (!tezaursService.lexemeRoleExists(request.roleId())) {
             throw new ConflictException("Izvēlētā leksēmas loma šķirklī nav pieejama.");
         }
-        if (request.paradigmId() != null && !paradigmRepository.existsById(request.paradigmId())) {
+        if (request.paradigmId() != null && !tezaursService.paradigmExists(request.paradigmId())) {
             throw new ConflictException("Izvēlētā locīšanas paradigma nav pieejama.");
         }
     }

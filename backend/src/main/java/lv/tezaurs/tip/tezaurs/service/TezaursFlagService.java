@@ -17,14 +17,14 @@ import org.springframework.stereotype.Service;
 @Service
 @RequiredArgsConstructor
 public class TezaursFlagService {
-    private final TezaursGrammarFlagRepository repository;
+    private final TezaursGrammarFlagRepository tezaursGrammarFlagRepository;
 
     public void validate(String scope, Map<String, Object> flags) {
         if (flags.isEmpty()) {
             return;
         }
 
-        Map<String, TezaursGrammarFlag> definitions = repository
+        Map<String, TezaursGrammarFlag> definitions = tezaursGrammarFlagRepository
                 .findAllByDeprecatedFalseOrderByOrderNoAscNameAsc().stream()
                 .collect(Collectors.toMap(TezaursGrammarFlag::getName, Function.identity()));
 

@@ -31,13 +31,13 @@ import org.springframework.web.bind.annotation.RestController;
 @RequestMapping("/api/reviews/{reviewId}/senses")
 @RequiredArgsConstructor
 public class SenseController {
-    private final SenseService service;
+    private final SenseService senseService;
     private final ExampleService exampleService;
     private final ReviewService reviewService;
 
     @GetMapping
     List<SenseResponse> findAll(@PathVariable UUID reviewId) {
-        return service.findAllForReview(reviewId);
+        return senseService.findAllForReview(reviewId);
     }
 
     @GetMapping("/examples/stats")
@@ -58,7 +58,7 @@ public class SenseController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.create(reviewId, request, authorization);
+        return senseService.create(reviewId, request, authorization);
     }
 
     @PutMapping("/{senseId}")
@@ -67,7 +67,7 @@ public class SenseController {
             @PathVariable UUID senseId,
             @Valid @RequestBody SaveSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.update(reviewId, senseId, request, authorization);
+        return senseService.update(reviewId, senseId, request, authorization);
     }
 
     @PostMapping("/{senseId}/merge")
@@ -76,7 +76,7 @@ public class SenseController {
             @PathVariable UUID senseId,
             @Valid @RequestBody MergeSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.merge(reviewId, senseId, request.targetSenseId(), authorization);
+        return senseService.merge(reviewId, senseId, request.targetSenseId(), authorization);
     }
 
     @PostMapping("/{senseId}/move")
@@ -85,7 +85,7 @@ public class SenseController {
             @PathVariable UUID senseId,
             @Valid @RequestBody MoveSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.move(reviewId, senseId, request.adjacentSenseId(), authorization);
+        return senseService.move(reviewId, senseId, request.adjacentSenseId(), authorization);
     }
 
     @PostMapping("/{senseId}/detach")
@@ -101,7 +101,7 @@ public class SenseController {
             @PathVariable UUID reviewId,
             @PathVariable UUID senseId,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return service.delete(reviewId, senseId, authorization);
+        return senseService.delete(reviewId, senseId, authorization);
     }
 
 }

@@ -19,22 +19,22 @@ import org.springframework.transaction.annotation.Transactional;
 public class TezaursEntrySearchService {
     private static final int MAX_ADDITIONAL_RESULTS = 5;
 
-    private final TezaursEntryRepository entryRepository;
-    private final TezaursSenseRepository senseRepository;
+    private final TezaursEntryRepository tezaursEntryRepository;
+    private final TezaursSenseRepository tezaursSenseRepository;
 
     @Transactional(readOnly = true)
     public List<TezaursEntryCandidateResponse> findMatches(String term) {
         String normalizedTerm = normalize(term);
         if (normalizedTerm.isBlank()) return List.of();
 
-        var exactMatches = entryRepository.findExactMatches(normalizedTerm);
+        var exactMatches = tezaursEntryRepository.findExactMatches(normalizedTerm);
         var entries = new ArrayList<>(exactMatches);
         var entryIds = new HashSet<Integer>();
         exactMatches.forEach(entry -> entryIds.add(entry.getId()));
 
         // Allow room for exact matches that may also appear in the substring results.
         int searchLimit = exactMatches.size() + MAX_ADDITIONAL_RESULTS;
-        var containingMatches = entryRepository.findContaining(
+        var containingMatches = tezaursEntryRepository.findContaining(
                 normalizedTerm, PageRequest.of(0, searchLimit));
         int additionalCount = 0;
         for (var entry : containingMatches) {
@@ -46,7 +46,7 @@ public class TezaursEntrySearchService {
         }
         if (entries.isEmpty()) return List.of();
 
-        var senses = senseRepository.findOrderedByEntryIdIn(
+        var senses = tezaursSenseRepository.findOrderedByEntryIdIn(
                 entries.stream().map(TezaursEntry::getId).toList());
 
         return entries.stream().map(entry -> new TezaursEntryCandidateResponse(

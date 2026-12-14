@@ -24,8 +24,7 @@ import lv.tezaurs.tip.entry.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.entry.repository.LexemeRepository;
 import lv.tezaurs.tip.review.service.ReviewEditService;
-import lv.tezaurs.tip.tezaurs.repository.TezaursLexemeRoleRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursParadigmRepository;
+import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
@@ -42,16 +41,13 @@ class LexemeServiceTest {
         entryRepository = mock(EntryRepository.class, withSettings().mockMaker(MockMakers.PROXY));
         lexemeRepository = mock(LexemeRepository.class, withSettings().mockMaker(MockMakers.PROXY));
         reviewRepository = mock(ReviewRepository.class, withSettings().mockMaker(MockMakers.PROXY));
-        TezaursLexemeRoleRepository roleRepository = mock(
-                TezaursLexemeRoleRepository.class, withSettings().mockMaker(MockMakers.PROXY));
-        TezaursParadigmRepository paradigmRepository = mock(
-                TezaursParadigmRepository.class, withSettings().mockMaker(MockMakers.PROXY));
+        TezaursService tezaurs = mock(TezaursService.class);
         TezaursFlagService flagService = mock(TezaursFlagService.class);
         service = new LexemeService(entryRepository, lexemeRepository,
-                roleRepository, paradigmRepository, flagService, new ReviewEditService(reviewRepository, new CurrentUserService()));
+                tezaurs, flagService, new ReviewEditService(reviewRepository, new CurrentUserService()));
 
-        when(roleRepository.existsById(1)).thenReturn(true);
-        when(paradigmRepository.existsById(10)).thenReturn(true);
+        when(tezaurs.lexemeRoleExists(1)).thenReturn(true);
+        when(tezaurs.paradigmExists(10)).thenReturn(true);
         when(lexemeRepository.save(any(Lexeme.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
     }
