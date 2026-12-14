@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.auth.service.CurrentUserService;
+import lv.tezaurs.tip.user.service.CurrentUserService;
 import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
 import lv.tezaurs.tip.review.dto.ReviewListItemResponse;
 import lv.tezaurs.tip.review.dto.ReviewPageResponse;

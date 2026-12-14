@@ -1,8 +1,8 @@
-package lv.tezaurs.tip.auth.controller;
+package lv.tezaurs.tip.user.controller;
 
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.auth.dto.CurrentUserResponse;
-import lv.tezaurs.tip.auth.service.CurrentUserService;
+import lv.tezaurs.tip.user.dto.CurrentUserResponse;
+import lv.tezaurs.tip.user.service.CurrentUserService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;

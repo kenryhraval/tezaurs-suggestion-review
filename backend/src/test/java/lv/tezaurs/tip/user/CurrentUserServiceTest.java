@@ -1,4 +1,4 @@
-package lv.tezaurs.tip.auth.service;
+package lv.tezaurs.tip.user.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;

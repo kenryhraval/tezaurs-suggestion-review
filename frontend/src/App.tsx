@@ -1,7 +1,7 @@
 import './App.css'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { loadCurrentUser } from './auth/currentUserLoader'
+import { loadCurrentUser } from './user/currentUserLoader'
 import { ReviewLoading } from './components/review/ReviewLoading'
 import { ReviewErrorPage } from './pages/ReviewErrorPage'
 import { ReviewPage } from './pages/ReviewPage'

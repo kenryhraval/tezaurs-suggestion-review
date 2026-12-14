@@ -12,7 +12,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.auth.service.CurrentUserService;
+import lv.tezaurs.tip.user.service.CurrentUserService;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.corpus.dto.Corpus;

@@ -16,7 +16,7 @@ import lv.tezaurs.tip.example.dto.SavedExamplePage;
 import lv.tezaurs.tip.example.dto.SavedExampleSourceCount;
 import lv.tezaurs.tip.example.dto.UpdateExampleRequest;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
-import lv.tezaurs.tip.example.dto.SelectCorpusExamplesRequest;
+import lv.tezaurs.tip.corpus.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.service.ExampleService;
 import org.springframework.http.HttpHeaders;

@@ -1,4 +1,4 @@
-package lv.tezaurs.tip.auth.service;
+package lv.tezaurs.tip.user.service;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;

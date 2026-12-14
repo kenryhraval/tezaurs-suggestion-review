@@ -1,11 +1,11 @@
-package lv.tezaurs.tip.auth.controller;
+package lv.tezaurs.tip.user.controller;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
 import java.util.Optional;
-import lv.tezaurs.tip.auth.service.CurrentUserService;
+import lv.tezaurs.tip.user.service.CurrentUserService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.http.HttpStatus;

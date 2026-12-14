@@ -26,7 +26,7 @@ import lv.tezaurs.tip.corpus.dto.Corpus;
 import lv.tezaurs.tip.corpus.dto.CorpusMatchCount;
 import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
-import lv.tezaurs.tip.example.dto.SelectCorpusExamplesRequest;
+import lv.tezaurs.tip.corpus.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.review.service.ReviewEditService;

@@ -1,10 +1,9 @@
-package lv.tezaurs.tip.example.dto;
+package lv.tezaurs.tip.corpus.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;
 import jakarta.validation.constraints.Positive;
 import jakarta.validation.constraints.Size;
-import lv.tezaurs.tip.corpus.dto.Corpus;
 
 public record SelectCorpusExamplesRequest(
         @NotNull Corpus corpus,
