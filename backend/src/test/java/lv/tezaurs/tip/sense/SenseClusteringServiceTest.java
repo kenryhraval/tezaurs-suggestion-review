@@ -23,7 +23,7 @@ import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.ClusterSensesRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
@@ -47,7 +47,7 @@ class SenseClusteringServiceTest {
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
     private final SenseClusteringService service =
             new SenseClusteringService(examples, commercialModel, tezaursModel, senseRepository, senses,
-                    new ReviewEditService(reviews, currentUserService));
+                    new ReviewAccessService(reviews, currentUserService));
 
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
     private final Sense existingSense = new Sense(UUID.randomUUID(), review.getId(), "Esošā nozīme", 7, 1);

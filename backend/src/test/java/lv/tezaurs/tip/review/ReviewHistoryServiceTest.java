@@ -25,8 +25,8 @@ import org.springframework.data.domain.SliceImpl;
 
 class ReviewHistoryServiceTest {
     private final ReviewHistoryRepository repository = mock(ReviewHistoryRepository.class);
-    private final ReviewEditService reviewEdits = mock(ReviewEditService.class);
-    private final ReviewHistoryService service = new ReviewHistoryService(repository, reviewEdits);
+    private final ReviewAccessService reviewAccessService = mock(ReviewAccessService.class);
+    private final ReviewHistoryService service = new ReviewHistoryService(repository, reviewAccessService);
     private final Review review = new Review("term", ReviewStatus.NEW, "review01");
     private final IncubatorSuggestion suggestion = new IncubatorSuggestion(42, "term", "definition");
 

@@ -1,4 +1,4 @@
-package lv.tezaurs.tip.entry.entity;
+package lv.tezaurs.tip.lexeme.entity;
 
 import jakarta.persistence.Column;
 import jakarta.persistence.Entity;

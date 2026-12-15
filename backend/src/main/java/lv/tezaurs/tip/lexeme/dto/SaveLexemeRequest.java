@@ -1,4 +1,4 @@
-package lv.tezaurs.tip.entry.dto;
+package lv.tezaurs.tip.lexeme.dto;
 
 import jakarta.validation.constraints.NotBlank;
 import jakarta.validation.constraints.NotNull;

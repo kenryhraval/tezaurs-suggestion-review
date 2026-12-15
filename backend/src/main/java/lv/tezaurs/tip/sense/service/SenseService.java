@@ -16,7 +16,7 @@ import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
@@ -43,11 +43,11 @@ public class SenseService {
     private final TezaursService tezaursService;
     private final TezaursFlagService tezaursFlagService;
     private final ExampleService exampleService;
-    private final ReviewEditService reviewEditService;
+    private final ReviewAccessService reviewAccessService;
 
     @Transactional(readOnly = true)
     public List<SenseResponse> findAllForReview(UUID reviewId) {
-        reviewEditService.getRequiredReview(reviewId);
+        reviewAccessService.getRequiredReview(reviewId);
         return toResponses(findSenses(reviewId));
     }
 
@@ -182,7 +182,7 @@ public class SenseService {
     @Transactional
     public List<SenseResponse> move(UUID reviewId, UUID senseId, UUID adjacentSenseId, String authorization) {
         Review review = lockReviewForSenseEdit(reviewId, authorization);
-        reviewEditService.requireCanReorderSenses(review, authorization);
+        reviewAccessService.requireCanReorderSenses(review, authorization);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         Sense adjacent = requireSense(adjacentSenseId, senses);
@@ -214,7 +214,7 @@ public class SenseService {
             tezaursFlagService.validate("S", request.flags());
         }
         if (approved) {
-            reviewEditService.requireCanApproveSense(review, authorization);
+            reviewAccessService.requireCanApproveSense(review, authorization);
         }
         if (!approved && senses.stream().anyMatch(child -> child.isApprovedDraft()
                 && sense.getId().equals(child.getParentSenseId()))) {
@@ -401,8 +401,8 @@ public class SenseService {
     }
 
     private Review lockReviewForSenseEdit(UUID reviewId, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
-        reviewEditService.requireCanEditSenses(review, authorization);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
+        reviewAccessService.requireCanEditSenses(review, authorization);
         return review;
     }
 }

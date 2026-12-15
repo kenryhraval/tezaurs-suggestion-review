@@ -1,11 +1,11 @@
-package lv.tezaurs.tip.entry.controller;
+package lv.tezaurs.tip.lexeme.controller;
 
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.entry.dto.EntryResponse.LexemeResponse;
-import lv.tezaurs.tip.entry.dto.SaveLexemeRequest;
-import lv.tezaurs.tip.entry.service.LexemeService;
+import lv.tezaurs.tip.lexeme.dto.LexemeResponse;
+import lv.tezaurs.tip.lexeme.dto.SaveLexemeRequest;
+import lv.tezaurs.tip.lexeme.service.LexemeService;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.web.bind.annotation.DeleteMapping;

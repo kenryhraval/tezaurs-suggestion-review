@@ -1,8 +1,5 @@
 package lv.tezaurs.tip.review.service;
 
-import java.util.Arrays;
-import java.util.List;
-import java.util.Set;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.user.service.CurrentUserService;
@@ -19,7 +16,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
-public class ReviewEditService {
+public class ReviewAccessService {
     private final ReviewRepository reviewRepository;
     private final CurrentUserService currentUserService;
 
@@ -97,23 +94,8 @@ public class ReviewEditService {
         requireCanEditSenseDraft(review, authorization, "Pirms nozīmju kārtošanas apstipriniet vārda lietojumu.");
     }
 
-    public List<ReviewStatus> availableStatusActions(Review review, String username) {
-        if (username == null) {
-            return List.of();
-        }
-
-        ReviewStatus status = review.getStatus();
-        if (status == ReviewStatus.IN_PROGRESS && review.getAssignee() == null) {
-            return List.of(ReviewStatus.IN_PROGRESS);
-        }
-
-        return Arrays.stream(ReviewStatus.values())
-                .filter(nextStatus -> canTransitionStatus(status, nextStatus) && canChangeStatus(review, nextStatus, username))
-                .toList();
-    }
-
     public void requireCanEditStatus(Review review, ReviewStatus nextStatus, String username) {
-        if (!canChangeStatus(review, nextStatus, username)) {
+        if (!canChangeStatus(review, username)) {
             throw new ConflictException(nextStatus == ReviewStatus.IN_PROGRESS
                     ? "Perēklis jau ir paņemts apstrādē."
                     : "Šo darbību var veikt tikai atbildīgais redaktors.");
@@ -135,26 +117,8 @@ public class ReviewEditService {
         return review;
     }
 
-    boolean canTransitionStatus(ReviewStatus current, ReviewStatus target) {
-        return transitions(current).contains(target);
-    }
-
-    private Set<ReviewStatus> transitions(ReviewStatus current) {
-        return switch (current) {
-            case NEW -> Set.of(ReviewStatus.READY_FOR_REVIEW, ReviewStatus.IN_PROGRESS, ReviewStatus.GARBAGE);
-            case READY_FOR_REVIEW -> Set.of(ReviewStatus.IN_PROGRESS, ReviewStatus.GARBAGE);
-            case IN_PROGRESS -> Set.of(ReviewStatus.INVENTED, ReviewStatus.ALREADY_EXISTS, ReviewStatus.INSUFFICIENT_DATA,
-                    ReviewStatus.NEEDS_EXPERT, ReviewStatus.COMPLETED, ReviewStatus.READY_FOR_REVIEW, ReviewStatus.GARBAGE);
-            case INVENTED, INSUFFICIENT_DATA, NEEDS_EXPERT, ALREADY_EXISTS -> Set.of(ReviewStatus.IN_PROGRESS);
-            case GARBAGE -> Set.of(ReviewStatus.READY_FOR_REVIEW);
-            case COMPLETED -> Set.of();
-        };
-    }
-
-    private boolean canChangeStatus(Review review, ReviewStatus nextStatus, String username) {
-        return review.getStatus() != ReviewStatus.IN_PROGRESS
-                || isAssignee(review, username)
-                || (nextStatus == ReviewStatus.IN_PROGRESS && review.getAssignee() == null);
+    boolean canChangeStatus(Review review, String username) {
+        return review.getStatus() != ReviewStatus.IN_PROGRESS || isAssignee(review, username);
     }
 
     public void requireEditLockAllowsChanges(Review review, String username) {

@@ -23,7 +23,7 @@ import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.sense.service.SenseLookupService;
@@ -36,7 +36,7 @@ class ExampleServiceTest {
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
     private final ExampleService service = new ExampleService(exampleRepository, new SenseLookupService(senseRepository),
-            new ReviewEditService(reviews, currentUserService), currentUserService);
+            new ReviewAccessService(reviews, currentUserService), currentUserService);
     private Review review;
 
     @BeforeEach

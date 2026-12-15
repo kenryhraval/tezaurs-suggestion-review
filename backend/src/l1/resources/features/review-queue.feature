@@ -1,19 +1,20 @@
 Feature: Review queue
 
-  Scenario Outline: An imported suggestion is queued as a new review
+  Scenario Outline: Imported suggestions enter the review queue
     Given the table "incubator.suggestions" contains:
-      | id             | lemma   | gloss   |
-      | <suggestionId> | <lemma> | <gloss> |
+      | id             | lemma   | gloss   | status         |
+      | <suggestionId> | <lemma> | <gloss> | <legacyStatus> |
     When the scheduled import has run
-    Then GET "/api/reviews?status=NEW" returns 200
+    Then GET "/api/reviews?status=<reviewStatus>" returns 200
     And the response contains:
       """
-      {"items": [{"reviewedTerm": "<lemma>", "status": "NEW", "sourceCount": 1}]}
+      {"items": [{"reviewedTerm": "<lemma>", "status": "<reviewStatus>", "sourceCount": 1}]}
       """
 
     Examples:
-      | suggestionId | lemma     | gloss        |
-      | 1            | jaunvārds | Jauns vārds. |
+      | suggestionId | lemma     | gloss        | legacyStatus | reviewStatus     |
+      | 1            | jaunvārds | Jauns vārds. | 0            | NEW              |
+      | 1            | jaunvārds | Jauns vārds. | 4            | READY_FOR_REVIEW |
 
   Scenario Outline: Editors find a review by a word from its suggested definition
     Given the table "incubator.suggestions" contains:
@@ -36,8 +37,8 @@ Feature: Review queue
       """
 
     Examples:
-      | reviewId                               | otherReviewId                          | suggestionId | otherSuggestionId | publicId | otherPublicId | lemma | otherLemma | gloss          | otherGloss    | query  |
-      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000002 | 1            | 2                 | review001  | review002       | alfa  | beta       | Pirmais burts. | Otrais burts. | otrais |
+      | reviewId                             | otherReviewId                        | suggestionId | otherSuggestionId | publicId  | otherPublicId | lemma | otherLemma | gloss          | otherGloss    | query  |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000002 | 1            | 2                 | review001 | review002     | alfa  | beta       | Pirmais burts. | Otrais burts. | otrais |
 
   Scenario Outline: Editors see only the reviews in the chosen status
     Given the table "incubator.suggestions" contains:
@@ -45,7 +46,7 @@ Feature: Review queue
       | <suggestionId>      | <lemma>      | -     |
       | <otherSuggestionId> | <otherLemma> | -     |
     And the table "review.reviews" contains:
-      | id            | public_id       | reviewed_term | status      | type    |
+      | id              | public_id       | reviewed_term | status      | type    |
       | <reviewId>      | <publicId>      | <lemma>       | NEW         | UNKNOWN |
       | <otherReviewId> | <otherPublicId> | <otherLemma>  | IN_PROGRESS | UNKNOWN |
     And the table "review.review_suggestions" contains:
@@ -60,8 +61,8 @@ Feature: Review queue
       """
 
     Examples:
-      | reviewId                               | otherReviewId                          | suggestionId | otherSuggestionId | publicId | otherPublicId | lemma | otherLemma |
-      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000002 | 1            | 2                 | review001  | review002       | alfa  | beta       |
+      | reviewId                             | otherReviewId                        | suggestionId | otherSuggestionId | publicId  | otherPublicId | lemma | otherLemma |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000002 | 1            | 2                 | review001 | review002     | alfa  | beta       |
 
   Scenario: A shared review link survives a title change
     Given the table "incubator.suggestions" contains:
@@ -69,9 +70,9 @@ Feature: Review queue
       | 1  | vārds | Skaidrojums |
     And the table "review.reviews" contains:
       | id                                   | public_id | reviewed_term | status      | type    |
-      | 00000000-0000-0000-0000-000000000001 | review001   | vārds         | IN_PROGRESS | UNKNOWN |
+      | 00000000-0000-0000-0000-000000000001 | review001 | vārds         | IN_PROGRESS | UNKNOWN |
     And the table "review.review_suggestions" contains:
-      | source_suggestion_id | review_id                              |
+      | source_suggestion_id | review_id                            |
       | 1                    | 00000000-0000-0000-0000-000000000001 |
     When I POST "/api/reviews/00000000-0000-0000-0000-000000000001/term-correction" with:
       """

@@ -53,7 +53,8 @@ public class SuggestionService {
             case 1 -> ReviewStatus.READY_FOR_REVIEW;
             case 2 -> ReviewStatus.GARBAGE;
             case 3 -> ReviewStatus.COMPLETED;
-            case 4 -> ReviewStatus.IN_PROGRESS;
+            // Legacy Apstrādē does not carry an assignee into TIPS, so it returns to the queue.
+            case 4 -> ReviewStatus.READY_FOR_REVIEW;
             case 5 -> ReviewStatus.INVENTED;
             case 6 -> ReviewStatus.ALREADY_EXISTS;
             case 7 -> ReviewStatus.INSUFFICIENT_DATA;

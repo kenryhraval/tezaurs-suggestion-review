@@ -20,7 +20,7 @@ import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.dto.ClusterSensesRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -41,14 +41,14 @@ public class SenseClusteringService {
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
     private final SenseService senseService;
-    private final ReviewEditService reviewEditService;
+    private final ReviewAccessService reviewAccessService;
 
     private record ModelExample(UUID exampleId, String formattedCitation) {
     }
 
     @Transactional
     public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String authorization) {
-        Review review = reviewEditService.lockReviewForSenseModel(reviewId, authorization);
+        Review review = reviewAccessService.lockReviewForSenseModel(reviewId, authorization);
         boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
 
         List<Example> savedExamples = exampleService.findForReview(reviewId);

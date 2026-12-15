@@ -20,7 +20,7 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewSuggestion;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
@@ -44,7 +44,7 @@ class SenseServiceTest {
     private final TezaursFlagService flags = mock(TezaursFlagService.class);
     private final ExampleService examples = mock(ExampleService.class);
     private final SenseService service = new SenseService(senses, tezaursSenses, flags, examples,
-            new ReviewEditService(reviews, new CurrentUserService()));
+            new ReviewAccessService(reviews, new CurrentUserService()));
     private final List<Sense> saved = new ArrayList<>();
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
 

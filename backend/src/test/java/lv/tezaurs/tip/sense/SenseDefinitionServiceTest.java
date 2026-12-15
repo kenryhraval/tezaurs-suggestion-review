@@ -26,7 +26,7 @@ import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.entity.Sense;
@@ -43,7 +43,7 @@ class SenseDefinitionServiceTest {
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
     private final SenseDefinitionService definitions = new SenseDefinitionService(examples, model, tezaursModel, senseRepository,
-                    new ReviewEditService(reviews, currentUserService));
+                    new ReviewAccessService(reviews, currentUserService));
     private final Review review = new Review("vārds", ReviewStatus.NEW, "review01");
     private final Sense target = createSense("Jauna nozīme", null);
     private final Sense other = createSense("Cita nozīme", null);

@@ -1,4 +1,4 @@
-package lv.tezaurs.tip.entry.service;
+package lv.tezaurs.tip.lexeme.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -18,12 +18,13 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.entry.dto.SaveLexemeRequest;
+import lv.tezaurs.tip.lexeme.dto.SaveLexemeRequest;
 import lv.tezaurs.tip.entry.entity.Entry;
-import lv.tezaurs.tip.entry.entity.Lexeme;
+import lv.tezaurs.tip.lexeme.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
-import lv.tezaurs.tip.entry.repository.LexemeRepository;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.entry.service.EntryLookupService;
+import lv.tezaurs.tip.lexeme.repository.LexemeRepository;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.junit.jupiter.api.BeforeEach;
@@ -43,8 +44,8 @@ class LexemeServiceTest {
         reviewRepository = mock(ReviewRepository.class, withSettings().mockMaker(MockMakers.PROXY));
         TezaursService tezaurs = mock(TezaursService.class);
         TezaursFlagService flagService = mock(TezaursFlagService.class);
-        service = new LexemeService(entryRepository, lexemeRepository,
-                tezaurs, flagService, new ReviewEditService(reviewRepository, new CurrentUserService()));
+        service = new LexemeService(new EntryLookupService(entryRepository), lexemeRepository,
+                tezaurs, flagService, new ReviewAccessService(reviewRepository, new CurrentUserService()));
 
         when(tezaurs.lexemeRoleExists(1)).thenReturn(true);
         when(tezaurs.paradigmExists(10)).thenReturn(true);

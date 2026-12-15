@@ -9,10 +9,10 @@ import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.dto.EntryResponse;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
 import lv.tezaurs.tip.entry.entity.Entry;
-import lv.tezaurs.tip.entry.entity.Lexeme;
+import lv.tezaurs.tip.lexeme.dto.LexemeResponse;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
-import lv.tezaurs.tip.entry.repository.LexemeRepository;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.lexeme.service.LexemeService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.springframework.stereotype.Service;
@@ -23,18 +23,18 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class EntryService {
     private final EntryRepository entryRepository;
-    private final LexemeRepository lexemeRepository;
+    private final LexemeService lexemeService;
     private final TezaursService tezaursService;
     private final TezaursFlagService tezaursFlagService;
-    private final ReviewEditService reviewEditService;
+    private final ReviewAccessService reviewAccessService;
 
     @Transactional(readOnly = true)
     public Optional<EntryResponse> find(UUID reviewId) {
-        reviewEditService.getRequiredReview(reviewId);
+        reviewAccessService.getRequiredReview(reviewId);
 
         return entryRepository.findByReviewId(reviewId)
                 .map(entry -> EntryResponse.from(entry,
-                        lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId())));
+                        lexemeService.listByEntry(entry.getId())));
     }
 
     @Transactional(readOnly = true)
@@ -45,25 +45,18 @@ public class EntryService {
             return false;
         }
 
-        Entry entry = savedEntry.get();
-        List<Lexeme> lexemes = lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId());
-        long primaryLexemeCount = lexemes.stream()
-                .filter(Lexeme::isPrimary)
-                .count();
-
-        return primaryLexemeCount == 1;
+        return lexemeService.hasOnePrimaryLexeme(savedEntry.get().getId());
     }
 
     @Transactional
     public EntryResponse create(UUID reviewId, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
-        reviewEditService.requireCanEditEntry(review, authorization);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
+        reviewAccessService.requireCanEditEntry(review, authorization);
         Optional<Entry> existing = entryRepository.findByReviewId(reviewId);
 
         if (existing.isPresent()) {
             Entry entry = existing.get();
-            List<Lexeme> lexemes = lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId());
-            return EntryResponse.from(entry, lexemes);
+            return EntryResponse.from(entry, lexemeService.listByEntry(entry.getId()));
         }
 
         String heading = review.getReviewedTerm().trim();
@@ -71,16 +64,14 @@ public class EntryService {
         Entry entry = new Entry(reviewId, heading, homonymNo);
         Entry savedEntry = entryRepository.save(entry);
 
-        Lexeme primaryLexeme = new Lexeme(savedEntry.getId(), heading);
-        Lexeme savedLexeme = lexemeRepository.save(primaryLexeme);
-
-        return EntryResponse.from(savedEntry, List.of(savedLexeme));
+        LexemeResponse primaryLexeme = lexemeService.createInitialPrimaryLexeme(savedEntry.getId(), heading);
+        return EntryResponse.from(savedEntry, List.of(primaryLexeme));
     }
 
     @Transactional
     public EntryResponse update(UUID reviewId, SaveEntryRequest request, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
-        reviewEditService.requireCanEditEntry(review, authorization);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
+        reviewAccessService.requireCanEditEntry(review, authorization);
         Entry entry = entryRepository.findByReviewId(reviewId)
                 .orElseThrow(() -> new NotFoundException("Šķirkļa melnraksts netika atrasts."));
 
@@ -88,10 +79,7 @@ public class EntryService {
 
         updateEntry(entry, request, entry.getHomonymNo());
 
-        List<Lexeme> lexemes = lexemeRepository
-                .findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId());
-
-        return EntryResponse.from(entry, lexemes);
+        return EntryResponse.from(entry, lexemeService.listByEntry(entry.getId()));
     }
 
     private void updateEntry(Entry entry, SaveEntryRequest request, int homonymNo) {
@@ -118,7 +106,7 @@ public class EntryService {
         return Math.max(tezaursMaximum, draftMaximum) + 1;
     }
 
-    static String clean(String value) {
+    private static String clean(String value) {
         if (value == null || value.isBlank()) {
             return null;
         }

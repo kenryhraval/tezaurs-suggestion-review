@@ -54,7 +54,8 @@ public class ReviewService {
     private final SenseService senseService;
     private final ExampleService exampleService;
     private final SecureRandom random = new SecureRandom();
-    private final ReviewEditService reviewEditService;
+    private final ReviewAccessService reviewAccessService;
+    private final ReviewWorkflowService reviewWorkflowService;
     private final CurrentUserService currentUserService;
 
     @Transactional(propagation = Propagation.MANDATORY)
@@ -106,7 +107,7 @@ public class ReviewService {
 
     @Transactional(readOnly = true)
     public ReviewResponse findById(UUID reviewId, String authorization) {
-        return toResponse(reviewEditService.getRequiredReview(reviewId), currentUserService.usernameFrom(authorization).orElse(null));
+        return toResponse(reviewAccessService.getRequiredReview(reviewId), currentUserService.usernameFrom(authorization).orElse(null));
     }
 
     @Transactional(readOnly = true)
@@ -119,10 +120,10 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse changeStatus(UUID reviewId, UpdateStatusRequest request, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
         ReviewStatus nextStatus = request.status();
         String username = currentUserService.requireUsername(authorization);
-        reviewEditService.requireCanEditStatus(review, nextStatus, username);
+        reviewAccessService.requireCanEditStatus(review, nextStatus, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
         boolean releasing = review.getStatus() == ReviewStatus.IN_PROGRESS && nextStatus == ReviewStatus.READY_FOR_REVIEW;
@@ -143,9 +144,9 @@ public class ReviewService {
     // Homonyms: moves a new sense and its examples to a new review with the same term.
     @Transactional
     public List<SenseResponse> moveSenseToNewReview(UUID reviewId, UUID senseId, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
         String username = currentUserService.requireUsername(authorization);
-        reviewEditService.requireCanDetachSense(review, authorization);
+        reviewAccessService.requireCanDetachSense(review, authorization);
 
         Review newReview = createReview(review.getReviewedTerm(), ReviewStatus.READY_FOR_REVIEW);
         newReview.setType(review.getType());
@@ -161,9 +162,9 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse changeLock(UUID reviewId, boolean locked, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
         String username = currentUserService.requireUsername(authorization);
-        reviewEditService.requireActiveAssignee(review, username);
+        reviewAccessService.requireActiveAssignee(review, username);
 
         review.setEditingLocked(locked);
 
@@ -181,7 +182,7 @@ public class ReviewService {
                         PageRequest.of(page, 10))
                 .stream()
                 .map(review -> DuplicateReviewCandidateResponse.from(
-                        review, reviewEditService.canBeMergeSource(review.getStatus())))
+                        review, reviewAccessService.canBeMergeSource(review.getStatus())))
                 .toList();
     }
 
@@ -191,12 +192,12 @@ public class ReviewService {
             throw new ConflictException("Perēkli nevar apvienot ar sevi.");
         }
 
-        Review targetReview = reviewEditService.lockRequiredReview(targetReviewId);
+        Review targetReview = reviewAccessService.lockRequiredReview(targetReviewId);
         String username = currentUserService.requireUsername(authorization);
-        reviewEditService.requireCanMergeIntoReview(targetReview, username);
+        reviewAccessService.requireCanMergeIntoReview(targetReview, username);
         List<Review> sources = sourceReviewIds.stream().distinct().sorted()
                 .map(sourceId -> lockEditableReview(sourceId, username)).toList();
-        if (sources.stream().anyMatch(source -> !reviewEditService.canBeMergeSource(source.getStatus()))) {
+        if (sources.stream().anyMatch(source -> !reviewAccessService.canBeMergeSource(source.getStatus()))) {
             throw new ConflictException("Var pievienot tikai perēkļus stāvoklī “Jauns”, “Skatāms” vai “Atkritums”.");
         }
 
@@ -219,9 +220,9 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse moveSuggestionToNewReview(UUID reviewId, Integer suggestionId, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
         String username = currentUserService.requireUsername(authorization);
-        reviewEditService.requireCanDetachSuggestion(review, username);
+        reviewAccessService.requireCanDetachSuggestion(review, username);
         ReviewSuggestion link = review.getSuggestions().stream()
                 .filter(item -> item.getSourceSuggestion().getId().equals(suggestionId))
                 .findFirst()
@@ -242,7 +243,7 @@ public class ReviewService {
     public ReviewResponse updateTitle(UUID reviewId, UpdateReviewTitleRequest request, String authorization) {
         String username = currentUserService.requireUsername(authorization);
         Review review = lockEditableReview(reviewId, username);
-        reviewEditService.requireInProgress(review);
+        reviewAccessService.requireInProgress(review);
 
         String previousTitle = review.getReviewedTerm();
         review.setReviewedTerm(request.reviewedTerm().trim());
@@ -253,9 +254,9 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse changeType(UUID reviewId, UpdateReviewTypeRequest request, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
         String username = currentUserService.requireUsername(authorization);
-        reviewEditService.requireActiveAssignee(review, username);
+        reviewAccessService.requireActiveAssignee(review, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
         validateTypeChange(request);
@@ -280,9 +281,9 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse recordTezaursMeaningCheck(UUID reviewId, MeaningDecisionRequest request, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
         String username = currentUserService.requireUsername(authorization);
-        reviewEditService.requireActiveAssignee(review, username);
+        reviewAccessService.requireActiveAssignee(review, username);
         if (review.getType() != ReviewType.SENSE || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId())) {
             throw new ConflictException("Šķirkļa izvēle ir mainījusies. Atkārtojiet pārbaudi Tēzaurā.");
         }
@@ -307,9 +308,9 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse recordUsageDecision(UUID reviewId, UsageDecisionRequest request, String authorization) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
         String username = currentUserService.requireUsername(authorization);
-        reviewEditService.requireActiveAssignee(review, username);
+        reviewAccessService.requireActiveAssignee(review, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
         if (review.getStage() == null || review.getStage() == ReviewStage.CHECKING_TEZAURS) {
@@ -342,20 +343,17 @@ public class ReviewService {
     }
 
     private ReviewResponse toResponse(Review review, String username) {
-        return ReviewResponse.from(review, reviewEditService.availableStatusActions(review, username),
-                reviewEditService.canDetachSuggestion(review, username));
+        return ReviewResponse.from(review, reviewWorkflowService.availableStatusActions(review, username),
+                reviewAccessService.canDetachSuggestion(review, username));
     }
 
     private void applyStatusChange(Review review, ReviewStatus newStatus, String username) {
         ReviewStatus currentStatus = review.getStatus();
 
         if (currentStatus == ReviewStatus.IN_PROGRESS && newStatus == ReviewStatus.IN_PROGRESS) {
-            if (review.getAssignee() == null) {
-                review.setAssignee(username);
-            }
             return;
         }
-        if (!reviewEditService.canTransitionStatus(currentStatus, newStatus)) {
+        if (!reviewWorkflowService.canTransitionStatus(currentStatus, newStatus)) {
             throw new ConflictException("Izvēlētā darbība nav atļauta pašreizējā stāvoklī.");
         }
         if (newStatus == ReviewStatus.ALREADY_EXISTS) {
@@ -446,8 +444,8 @@ public class ReviewService {
     }
 
     private Review lockEditableReview(UUID reviewId, String username) {
-        Review review = reviewEditService.lockRequiredReview(reviewId);
-        reviewEditService.requireEditLockAllowsChanges(review, username);
+        Review review = reviewAccessService.lockRequiredReview(reviewId);
+        reviewAccessService.requireEditLockAllowsChanges(review, username);
         return review;
     }
 }

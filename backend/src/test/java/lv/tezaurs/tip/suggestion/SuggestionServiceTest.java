@@ -44,7 +44,7 @@ class SuggestionServiceTest {
 
     @ParameterizedTest
     @CsvSource(value = {
-            "0,NEW", "1,READY_FOR_REVIEW", "2,GARBAGE", "3,COMPLETED", "4,IN_PROGRESS",
+            "0,NEW", "1,READY_FOR_REVIEW", "2,GARBAGE", "3,COMPLETED", "4,READY_FOR_REVIEW",
             "5,INVENTED", "6,ALREADY_EXISTS", "7,INSUFFICIENT_DATA", "8,NEEDS_EXPERT",
             "NULL,NEW", "83,NEW", "-1,NEW"
     }, nullValues = "NULL")

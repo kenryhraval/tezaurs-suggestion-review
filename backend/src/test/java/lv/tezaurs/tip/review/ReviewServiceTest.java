@@ -58,11 +58,11 @@ class ReviewServiceTest {
     private final ExampleService reviewExamples = mock(ExampleService.class);
     private final SenseService senses = mock(SenseService.class);
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
-    private final ReviewEditService reviewEdits = new ReviewEditService(reviews, currentUserService);
-    private final ReviewHistoryService reviewHistory = new ReviewHistoryService(history, reviewEdits);
+    private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews, currentUserService);
+    private final ReviewHistoryService reviewHistory = new ReviewHistoryService(history, reviewAccessService);
     private final ReviewService service = new ReviewService(reviews, reviewHistory, reviewSuggestions, tezaursEntries,
             entries, senses, reviewExamples,
-            reviewEdits, currentUserService);
+            reviewAccessService, new ReviewWorkflowService(reviewAccessService), currentUserService);
 
     @BeforeEach
     void setUp() {
@@ -311,12 +311,12 @@ class ReviewServiceTest {
         }
 
         @Test
-        void importedInProgressReviewsCanBeClaimedWithoutReplacingAnExistingReviewer() {
-            Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
+        void queuedReviewsCanBeTakenWithoutReplacingAnExistingReviewer() {
+            Review review = new Review("vārds", ReviewStatus.READY_FOR_REVIEW, "review01");
 
             when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
             assertThat(service.findById(review.getId(), "mikus").availableStatusActions())
-                    .containsExactly(ReviewStatus.IN_PROGRESS);
+                    .containsExactlyInAnyOrder(ReviewStatus.IN_PROGRESS, ReviewStatus.GARBAGE);
             assertThat(service.findById(review.getId(), null).availableStatusActions()).isEmpty();
 
             stubReviewLookup(review);

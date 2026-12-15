@@ -25,7 +25,7 @@ import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.corpus.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.service.ExampleService;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
 
@@ -37,7 +37,7 @@ class CorpusServiceTest {
 
     @BeforeEach
     void setUpCorpusSelection() {
-        service = spy(new CorpusService(new ReviewEditService(reviews, new CurrentUserService()), examples));
+        service = spy(new CorpusService(new ReviewAccessService(reviews, new CurrentUserService()), examples));
         review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);

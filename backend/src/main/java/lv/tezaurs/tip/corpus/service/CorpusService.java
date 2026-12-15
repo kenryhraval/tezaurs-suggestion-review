@@ -29,7 +29,7 @@ import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.corpus.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.service.ExampleService;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.util.UriComponentsBuilder;
@@ -46,12 +46,12 @@ public class CorpusService {
     private static final String CASE_INSENSITIVE_PREFIX = "(?i)";
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final JsonMapper json = JsonMapper.builder().build();
-    private final ReviewEditService reviewEditService;
+    private final ReviewAccessService reviewAccessService;
     private final ExampleService exampleService;
 
     @Transactional
     public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
-        reviewEditService.lockReviewForExampleEdit(reviewId, authorization);
+        reviewAccessService.lockReviewForExampleEdit(reviewId, authorization);
 
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
         Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());

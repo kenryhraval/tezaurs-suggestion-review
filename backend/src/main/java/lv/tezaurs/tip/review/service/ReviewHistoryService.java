@@ -25,11 +25,11 @@ public class ReviewHistoryService {
     private static final PageRequest HISTORY_PAGE = PageRequest.ofSize(5);
 
     private final ReviewHistoryRepository reviewHistoryRepository;
-    private final ReviewEditService reviewEditService;
+    private final ReviewAccessService reviewAccessService;
 
     @Transactional(readOnly = true)
     public ReviewHistoryPageResponse getHistory(UUID reviewId, Long before) {
-        reviewEditService.getRequiredReview(reviewId);
+        reviewAccessService.getRequiredReview(reviewId);
         return ReviewHistoryPageResponse.from(before == null
                 ? reviewHistoryRepository.findByReviewIdOrderByIdDesc(reviewId, FIRST_HISTORY_PAGE)
                 : reviewHistoryRepository.findByReviewIdAndIdLessThanOrderByIdDesc(reviewId, before, HISTORY_PAGE));

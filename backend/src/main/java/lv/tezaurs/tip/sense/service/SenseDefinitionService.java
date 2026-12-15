@@ -16,7 +16,7 @@ import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.sense.entity.Sense;
@@ -35,11 +35,11 @@ public class SenseDefinitionService {
     private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
-    private final ReviewEditService reviewEditService;
+    private final ReviewAccessService reviewAccessService;
 
     @Transactional
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String authorization) {
-        Review review = reviewEditService.lockReviewForSenseModel(reviewId, authorization);
+        Review review = reviewAccessService.lockReviewForSenseModel(reviewId, authorization);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
         Sense targetSense = savedSenses.stream()
                 .filter(sense -> sense.getId().equals(senseId))

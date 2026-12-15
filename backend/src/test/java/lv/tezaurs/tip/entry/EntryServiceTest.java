@@ -20,14 +20,15 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.entry.dto.EntryResponse;
+import lv.tezaurs.tip.lexeme.dto.LexemeResponse;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
 import lv.tezaurs.tip.entry.entity.Entry;
 import lv.tezaurs.tip.entry.entity.EntryType;
-import lv.tezaurs.tip.entry.entity.Lexeme;
+import lv.tezaurs.tip.lexeme.entity.Lexeme;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
-import lv.tezaurs.tip.entry.repository.LexemeRepository;
-import lv.tezaurs.tip.review.service.ReviewEditService;
+import lv.tezaurs.tip.lexeme.repository.LexemeRepository;
+import lv.tezaurs.tip.lexeme.service.LexemeService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.junit.jupiter.api.BeforeEach;
@@ -50,8 +51,10 @@ class EntryServiceTest {
         reviewRepository = mock(ReviewRepository.class);
         tezaurs = mock(TezaursService.class);
         flagService = mock(TezaursFlagService.class);
-        service = new EntryService(entryRepository, lexemeRepository,
-                tezaurs, flagService, new ReviewEditService(reviewRepository, new CurrentUserService()));
+        var reviewAccessService = new ReviewAccessService(reviewRepository, new CurrentUserService());
+        var lexemeService = new LexemeService(new EntryLookupService(entryRepository), lexemeRepository,
+                tezaurs, flagService, reviewAccessService);
+        service = new EntryService(entryRepository, lexemeService, tezaurs, flagService, reviewAccessService);
 
         when(entryRepository.save(any(Entry.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -102,7 +105,7 @@ class EntryServiceTest {
         assertThat(response.type()).isEqualTo(EntryType.WORD);
         assertThat(response.humanKey()).isEqualTo("jauns vārds:5");
         assertThat(response.lexemes()).singleElement()
-                .extracting(EntryResponse.LexemeResponse::lemma)
+                .extracting(LexemeResponse::lemma)
                 .isEqualTo("jauns vārds");
         assertThat(response.flags()).isEmpty();
         assertThat(response.notes()).isNull();
