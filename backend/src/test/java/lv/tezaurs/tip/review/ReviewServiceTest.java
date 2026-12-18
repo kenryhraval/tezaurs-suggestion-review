@@ -314,10 +314,10 @@ class ReviewServiceTest {
         void queuedReviewsCanBeTakenWithoutReplacingAnExistingReviewer() {
             Review review = new Review("vārds", ReviewStatus.READY_FOR_REVIEW, "review01");
 
-            when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
-            assertThat(service.findById(review.getId(), "mikus").availableStatusActions())
+            when(reviews.findByPublicId(review.getPublicId())).thenReturn(Optional.of(review));
+            assertThat(service.findByPublicId(review.getPublicId(), "mikus").availableStatusActions())
                     .containsExactlyInAnyOrder(ReviewStatus.IN_PROGRESS, ReviewStatus.GARBAGE);
-            assertThat(service.findById(review.getId(), null).availableStatusActions()).isEmpty();
+            assertThat(service.findByPublicId(review.getPublicId(), null).availableStatusActions()).isEmpty();
 
             stubReviewLookup(review);
             var claimed = service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.IN_PROGRESS), "mikus");
@@ -325,7 +325,7 @@ class ReviewServiceTest {
                     .containsExactlyInAnyOrder(ReviewStatus.READY_FOR_REVIEW, ReviewStatus.GARBAGE, ReviewStatus.COMPLETED,
                             ReviewStatus.INVENTED, ReviewStatus.ALREADY_EXISTS, ReviewStatus.INSUFFICIENT_DATA,
                             ReviewStatus.NEEDS_EXPERT);
-            assertThat(service.findById(review.getId(), "laura").availableStatusActions()).isEmpty();
+            assertThat(service.findByPublicId(review.getPublicId(), "laura").availableStatusActions()).isEmpty();
 
             assertThatThrownBy(() -> changeReviewStatus(review, ReviewStatus.IN_PROGRESS, "laura"))
                     .isInstanceOf(ConflictException.class);
@@ -670,9 +670,9 @@ class ReviewServiceTest {
         @Test
         void readsAndOtherStatusChangesDoNotCheckDraftReadiness() {
             Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
-            when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
+            when(reviews.findByPublicId(review.getPublicId())).thenReturn(Optional.of(review));
 
-            assertThat(service.findById(review.getId(), "reviewer").id()).isEqualTo(review.getId());
+            assertThat(service.findByPublicId(review.getPublicId(), "reviewer").id()).isEqualTo(review.getId());
             assertThat(service.changeStatus(review.getId(),
                     new UpdateStatusRequest(ReviewStatus.NEEDS_EXPERT), "reviewer").status())
                     .isEqualTo(ReviewStatus.NEEDS_EXPERT);

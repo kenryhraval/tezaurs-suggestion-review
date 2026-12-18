@@ -106,11 +106,6 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
-    public ReviewResponse findById(UUID reviewId, String authorization) {
-        return toResponse(reviewAccessService.getRequiredReview(reviewId), currentUserService.usernameFrom(authorization).orElse(null));
-    }
-
-    @Transactional(readOnly = true)
     public ReviewResponse findByPublicId(String publicId, String authorization) {
         Review review = reviewRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new NotFoundException("Perēklis “" + publicId + "” netika atrasts."));

@@ -38,7 +38,7 @@ Feature: Review workflow
       {"status": "COMPLETED"}
       """
     Then the response status is 409
-    And GET "/api/reviews/<reviewId>" returns 200
+    And GET "/api/reviews/by-public-id/<publicId>" returns 200
     And the response contains:
       """
       {"status": "NEW"}

@@ -28,7 +28,7 @@ Feature: Duplicate suggestions
       """
       {"id": "<reviewId>", "sources": [{"id": <suggestionId>}, {"id": <otherSuggestionId>}]}
       """
-    And GET "/api/reviews/<otherReviewId>" returns 404
+    And GET "/api/reviews/by-public-id/review002" returns 404
 
     Examples:
       | reviewId                               | otherReviewId                          | suggestionId | otherSuggestionId |

@@ -59,13 +59,6 @@ public class ReviewController {
         return reviewService.listAssignees();
     }
 
-    @GetMapping("/{reviewId}")
-    ReviewResponse findById(
-            @PathVariable UUID reviewId,
-            @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return reviewService.findById(reviewId, authorization);
-    }
-
     @GetMapping("/by-public-id/{publicId}")
     ReviewResponse findByPublicId(
             @PathVariable @Pattern(regexp = "[a-z0-9]{6,}") String publicId,
