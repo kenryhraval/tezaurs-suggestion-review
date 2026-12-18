@@ -20,7 +20,6 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.lexeme.dto.LexemeResponse;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
 import lv.tezaurs.tip.entry.entity.Entry;
 import lv.tezaurs.tip.entry.entity.EntryType;
@@ -35,6 +34,7 @@ import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.ValueSource;
+import org.mockito.ArgumentCaptor;
 
 class EntryServiceTest {
     private EntryRepository entryRepository;
@@ -99,17 +99,22 @@ class EntryServiceTest {
         when(entryRepository.findFirstByHeadingOrderByHomonymNoDesc("jauns vārds"))
                 .thenReturn(Optional.of(otherDraft));
 
-        var response = service.create(review.getId(), "editor");
+        service.ensureDraftExists(review.getId(), "editor");
 
-        assertThat(response.heading()).isEqualTo("jauns vārds");
-        assertThat(response.type()).isEqualTo(EntryType.WORD);
-        assertThat(response.humanKey()).isEqualTo("jauns vārds:5");
-        assertThat(response.lexemes()).singleElement()
-                .extracting(LexemeResponse::lemma)
-                .isEqualTo("jauns vārds");
-        assertThat(response.flags()).isEmpty();
-        assertThat(response.notes()).isNull();
-        assertThat(response.lexemes().getFirst().primary()).isTrue();
+        var savedEntry = ArgumentCaptor.forClass(Entry.class);
+        var savedLexeme = ArgumentCaptor.forClass(Lexeme.class);
+        verify(entryRepository).save(savedEntry.capture());
+        verify(lexemeRepository).save(savedLexeme.capture());
+        Entry entry = savedEntry.getValue();
+        Lexeme lexeme = savedLexeme.getValue();
+        assertThat(entry.getHeading()).isEqualTo("jauns vārds");
+        assertThat(entry.getType()).isEqualTo(EntryType.WORD);
+        assertThat(entry.humanKey()).isEqualTo("jauns vārds:5");
+        assertThat(entry.getFlags()).isEmpty();
+        assertThat(entry.getNotes()).isNull();
+        assertThat(lexeme.getEntryId()).isEqualTo(entry.getId());
+        assertThat(lexeme.getLemma()).isEqualTo("jauns vārds");
+        assertThat(lexeme.isPrimary()).isTrue();
         verifyNoInteractions(flagService);
     }
 
@@ -142,15 +147,12 @@ class EntryServiceTest {
         entry.update("edited heading", 2, EntryType.WORD, null, null, null, null, "saved note", Map.of());
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
-        when(lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId()))
-                .thenReturn(List.of(createPrimaryLexeme("saved lemma")));
+        service.ensureDraftExists(review.getId(), "editor");
 
-        var response = service.create(review.getId(), "editor");
-
-        assertThat(response.heading()).isEqualTo("edited heading");
-        assertThat(response.notes()).isEqualTo("saved note");
+        assertThat(entry.getHeading()).isEqualTo("edited heading");
+        assertThat(entry.getNotes()).isEqualTo("saved note");
         verify(entryRepository, never()).save(any());
-        verify(lexemeRepository, never()).save(any());
+        verifyNoInteractions(lexemeRepository);
     }
 
     private static Review createEditableEntryReview() {
@@ -175,7 +177,7 @@ class EntryServiceTest {
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
         assertThat(service.find(review.getId())).isEmpty();
-        assertThatThrownBy(() -> service.create(review.getId(), "editor")).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.ensureDraftExists(review.getId(), "editor")).isInstanceOf(ConflictException.class);
         var request = new SaveEntryRequest("existing", EntryType.WORD, null, null, null, null, null, Map.of());
         assertThatThrownBy(() -> service.update(review.getId(), request, "editor")).isInstanceOf(ConflictException.class);
         verify(entryRepository, never()).save(any());

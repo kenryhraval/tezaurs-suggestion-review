@@ -1,6 +1,5 @@
 package lv.tezaurs.tip.entry.service;
 
-import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
@@ -9,7 +8,6 @@ import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.dto.EntryResponse;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
 import lv.tezaurs.tip.entry.entity.Entry;
-import lv.tezaurs.tip.lexeme.dto.LexemeResponse;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.lexeme.service.LexemeService;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
@@ -49,14 +47,11 @@ public class EntryService {
     }
 
     @Transactional
-    public EntryResponse create(UUID reviewId, String authorization) {
+    public void ensureDraftExists(UUID reviewId, String authorization) {
         Review review = reviewAccessService.lockRequiredReview(reviewId);
         reviewAccessService.requireCanEditEntry(review, authorization);
-        Optional<Entry> existing = entryRepository.findByReviewId(reviewId);
-
-        if (existing.isPresent()) {
-            Entry entry = existing.get();
-            return EntryResponse.from(entry, lexemeService.listByEntry(entry.getId()));
+        if (entryRepository.findByReviewId(reviewId).isPresent()) {
+            return;
         }
 
         String heading = review.getReviewedTerm().trim();
@@ -64,8 +59,7 @@ public class EntryService {
         Entry entry = new Entry(reviewId, heading, homonymNo);
         Entry savedEntry = entryRepository.save(entry);
 
-        LexemeResponse primaryLexeme = lexemeService.createInitialPrimaryLexeme(savedEntry.getId(), heading);
-        return EntryResponse.from(savedEntry, List.of(primaryLexeme));
+        lexemeService.createInitialPrimaryLexeme(savedEntry.getId(), heading);
     }
 
     @Transactional

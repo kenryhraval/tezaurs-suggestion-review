@@ -330,9 +330,9 @@ public class ReviewService {
             review.setStage(ReviewStage.DRAFTING);
             if (startingDraft) {
                 senseService.initializeDraftSenses(reviewId, authorization);
-            }
-            if (review.getType() == ReviewType.ENTRY) {
-                entryService.create(reviewId, authorization);
+                if (review.getType() == ReviewType.ENTRY) {
+                    entryService.ensureDraftExists(reviewId, authorization);
+                }
             }
         } else {
             review.setStage(ReviewStage.CHECKING_USAGE);

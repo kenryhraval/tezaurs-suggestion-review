@@ -749,10 +749,19 @@ class ReviewServiceTest {
             assertThat(review.getStatus()).isEqualTo(status);
             assertThat(review.getUsageDecision()).isEqualTo(decision);
             if (decision == UsageDecision.USED) {
-                verify(entries).create(review.getId(), "editor");
+                verify(entries).ensureDraftExists(review.getId(), "editor");
             } else {
                 verifyNoInteractions(entries);
             }
+        }
+
+        @Test
+        void repeatingUsedDecisionDoesNotInitializeTheDraftAgain() {
+            review.setStage(ReviewStage.DRAFTING);
+
+            service.recordUsageDecision(review.getId(), new UsageDecisionRequest(UsageDecision.USED), "editor");
+
+            verifyNoInteractions(entries, senses);
         }
 
         @ParameterizedTest

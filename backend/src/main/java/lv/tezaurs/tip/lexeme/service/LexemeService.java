@@ -129,8 +129,8 @@ public class LexemeService {
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
-    public LexemeResponse createInitialPrimaryLexeme(UUID entryId, String heading) {
-        return LexemeResponse.from(lexemeRepository.save(new Lexeme(entryId, heading)));
+    public void createInitialPrimaryLexeme(UUID entryId, String heading) {
+        lexemeRepository.save(new Lexeme(entryId, heading));
     }
 
     private List<Lexeme> findLexemes(UUID entryId) {
