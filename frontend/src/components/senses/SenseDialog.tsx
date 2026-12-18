@@ -59,7 +59,8 @@ export function SenseDialog({
     ?? definitionModels?.[0]
   const busy = saving || loading
   const mergeTargets = senses.filter((item) => item.id !== sense.id)
-  const mergeTarget = mergeTargets.find((item) => item.id === mergeTargetId)
+  const hasSubsenses = senses.some((item) => item.parentSenseId === sense.id)
+  const mergeTarget = hasSubsenses ? undefined : mergeTargets.find((item) => item.id === mergeTargetId)
   const parentOptions = senses.filter((item) => item.id !== sense.id
     && item.parentSenseId === null)
   const title = existing ? <TezaursGloss gloss={sense.gloss} /> : sense.gloss
@@ -263,19 +264,25 @@ export function SenseDialog({
       </section>}
       {!existing && <section className="sense-dialog-section" aria-labelledby={`${tabsId}-merge`}>
         <h4 className="review-subheading" id={`${tabsId}-merge`}>Nozīmju apvienošana</h4>
-        <p className="review-subtitle">Izvēlieties nozīmi, kurai pievienot šīs nozīmes piemērus.</p>
-        <select
-          className="custom-select custom-select-sm"
-          aria-label="Mērķa nozīme"
-          value={mergeTargetId ?? ''}
-          disabled={busy || !reviewEditable || mergeTargets.length === 0}
-          onChange={(event) => { setError(''); setMergeTargetId(event.target.value) }}
-        >
-          <option value="" disabled>Izvēlieties nozīmi</option>
-          {mergeTargets.map((target) => <option key={target.id} value={target.id}>
-            {target.existingSenseId !== null ? 'Tēzaurā: ' : ''}{target.gloss}
-          </option>)}
-        </select>
+        {hasSubsenses ? (
+          <p className="review-subtitle">Pirms apvienošanas pārvietojiet vai dzēsiet apakšnozīmes.</p>
+        ) : (
+          <>
+            <p className="review-subtitle">Izvēlieties nozīmi, kurai pievienot šīs nozīmes piemērus.</p>
+            <select
+              className="custom-select custom-select-sm"
+              aria-label="Mērķa nozīme"
+              value={mergeTargetId ?? ''}
+              disabled={busy || !reviewEditable || mergeTargets.length === 0}
+              onChange={(event) => { setError(''); setMergeTargetId(event.target.value) }}
+            >
+              <option value="" disabled>Izvēlieties nozīmi</option>
+              {mergeTargets.map((target) => <option key={target.id} value={target.id}>
+                {target.existingSenseId !== null ? 'Tēzaurā: ' : ''}{target.gloss}
+              </option>)}
+            </select>
+          </>
+        )}
       </section>}
     </div>
     <div
@@ -332,7 +339,7 @@ export function SenseDialog({
       title="Apvienot nozīmes"
       busy={saving}
       error={error}
-      message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri un apakšnozīmes tiks pārvietoti; pārvietotie piemēri būs jāapstiprina no jauna. Mērķa skaidrojums, pazīmes un apstiprinājums paliks nemainīti.`}
+      message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri tiks pārvietoti, un tie būs jāapstiprina no jauna. Mērķa skaidrojums, pazīmes un apstiprinājums paliks nemainīti.`}
       onConfirm={handleMerge}
       onCancel={() => { setMergeTargetId(null); setError('') }}
     />}

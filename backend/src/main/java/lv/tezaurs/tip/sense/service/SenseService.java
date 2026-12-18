@@ -135,24 +135,10 @@ public class SenseService {
             throw new ConflictException("Esošu Tēzaura nozīmi šeit nevar apvienot ar citu nozīmi.");
         }
 
-        List<Sense> children = senses.stream()
-                .filter(sense -> sourceSenseId.equals(sense.getParentSenseId())).toList();
-        if (!children.isEmpty()) {
-            if (target.getParentSenseId() != null) {
-                throw new ConflictException("Nozīmi ar apakšnozīmēm var apvienot tikai ar pamatnozīmi.");
-            }
-            if (target.getExistingSenseId() == null && !target.isApproved()
-                    && children.stream().anyMatch(Sense::isApproved)) {
-                throw new ConflictException("Vispirms apstipriniet mērķa pamatnozīmi, lai saglabātu apakšnozīmju apstiprinājumus.");
-            }
+        if (senses.stream().anyMatch(sense -> sourceSenseId.equals(sense.getParentSenseId()))) {
+            throw new ConflictException("Pirms nozīmes apvienošanas pārvietojiet vai dzēsiet tās apakšnozīmes.");
         }
 
-        // Subsenses in the draft join the end of the target's subsenses, keeping their order.
-        for (Sense child : children.stream().sorted(BY_ORDER).toList()) {
-            Integer orderNo = child.getOrderNo() == null ? null : nextOrderNo(senses, targetSenseId);
-            child.setParentSenseId(targetSenseId);
-            child.setOrderNo(orderNo);
-        }
         List.copyOf(source.getExamples()).forEach(example -> ExampleService.assignToSense(example, target));
         senseRepository.delete(source);
         senses.remove(source);

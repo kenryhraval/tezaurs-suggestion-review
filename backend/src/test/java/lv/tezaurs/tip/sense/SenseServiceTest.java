@@ -303,12 +303,10 @@ class SenseServiceTest {
     }
 
     @Test
-    void mergingKeepsTargetDataAndExamplesAndMovesSourceExamplesAndSubsenses() {
+    void mergingKeepsTargetDataAndMovesSourceExamples() {
         Sense source = addSavedSense("Discarded wording", true, null);
         Sense target = addSavedSense("Target wording", true, null);
         target.setFlags(Map.of("Piezīmes", "Target flags"));
-        Sense child = addSavedSense("Child wording", true, null);
-        child.setParentSenseId(source.getId());
         Example moved = createExternalExample();
         ExampleService.assignToSense(moved, source);
         moved.setApproved(true);
@@ -327,38 +325,35 @@ class SenseServiceTest {
         assertThat(retained.getSense()).isSameAs(target);
         assertThat(moved.isApproved()).isFalse();
         assertThat(retained.isApproved()).isTrue();
-        assertThat(child.getParentSenseId()).isEqualTo(target.getId());
-        assertThat(child.isApproved()).isTrue();
         verify(senses).delete(source);
     }
 
     @Test
-    void mergingProtectsExistingSensesReviewBoundariesAndTwoLevelStructure() {
+    void mergingProtectsExistingSensesReviewBoundariesAndSubsenses() {
         Sense source = addSavedSense("Source", false, null);
         Sense child = addSavedSense("Child", true, null);
         child.setParentSenseId(source.getId());
-        Sense target = addSavedSense("Target", false, null);
+        Sense target = addSavedSense("Target", true, null);
         Sense existing = addSavedSense("Dictionary wording", false, 300);
 
         assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), source.getId(), "editor")).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), UUID.randomUUID(), "editor")).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.merge(review.getId(), existing.getId(), target.getId(), "editor")).isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), child.getId(), "editor")).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), target.getId(), "editor")).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), target.getId(), "editor"))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("apakšnozīmes");
         assertThat(child.getParentSenseId()).isEqualTo(source.getId());
         verify(senses, never()).delete(any());
     }
 
     @Test
-    void mergingIntoAnExistingRootPreservesDictionaryTextAndReparentsDraftChildren() {
+    void mergingIntoAnExistingRootPreservesDictionaryText() {
         Sense source = addSavedSense("Source", false, null);
-        Sense child = addSavedSense("Child", false, null);
-        child.setParentSenseId(source.getId());
         Sense target = addSavedSense("Dictionary wording", false, 300);
 
         service.merge(review.getId(), source.getId(), target.getId(), "editor");
 
-        assertThat(child.getParentSenseId()).isEqualTo(target.getId());
+        verify(senses).delete(source);
         assertThat(target.getGloss()).isEqualTo("Dictionary wording");
     }
 
