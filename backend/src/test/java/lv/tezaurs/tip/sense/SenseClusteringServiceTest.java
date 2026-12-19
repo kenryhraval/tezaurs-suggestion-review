@@ -182,7 +182,7 @@ class SenseClusteringServiceTest {
 
     private Example example(String citation) {
         return ExampleService.createExample(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
-                "vārds", citation, "https://example.com", null, null, null, null), "editor");
+                "vārds", citation, "https://example.com", null, null, null));
     }
 
     private static ClusteringResponseFromModel.SenseCluster senseCluster(String id, String kind, String definition, Integer... usages) {

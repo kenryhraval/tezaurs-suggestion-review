@@ -32,8 +32,7 @@ public class TezaursService {
 
         var paradigms = tezaursParadigmRepository.findAll(Sort.by("id")).stream()
                 .map(paradigm -> new TezaursFormOptionsResponse.ParadigmOption(
-                        paradigm.getId(), paradigm.getHumanKey(), paradigm.getCaption(), paradigm.getStems(),
-                        paradigm.getLegacyNo(), paradigm.getData()))
+                        paradigm.getId(), paradigm.getHumanKey(), paradigm.getCaption(), paradigm.getStems()))
                 .toList();
 
         return new TezaursFormOptionsResponse(roles, paradigms);

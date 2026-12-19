@@ -210,8 +210,6 @@ export type TezaursParadigm = {
   code: string
   label: string
   stems: number
-  legacyNo: number | null
-  data: Record<string, unknown> | null
 }
 
 export type TezaursFormOptions = {
@@ -231,7 +229,6 @@ export type SaveExample = {
   matchEnd?: number | null
   url: string | null
   reference: string | null
-  note: string | null
 }
 
 export type Example = SaveExample & {
@@ -244,8 +241,6 @@ export type Example = SaveExample & {
   sourceUrl: string | null
   corpusExampleUrl: string | null
   id: string
-  createdBy: string | null
-  createdAt: string
 }
 
 export type SelectCorpusExamples = {

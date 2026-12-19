@@ -143,7 +143,7 @@ public class CorpusService {
 
     private SaveExampleRequest toSaveExampleRequest(CorpusSearchResponse corpusPage, CorpusSearchResponse.CorpusExample corpusExample) {
         return new SaveExampleRequest(ExampleSource.CORPUS, corpusPage.corpus(), corpusExample.tokenNumber(),
-                corpusPage.query(), corpusExample.citation(), null, corpusExample.reference(), null,
+                corpusPage.query(), corpusExample.citation(), null, corpusExample.reference(),
                 corpusExample.left().stripLeading().length(),
                 corpusExample.left().stripLeading().length() + corpusExample.match().length());
     }

@@ -65,10 +65,6 @@ public class Example {
     private String url;
     @Column(columnDefinition = "text")
     private String reference;
-    @Column(columnDefinition = "text")
-    private String note;
-    @Column(name = "created_by")
-    private String createdBy;
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
 

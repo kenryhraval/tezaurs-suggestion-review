@@ -150,7 +150,7 @@ class SenseDefinitionServiceTest {
 
     private Example createExample(Sense sense, String citation, boolean approved) {
         Example example = ExampleService.createExample(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
-                "vārds", citation, "https://example.com", null, null, null, null), "editor");
+                "vārds", citation, "https://example.com", null, null, null));
         ExampleService.assignToSense(example, sense);
         example.setApproved(approved);
         return example;

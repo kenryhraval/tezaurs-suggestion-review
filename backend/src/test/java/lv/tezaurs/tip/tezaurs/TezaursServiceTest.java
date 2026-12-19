@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.tezaurs.entity.TezaursEntry;
@@ -50,9 +49,7 @@ class TezaursServiceTest {
         TezaursParadigm paradigm = mock(TezaursParadigm.class);
         when(paradigm.getId()).thenReturn(3);
         when(paradigm.getHumanKey()).thenReturn("noun-1");
-        when(paradigm.getLegacyNo()).thenReturn(15);
         when(paradigm.getCaption()).thenReturn("Lietvārds");
-        when(paradigm.getData()).thenReturn(Map.of("Vārdšķira", "Lietvārds"));
         when(paradigm.getStems()).thenReturn(1);
 
         when(lexemeRoleRepository.findAll(any(Sort.class))).thenReturn(List.of(role));

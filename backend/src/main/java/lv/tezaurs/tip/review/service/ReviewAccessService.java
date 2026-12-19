@@ -63,11 +63,7 @@ public class ReviewAccessService {
     }
 
     public void requireCanEditExamples(Review review, String authorization) {
-        requireCanEditExamplesAs(review, currentUserService.requireUsername(authorization));
-    }
-
-    public void requireCanEditExamplesAs(Review review, String username) {
-        requireCanEditExamplesAndSenses(review, username);
+        requireCanEditExamplesAndSenses(review, currentUserService.requireUsername(authorization));
     }
 
     public void requireCanEditSenses(Review review, String authorization) {

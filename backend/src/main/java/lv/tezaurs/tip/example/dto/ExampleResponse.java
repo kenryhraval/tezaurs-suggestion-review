@@ -1,6 +1,5 @@
 package lv.tezaurs.tip.example.dto;
 
-import java.time.Instant;
 import java.util.UUID;
 import lombok.Builder;
 import lv.tezaurs.tip.common.util.CorpusTextFormatter;
@@ -22,9 +21,6 @@ public record ExampleResponse(
         String citation,
         String url,
         String reference,
-        String note,
-        String createdBy,
-        Instant createdAt,
         String sourceLabel,
         String sourceUrl,
         String corpusExampleUrl,
@@ -55,9 +51,6 @@ public record ExampleResponse(
                 .citation(citation)
                 .url(example.getUrl())
                 .reference(example.getReference())
-                .note(example.getNote())
-                .createdBy(example.getCreatedBy())
-                .createdAt(example.getCreatedAt())
                 .sourceLabel(formattedSource.label())
                 .sourceUrl(formattedSource.url())
                 .corpusExampleUrl(corpus == null || example.getTokenNumber() == null

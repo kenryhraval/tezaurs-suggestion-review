@@ -103,8 +103,6 @@ CREATE TABLE examples (
     model_noise_reason TEXT,
     url TEXT,
     reference TEXT,
-    note TEXT,
-    created_by VARCHAR(255),
     created_at TIMESTAMPTZ NOT NULL
 );
 

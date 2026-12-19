@@ -36,7 +36,7 @@ class ExampleServiceTest {
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final CurrentUserService currentUserService = spy(new CurrentUserService());
     private final ExampleService service = new ExampleService(exampleRepository, new SenseLookupService(senseRepository),
-            new ReviewAccessService(reviews, currentUserService), currentUserService);
+            new ReviewAccessService(reviews, currentUserService));
     private Review review;
 
     @BeforeEach
@@ -69,8 +69,8 @@ class ExampleServiceTest {
     @Test
     void batchSavingReusesExistingOccurrencesAndKeepsSourceMetadata() {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
-                "vārds", "Piemērs", "https://korpuss.lv/search", "Avots", null, null, null);
-        Example existing = ExampleService.createExample(review.getId(), request, "editor");
+                "vārds", "Piemērs", "https://korpuss.lv/search", "Avots", null, null);
+        Example existing = ExampleService.createExample(review.getId(), request);
         when(exampleRepository.findByReviewIdAndCorpusAndTokenNumber(review.getId(), Corpus.LVK2022, 123L))
                 .thenReturn(Optional.of(existing));
         when(exampleRepository.countByReviewId(review.getId())).thenReturn(4_999L);
@@ -80,7 +80,6 @@ class ExampleServiceTest {
         assertThat(responses).hasSize(2);
         assertThat(responses.getFirst().id()).isEqualTo(existing.getId());
         assertThat(responses.getFirst().reference()).isEqualTo("Avots");
-        assertThat(responses.getLast().createdBy()).isEqualTo("user");
         verify(exampleRepository, times(1)).save(any());
     }
 
@@ -101,7 +100,7 @@ class ExampleServiceTest {
         review.setAssignee("reviewer");
         review.setEditingLocked(true);
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
-                "vārds", "Piemērs", null, null, null, null, null);
+                "vārds", "Piemērs", null, null, null, null);
 
         assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), "user"))
                 .isInstanceOf(ConflictException.class);
@@ -112,8 +111,8 @@ class ExampleServiceTest {
     void displaysSavedCorpusCitationsWithoutMarkupAndPreservesTheStoredText() {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "vārds", "<p>Pirmais.</p><p>Otrais &amp; trešais.</p>",
-                "https://korpuss.lv", null, null, null, null);
-        Example saved = ExampleService.createExample(review.getId(), request, "reviewer");
+                "https://korpuss.lv", null, null, null);
+        Example saved = ExampleService.createExample(review.getId(), request);
         givenSavedExample(saved);
 
         assertThat(getFirstExamplePage()).singleElement().satisfies(response ->
@@ -125,8 +124,8 @@ class ExampleServiceTest {
     @Test
     void preservesTheExactCorpusMatchWhenReloadingSavedExamples() {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
-                "lemt", "Viņi lemj šodien.", "https://korpuss.lv", null, null, 5, 9);
-        Example saved = ExampleService.createExample(review.getId(), request, "reviewer");
+                "lemt", "Viņi lemj šodien.", "https://korpuss.lv", null, 5, 9);
+        Example saved = ExampleService.createExample(review.getId(), request);
         givenSavedExample(saved);
 
         assertThat(getFirstExamplePage()).singleElement().satisfies(response -> {
@@ -146,7 +145,7 @@ class ExampleServiceTest {
     @Test
     void rejectsHighlightBoundariesOutsideTheSavedCitation() {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
-                "lemt", "Viņi lemj.", "https://korpuss.lv", null, null, 5, 100);
+                "lemt", "Viņi lemj.", "https://korpuss.lv", null, 5, 100);
 
         assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), "user"))
                 .isInstanceOf(ConflictException.class).hasMessage("Piemēra izcēluma robežas nav derīgas.");
@@ -171,20 +170,20 @@ class ExampleServiceTest {
                 List.of(createExternalExampleRequest("https://example.com")), "user");
         assertThat(savedExamples.getFirst().source()).isEqualTo(ExampleSource.EXTERNAL);
         assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(new SaveExampleRequest(
-                ExampleSource.CORPUS, null, null, "vārds", "citāts", "https://example.com", null, null, null, null)), "user"))
+                ExampleSource.CORPUS, null, null, "vārds", "citāts", "https://example.com", null, null, null)), "user"))
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(new SaveExampleRequest(
-                ExampleSource.EXTERNAL, Corpus.LVK2022, null, "vārds", "citāts", "https://example.com", null, null, null, null)), "user"))
+                ExampleSource.EXTERNAL, Corpus.LVK2022, null, "vārds", "citāts", "https://example.com", null, null, null)), "user"))
                 .isInstanceOf(ConflictException.class);
     }
 
     @Test
     void distinguishesCorpusOccurrencesByTokenNumber() {
         var existingRequest = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
-                "vārds", "Tas pats teikums.", "https://example.com", null, null, null, null);
+                "vārds", "Tas pats teikums.", "https://example.com", null, null, null);
         var otherRequest = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 456L,
-                "vārds", "Tas pats teikums.", "https://example.com", null, null, null, null);
-        var existing = ExampleService.createExample(review.getId(), existingRequest, "editor");
+                "vārds", "Tas pats teikums.", "https://example.com", null, null, null);
+        var existing = ExampleService.createExample(review.getId(), existingRequest);
         when(exampleRepository.findByReviewIdAndCorpusAndTokenNumber(review.getId(), Corpus.LVK2022, 123L))
                 .thenReturn(Optional.of(existing));
 
@@ -234,7 +233,7 @@ class ExampleServiceTest {
     }
 
     private Example savedExternalExample() {
-        var example = ExampleService.createExample(review.getId(), createExternalExampleRequest("https://example.com"), "editor");
+        var example = ExampleService.createExample(review.getId(), createExternalExampleRequest("https://example.com"));
         when(exampleRepository.findByIdAndReviewId(example.getId(), review.getId())).thenReturn(Optional.of(example));
         return example;
     }
@@ -253,6 +252,6 @@ class ExampleServiceTest {
     }
 
     private static SaveExampleRequest createExternalExampleRequest(String url) {
-        return new SaveExampleRequest(ExampleSource.EXTERNAL, null, null, "vārds", "Citāts", url, null, null, null, null);
+        return new SaveExampleRequest(ExampleSource.EXTERNAL, null, null, "vārds", "Citāts", url, null, null, null);
     }
 }

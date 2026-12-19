@@ -196,7 +196,6 @@ export function ExampleSourceDialog({
       matchEnd: matchStart + example.match.length,
       url: null,
       reference: example.reference || null,
-      note: null,
     })
   }
 

@@ -13,7 +13,7 @@ import org.junit.jupiter.api.Test;
 class ExampleTest {
     private Example createExternalExample(UUID reviewId, String citation) {
         return ExampleService.createExample(reviewId, new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
-                "vārds", citation, "https://example.com", null, null, null, null), "editor");
+                "vārds", citation, "https://example.com", null, null, null));
     }
 
     @Test

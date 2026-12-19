@@ -52,7 +52,6 @@ export function UsageCheck({ review, senses, senseLoadState, examplesVersion, on
         citation: String(data.get('citation')),
         url: String(data.get('url')),
         reference: null,
-        note: null,
       })
       setAddingSource(false)
     } catch (cause) {

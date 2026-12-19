@@ -401,7 +401,7 @@ class SenseServiceTest {
 
     private Example createExternalExample() {
         return ExampleService.createExample(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
-                "vārds", "Example", "https://example.com", null, null, null, null), "reviewer");
+                "vārds", "Example", "https://example.com", null, null, null));
     }
 
     private SaveSenseRequest createSenseRequest(String gloss, UUID parentSenseId, Boolean approved) {

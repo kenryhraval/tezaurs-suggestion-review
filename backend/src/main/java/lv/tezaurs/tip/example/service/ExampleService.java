@@ -12,7 +12,6 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.user.service.CurrentUserService;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.corpus.dto.Corpus;
@@ -26,7 +25,6 @@ import lv.tezaurs.tip.example.dto.UpdateExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
-import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.service.SenseLookupService;
@@ -43,7 +41,6 @@ public class ExampleService {
     private final ExampleRepository exampleRepository;
     private final SenseLookupService senseLookupService;
     private final ReviewAccessService reviewAccessService;
-    private final CurrentUserService currentUserService;
 
     @Transactional(readOnly = true)
     public SavedExamplePage getExamplesPage(UUID reviewId, ExampleSource source, Corpus corpus, String query,
@@ -142,9 +139,7 @@ public class ExampleService {
     @Transactional
     public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String authorization) {
 
-        Review review = reviewAccessService.lockRequiredReview(reviewId);
-        String username = currentUserService.requireUsername(authorization);
-        reviewAccessService.requireCanEditExamplesAs(review, username);
+        reviewAccessService.lockReviewForExampleEdit(reviewId, authorization);
 
         long savedExampleCount = exampleRepository.countByReviewId(reviewId);
         List<ExampleResponse> savedExamples = new ArrayList<>(requests.size());
@@ -161,7 +156,7 @@ public class ExampleService {
                 throw new ConflictException("Perēklim var pievienot līdz " + MAX_EXAMPLES_PER_REVIEW + " piemēriem.");
             }
 
-            Example savedExample = exampleRepository.save(createExample(reviewId, request, username));
+            Example savedExample = exampleRepository.save(createExample(reviewId, request));
             savedExamples.add(ExampleResponse.from(savedExample));
             savedExampleCount++;
         }
@@ -209,7 +204,7 @@ public class ExampleService {
         return ExampleResponse.from(example);
     }
 
-    public static Example createExample(UUID reviewId, SaveExampleRequest request, String username) {
+    public static Example createExample(UUID reviewId, SaveExampleRequest request) {
         return Example.builder()
                 .id(UUID.randomUUID())
                 .reviewId(reviewId)
@@ -222,8 +217,6 @@ public class ExampleService {
                 .matchEnd(request.matchEnd())
                 .url(request.source() == ExampleSource.EXTERNAL ? request.url().trim() : null)
                 .reference(request.reference())
-                .note(request.note())
-                .createdBy(username)
                 .createdAt(Instant.now())
                 .build();
     }
