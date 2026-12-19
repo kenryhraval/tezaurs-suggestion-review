@@ -212,7 +212,7 @@ class SenseServiceTest {
 
         service.applyClusteringResults(review.getId(),
                 List.of(new SenseCluster("New sense", null, List.of(assigned.getId()))),
-                List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(unassigned.getId()))));
+                List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(unassigned.getId()))), EDITOR_AUTHORIZATION);
 
         assertThat(assigned.getSense().getGloss()).isEqualTo("New sense");
         assertThat(unassigned.getModelNoiseCode()).isEqualTo("UNK");
@@ -240,7 +240,7 @@ class SenseServiceTest {
         when(examples.findForReview(review.getId())).thenReturn(List.of(example));
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
-                new SenseCluster("AI meaning", null, List.of(example.getId()))), List.of()))
+                new SenseCluster("AI meaning", null, List.of(example.getId()))), List.of(), EDITOR_AUTHORIZATION))
                 .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isSameAs(sense);
         assertThat(example.isApproved()).isTrue();
@@ -255,13 +255,13 @@ class SenseServiceTest {
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
                 new SenseCluster("First", null, List.of(example.getId())),
-                new SenseCluster("Invalid", null, List.of(UUID.randomUUID()))), List.of()))
+                new SenseCluster("Invalid", null, List.of(UUID.randomUUID()))), List.of(), EDITOR_AUTHORIZATION))
                 .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isSameAs(original);
         assertThat(saved).containsExactly(original);
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
-                new SenseCluster("First", null, List.of(example.getId(), example.getId()))), List.of()))
+                new SenseCluster("First", null, List.of(example.getId(), example.getId()))), List.of(), EDITOR_AUTHORIZATION))
                 .isInstanceOf(ConflictException.class);
     }
 

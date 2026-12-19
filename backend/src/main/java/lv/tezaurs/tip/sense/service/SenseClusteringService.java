@@ -28,7 +28,6 @@ import lv.tezaurs.tip.sense.dto.UnassignedExamples;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -46,9 +45,8 @@ public class SenseClusteringService {
     private record ModelExample(UUID exampleId, String formattedCitation) {
     }
 
-    @Transactional
     public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String authorization) {
-        Review review = reviewAccessService.lockReviewForSenseModel(reviewId, authorization);
+        Review review = reviewAccessService.getReviewForSenseModel(reviewId, authorization);
         boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
 
         List<Example> savedExamples = exampleService.findForReview(reviewId);
@@ -75,8 +73,7 @@ public class SenseClusteringService {
         List<UnassignedExamples> unassignedExamples = resolveUnassignedExamples(
                 modelResponse.noise(), submittedExamples, reportedExampleIds);
 
-        return senseService.applyClusteringResults(
-                reviewId, senseClusters, unassignedExamples);
+        return senseService.applyClusteringResults(reviewId, senseClusters, unassignedExamples, authorization);
     }
 
     private List<UnassignedExamples> resolveUnassignedExamples(List<ClusteringResponseFromModel.NoiseCluster> noiseClusters,

@@ -13,11 +13,11 @@ import java.util.UUID;
 import java.util.stream.Stream;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.common.error.ConflictException;
+import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
-import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -241,9 +241,19 @@ public class SenseService {
         }
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    List<SenseResponse> applyClusteringResults(UUID reviewId, List<SenseCluster> senseClusters,
-            List<UnassignedExamples> unassignedExamples) {
+    @Transactional
+    public SenseResponse saveGeneratedDefinition(UUID reviewId, UUID senseId, String definition, String authorization) {
+        reviewAccessService.lockReviewForSenseModel(reviewId, authorization);
+        Sense sense = senseRepository.findByIdAndReviewId(senseId, reviewId)
+                .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
+        sense.setGeneratedDefinition(definition);
+        return SenseResponse.from(sense);
+    }
+
+    @Transactional
+    public List<SenseResponse> applyClusteringResults(UUID reviewId, List<SenseCluster> senseClusters,
+            List<UnassignedExamples> unassignedExamples, String authorization) {
+        reviewAccessService.lockReviewForSenseModel(reviewId, authorization);
         List<Sense> senses = findSenses(reviewId);
         Map<UUID, Sense> savedSensesById = new HashMap<>();
         senses.forEach(sense -> savedSensesById.put(sense.getId(), sense));

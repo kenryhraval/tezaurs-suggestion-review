@@ -118,12 +118,15 @@ public class ReviewAccessService {
         }
     }
 
-    @Transactional(propagation = Propagation.MANDATORY)
-    public Review lockReviewForSenseModel(UUID reviewId, String authorization) {
-        Review review = lockRequiredReview(reviewId);
-        String username = proxyUsernameResolver.requireUsername(authorization);
-        requireCanEditExamplesAndSenses(review, username);
+    public Review getReviewForSenseModel(UUID reviewId, String authorization) {
+        Review review = getRequiredReview(reviewId);
+        requireCanEditSenses(review, authorization);
         return review;
+    }
+
+    @Transactional(propagation = Propagation.MANDATORY)
+    public void lockReviewForSenseModel(UUID reviewId, String authorization) {
+        requireCanEditSenses(lockRequiredReview(reviewId), authorization);
     }
 
     boolean canChangeStatus(Review review, String username) {

@@ -8,44 +8,31 @@ import static org.mockito.Mockito.*;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.LongStream;
-import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
-import lv.tezaurs.tip.review.entity.Review;
-import lv.tezaurs.tip.review.entity.ReviewStatus;
-import lv.tezaurs.tip.review.entity.ReviewType;
-import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.CorpusUnavailableException;
-import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.corpus.dto.Corpus;
 import lv.tezaurs.tip.corpus.dto.CorpusMatchCount;
 import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.corpus.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.service.ExampleService;
-import lv.tezaurs.tip.review.service.ReviewAccessService;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
 
 class CorpusServiceTest {
     private static final String EDITOR_AUTHORIZATION = "Basic ZWRpdG9yOnRlc3Q=";
 
-    private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final ExampleService examples = mock(ExampleService.class);
+    private final UUID reviewId = UUID.randomUUID();
     private CorpusService service;
-    private Review review;
 
     @BeforeEach
     void setUpCorpusSelection() {
-        service = spy(new CorpusService(new ReviewAccessService(reviews, new ProxyUsernameResolver()), examples));
-        review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
-        review.setType(ReviewType.ENTRY);
-        review.setMatchedEntryId(null);
+        service = spy(new CorpusService(examples));
         givenSavedCorpusTokens();
-        when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
-        when(examples.countRemainingExampleSlots(review.getId())).thenReturn(200L);
+        when(examples.countRemainingExampleSlots(reviewId)).thenReturn(200L);
         for (int page = 1; page <= 3; page++) {
             doReturn(createCorpusPage(page)).when(service).fetchBulkResultsPage(createCorpusSelectionRequest(null), page);
         }
@@ -74,7 +61,7 @@ class CorpusServiceTest {
     }
 
     private void givenSavedCorpusTokens(Long... tokenNumbers) {
-        when(examples.findSelectedTokenNumbersByReviewAndCorpus(review.getId(), Corpus.LVK2022))
+        when(examples.findSelectedTokenNumbersByReviewAndCorpus(reviewId, Corpus.LVK2022))
                 .thenAnswer(call -> new HashSet<>(List.of(tokenNumbers)));
     }
 
@@ -85,7 +72,7 @@ class CorpusServiceTest {
     @SuppressWarnings("unchecked")
     private List<SaveExampleRequest> captureSavedCorpusSelection() {
         ArgumentCaptor<List<SaveExampleRequest>> selected = ArgumentCaptor.forClass(List.class);
-        verify(examples).saveExamples(eq(review.getId()), selected.capture(), eq(EDITOR_AUTHORIZATION));
+        verify(examples).saveExamples(eq(reviewId), selected.capture(), eq(EDITOR_AUTHORIZATION));
         return selected.getValue();
     }
 
@@ -121,9 +108,9 @@ class CorpusServiceTest {
 
     @Test
     void rejectsRandomSelectionBeyondRemainingCapacityBeforeCallingTheCorpus() {
-        when(examples.countRemainingExampleSlots(review.getId())).thenReturn(2L);
+        when(examples.countRemainingExampleSlots(reviewId)).thenReturn(2L);
 
-        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(3), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(3), EDITOR_AUTHORIZATION))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("vēl 2");
 
         verify(service, never()).fetchRandomSamplePage(any(), anyInt(), anyInt());
@@ -132,9 +119,9 @@ class CorpusServiceTest {
 
     @Test
     void rejectsOversizedSelectionsBeforeFetchingFurtherPages() {
-        when(examples.countRemainingExampleSlots(review.getId())).thenReturn(2L);
+        when(examples.countRemainingExampleSlots(reviewId)).thenReturn(2L);
 
-        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("vēl 2");
 
         verify(service, never()).fetchBulkResultsPage(any(), eq(2));
@@ -143,10 +130,10 @@ class CorpusServiceTest {
 
     @Test
     void rejectsOversizedSelectionBeforeSavingWhenSavedExamplesDoNotMatchTheQuery() {
-        when(examples.countRemainingExampleSlots(review.getId())).thenReturn(4L);
+        when(examples.countRemainingExampleSlots(reviewId)).thenReturn(4L);
         givenSavedCorpusTokens(100L);
 
-        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("vēl 4");
 
         verify(examples, never()).saveExamples(any(), any(), any());
@@ -154,44 +141,38 @@ class CorpusServiceTest {
 
     @Test
     void selectingAlreadySavedExamplesDoesNotRequireAdditionalSlots() {
-        when(examples.countRemainingExampleSlots(review.getId())).thenReturn(0L);
+        when(examples.countRemainingExampleSlots(reviewId)).thenReturn(0L);
         givenSavedCorpusTokens(1L, 2L, 3L, 4L, 5L);
 
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION);
 
         assertThat(captureSavedCorpusSelection()).isEmpty();
     }
 
     @Test
     void allowsSelectingAllWhenSavedOccurrencesLeaveEnoughCapacity() {
-        when(examples.countRemainingExampleSlots(review.getId())).thenReturn(4L);
+        when(examples.countRemainingExampleSlots(reviewId)).thenReturn(4L);
         givenSavedCorpusTokens(1L);
 
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION);
 
         assertThat(captureSavedCorpusSelection()).hasSize(4);
     }
 
     @Test
-    void searchesWithoutLoadingOrCheckingAnyReview() {
-        assertThat(service.fetchBulkResultsPage(createCorpusSelectionRequest(null), 2).page()).isEqualTo(2);
-        verifyNoInteractions(reviews);
-    }
-
-    @Test
     void fetchesAllPagesBeforeSavingAndSkipsSavedOccurrences() {
         givenSavedCorpusTokens(1L);
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION);
         assertThat(captureSavedCorpusSelection()).extracting(SaveExampleRequest::tokenNumber).containsExactly(2L, 3L, 4L, 5L);
         var order = inOrder(service, examples);
         order.verify(service).fetchBulkResultsPage(createCorpusSelectionRequest(null), 3);
-        order.verify(examples).saveExamples(eq(review.getId()), anyList(), eq(EDITOR_AUTHORIZATION));
+        order.verify(examples).saveExamples(eq(reviewId), anyList(), eq(EDITOR_AUTHORIZATION));
     }
 
     @Test
     void randomSelectionAllowsForSavedExamplesAndFetchesOneServerSample() {
         givenSavedCorpusTokens(1L, 2L, 3L);
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(2), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(2), EDITOR_AUTHORIZATION);
         assertThat(captureSavedCorpusSelection()).extracting(SaveExampleRequest::tokenNumber).containsExactlyInAnyOrder(4L, 5L);
         verify(service).fetchRandomSamplePage(createCorpusSelectionRequest(2), 5, 1);
         verify(service, never()).searchExamples(anyString(), any(), anyInt(), anyBoolean(), anyString());
@@ -205,7 +186,7 @@ class CorpusServiceTest {
                 sampledExamples))
                 .when(service).fetchRandomSamplePage(createCorpusSelectionRequest(50), 50, 1);
 
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(50), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(50), EDITOR_AUTHORIZATION);
 
         assertThat(captureSavedCorpusSelection()).hasSize(50).extracting(SaveExampleRequest::tokenNumber).doesNotHaveDuplicates();
         verify(service, times(1)).fetchRandomSamplePage(any(), anyInt(), anyInt());
@@ -216,7 +197,7 @@ class CorpusServiceTest {
     void limitsTheSelectionWhenSavedExamplesDoNotMatchTheCurrentQuery() {
         givenSavedCorpusTokens(100L);
 
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(2), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(2), EDITOR_AUTHORIZATION);
 
         assertThat(captureSavedCorpusSelection()).hasSize(2).extracting(SaveExampleRequest::tokenNumber)
                 .doesNotContain(100L).doesNotHaveDuplicates();
@@ -233,12 +214,12 @@ class CorpusServiceTest {
                 List.of(createCorpusExample(5), createCorpusExample(6))))
                 .when(service).fetchRandomSamplePage(createCorpusSelectionRequest(3), 4, 2);
 
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(3), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(3), EDITOR_AUTHORIZATION);
 
         assertThat(captureSavedCorpusSelection()).extracting(SaveExampleRequest::tokenNumber).containsExactlyInAnyOrder(4L, 5L, 6L);
         var operations = inOrder(service, examples);
         operations.verify(service).fetchRandomSamplePage(createCorpusSelectionRequest(3), 4, 2);
-        operations.verify(examples).saveExamples(eq(review.getId()), anyList(), eq(EDITOR_AUTHORIZATION));
+        operations.verify(examples).saveExamples(eq(reviewId), anyList(), eq(EDITOR_AUTHORIZATION));
     }
 
     @Test
@@ -249,7 +230,7 @@ class CorpusServiceTest {
         doThrow(new CorpusUnavailableException(new RuntimeException()))
                 .when(service).fetchRandomSamplePage(createCorpusSelectionRequest(3), 3, 2);
 
-        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(3), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(3), EDITOR_AUTHORIZATION))
                 .isInstanceOf(CorpusUnavailableException.class);
         verify(examples, never()).saveExamples(any(), any(), any());
     }
@@ -257,7 +238,7 @@ class CorpusServiceTest {
     @Test
     void returnsAllRemainingOccurrencesIfFewerThanRequestedAreAvailable() {
         givenSavedCorpusTokens(1L, 2L, 3L, 4L);
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(50), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(50), EDITOR_AUTHORIZATION);
         assertThat(captureSavedCorpusSelection()).extracting(SaveExampleRequest::tokenNumber).containsExactly(5L);
     }
 
@@ -265,7 +246,7 @@ class CorpusServiceTest {
     void doesNotSavePartialSelectionsWhenACorpusPageFails() {
         doThrow(new CorpusUnavailableException(new RuntimeException())).when(service)
                 .fetchBulkResultsPage(createCorpusSelectionRequest(null), 2);
-        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION))
                 .isInstanceOf(CorpusUnavailableException.class);
         verify(examples, never()).saveExamples(any(), any(), any());
     }
@@ -274,28 +255,18 @@ class CorpusServiceTest {
     void handlesEmptySearchesWithoutSavingExamples() {
         doReturn(new CorpusSearchResponse(
                 Corpus.LVK2022, "LVK2022", "vārds", 1, 2, 0, List.of())).when(service).fetchBulkResultsPage(createCorpusSelectionRequest(null), 1);
-        service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION);
+        service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(null), EDITOR_AUTHORIZATION);
         assertThat(captureSavedCorpusSelection()).isEmpty();
-    }
-
-    @Test
-    void rejectsClosedAndMissingReviewsBeforeCallingTheCorpus() {
-        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(UUID.randomUUID(), createCorpusSelectionRequest(1), EDITOR_AUTHORIZATION))
-                .isInstanceOf(NotFoundException.class);
-        review.setStatus(ReviewStatus.NEEDS_EXPERT);
-        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(review.getId(), createCorpusSelectionRequest(1), EDITOR_AUTHORIZATION))
-                .isInstanceOf(ConflictException.class);
-        verify(service, never()).searchExamples(anyString(), any(), anyInt(), anyBoolean(), anyString());
     }
 
     @Test
     void marksSavedOccurrencesInSearchResults() {
         UUID savedId = UUID.randomUUID();
         doReturn(createCorpusPage(1)).when(service).searchExamples("vārds", Corpus.LVK2022, 1, true, Corpus.LVK2022.apiUrl);
-        when(examples.findSavedCorpusExamples(review.getId(), Corpus.LVK2022, List.of(1L, 2L)))
+        when(examples.findSavedCorpusExamples(reviewId, Corpus.LVK2022, List.of(1L, 2L)))
                 .thenReturn(Map.of(2L, new CorpusSearchResponse.SavedExample(savedId, true, null)));
 
-        var result = service.searchExamples(review.getId(), "vārds", Corpus.LVK2022, 1, true);
+        var result = service.searchExamples(reviewId, "vārds", Corpus.LVK2022, 1, true);
 
         assertThat(result.examples()).extracting(CorpusSearchResponse.CorpusExample::saved)
                 .containsExactly(null, new CorpusSearchResponse.SavedExample(savedId, true, null));

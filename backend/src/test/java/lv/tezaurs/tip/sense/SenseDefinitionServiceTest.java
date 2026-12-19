@@ -42,8 +42,10 @@ class SenseDefinitionServiceTest {
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
-    private final SenseDefinitionService definitions = new SenseDefinitionService(examples, model, tezaursModel, senseRepository,
-                    new ReviewAccessService(reviews, proxyUsernameResolver));
+    private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews, proxyUsernameResolver);
+    private final SenseService senseService = new SenseService(senseRepository, null, examples, reviewAccessService);
+    private final SenseDefinitionService definitions = new SenseDefinitionService(
+            examples, model, tezaursModel, senseRepository, reviewAccessService, senseService);
     private final Review review = new Review("vārds", ReviewStatus.NEW, "review01");
     private final Sense target = createSense("Jauna nozīme", null);
     private final Sense other = createSense("Cita nozīme", null);
@@ -56,7 +58,9 @@ class SenseDefinitionServiceTest {
         review.setStatus(ReviewStatus.IN_PROGRESS);
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
+        when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
         when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
+        when(senseRepository.findByIdAndReviewId(target.getId(), review.getId())).thenReturn(Optional.of(target));
         when(senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))
                 .thenReturn(List.of(target, other, dictionarySense));
     }
@@ -79,6 +83,18 @@ class SenseDefinitionServiceTest {
         assertThat(target.getGeneratedDefinition()).isEqualTo("Jaunais skaidrojums");
         assertThat(response.generatedDefinition()).isEqualTo(target.getGeneratedDefinition());
         assertThat(response.gloss()).isEqualTo("Jauna nozīme");
+    }
+
+    @Test
+    void reportsWhenTheSenseWasDeletedDuringGeneration() {
+        when(examples.findForReview(review.getId()))
+                .thenReturn(List.of(createExample(target, "Šo vārdu lieto tekstā.", true)));
+        when(senseRepository.findByIdAndReviewId(target.getId(), review.getId())).thenReturn(Optional.empty());
+        when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel("Jaunais skaidrojums"));
+
+        assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
+                .isInstanceOf(NotFoundException.class)
+                .hasMessage("Nozīme netika atrasta.");
     }
 
     @Test

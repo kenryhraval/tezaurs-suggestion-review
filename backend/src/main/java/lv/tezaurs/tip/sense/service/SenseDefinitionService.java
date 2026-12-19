@@ -22,7 +22,6 @@ import lv.tezaurs.tip.sense.dto.SenseResponse;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.springframework.stereotype.Service;
-import org.springframework.transaction.annotation.Transactional;
 
 @Service
 @RequiredArgsConstructor
@@ -36,21 +35,13 @@ public class SenseDefinitionService {
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
     private final ReviewAccessService reviewAccessService;
+    private final SenseService senseService;
 
-    @Transactional
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String authorization) {
-        Review review = reviewAccessService.lockReviewForSenseModel(reviewId, authorization);
+        Review review = reviewAccessService.getReviewForSenseModel(reviewId, authorization);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
-        Sense targetSense = savedSenses.stream()
-                .filter(sense -> sense.getId().equals(senseId))
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
-
-        List<Example> reviewExamples = exampleService.findForReview(reviewId);
-        List<Example> targetSenseExamples = reviewExamples.stream()
-                .filter(example -> belongsToSense(example, senseId))
-                .filter(Example::isApproved)
-                .toList();
+        Sense targetSense = findTargetSense(savedSenses, senseId);
+        List<Example> targetSenseExamples = approvedExamples(reviewId, senseId);
 
         if (targetSenseExamples.isEmpty()) {
             throw new ConflictException("Vispirms apstipriniet vismaz vienu šīs nozīmes piemēru.");
@@ -70,8 +61,21 @@ public class SenseDefinitionService {
             throw new SenseModelException(new IllegalArgumentException("Definition is blank or exceeds 10000 characters"));
         }
 
-        targetSense.setGeneratedDefinition(definition.trim());
-        return SenseResponse.from(targetSense);
+        return senseService.saveGeneratedDefinition(reviewId, senseId, definition.trim(), authorization);
+    }
+
+    private Sense findTargetSense(List<Sense> senses, UUID senseId) {
+        return senses.stream()
+                .filter(sense -> sense.getId().equals(senseId))
+                .findFirst()
+                .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
+    }
+
+    private List<Example> approvedExamples(UUID reviewId, UUID senseId) {
+        return exampleService.findForReview(reviewId).stream()
+                .filter(Example::isApproved)
+                .filter(example -> belongsToSense(example, senseId))
+                .toList();
     }
 
     private DefinitionResponseFromModel defineWithCommercialModel(String modelId, String lemma,
