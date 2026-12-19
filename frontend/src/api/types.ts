@@ -1,7 +1,3 @@
-export type CurrentUser = {
-  username: string | null
-}
-
 export type ReviewStatus =
   | 'NEW'
   | 'READY_FOR_REVIEW'
@@ -51,6 +47,9 @@ export type Review = {
   reviewedTerm: string
   status: ReviewStatus
   canDetachSuggestion: boolean
+  canEdit: boolean
+  canDecide: boolean
+  canMergeIntoReview: boolean
   availableStatusActions: ReviewStatus[]
   stage: ReviewStage | null
   assignee: string | null

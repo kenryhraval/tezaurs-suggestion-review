@@ -11,16 +11,14 @@ import { EditButton } from '../shared/EditButton'
 type Props = {
   review: Review
   historyRevision: number
-  username: string | null
   changingAssignment: boolean
-  editable: boolean
   onStatusChange: (status: 'IN_PROGRESS' | 'READY_FOR_REVIEW') => Promise<Review>
   onTitleChange: (title: string) => Promise<void>
   onLockChange: (locked: boolean) => Promise<void>
 }
 
 export function ReviewSummary({
-  review, historyRevision, username, changingAssignment, editable, onStatusChange, onTitleChange, onLockChange,
+  review, historyRevision, changingAssignment, onStatusChange, onTitleChange, onLockChange,
 }: Props) {
   const [assignmentError, setAssignmentError] = useState('')
   const [changingLock, setChangingLock] = useState(false)
@@ -35,7 +33,6 @@ export function ReviewSummary({
   const canTakeForReview = review.availableStatusActions.includes('IN_PROGRESS')
   const canRelease = reviewInProgress && review.availableStatusActions.includes('READY_FOR_REVIEW')
 
-  const isAssignee = reviewInProgress && username !== null && review.assignee === username
   const lockLabel = review.editingLocked ? 'Atslēgt perēkli' : 'Aizslēgt perēkli'
 
   async function handleAssignmentChange(nextStatus: 'IN_PROGRESS' | 'READY_FOR_REVIEW') {
@@ -99,10 +96,10 @@ export function ReviewSummary({
       </div>
       <div className="review-heading">
         <h2 className="suggestion-title">{review.reviewedTerm}</h2>
-        {editable && (
+        {review.canEdit && (
           <EditButton label="Labot perēkļa nosaukumu" onClick={openTitleEditor} />
         )}
-        {isAssignee && <button
+        {review.canDecide && <button
           type="button"
           className="icon-button review-lock-control"
           aria-pressed={review.editingLocked}
@@ -146,7 +143,7 @@ export function ReviewSummary({
               Paņemt
             </button>
           )}
-          {review.editingLocked && !isAssignee && <p className="muted">Labot var tikai atbildīgais.</p>}
+          {review.editingLocked && !review.canEdit && <p className="muted">Labot var tikai atbildīgais.</p>}
         </div>
       )}
       {review.type !== 'UNKNOWN' && <div className="review-summary-type">{reviewTypeLabels[review.type]}</div>}

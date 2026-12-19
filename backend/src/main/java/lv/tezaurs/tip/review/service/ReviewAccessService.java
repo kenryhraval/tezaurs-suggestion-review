@@ -2,9 +2,9 @@ package lv.tezaurs.tip.review.service;
 
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.user.service.CurrentUserService;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
@@ -18,7 +18,7 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class ReviewAccessService {
     private final ReviewRepository reviewRepository;
-    private final CurrentUserService currentUserService;
+    private final ProxyUsernameResolver proxyUsernameResolver;
 
     public Review getRequiredReview(UUID reviewId) {
         return reviewRepository.findById(reviewId).orElseThrow(() -> reviewNotFound(reviewId));
@@ -33,9 +33,22 @@ public class ReviewAccessService {
         return status == ReviewStatus.NEW || status == ReviewStatus.READY_FOR_REVIEW || status == ReviewStatus.GARBAGE;
     }
 
+    boolean canEdit(Review review, String username) {
+        return username != null && review.getStatus() == ReviewStatus.IN_PROGRESS
+                && editLockAllowsChanges(review, username);
+    }
+
+    boolean canDecide(Review review, String username) {
+        return review.getStatus() == ReviewStatus.IN_PROGRESS && isAssignee(review, username);
+    }
+
+    boolean canMergeIntoReview(Review review, String username) {
+        return username != null && review.getStatus() != ReviewStatus.COMPLETED
+                && editLockAllowsChanges(review, username);
+    }
+
     public boolean canDetachSuggestion(Review review, String username) {
-        return username != null && (canBeMergeSource(review.getStatus())
-                || (review.getStatus() == ReviewStatus.IN_PROGRESS && isAssignee(review, username)));
+        return canDecide(review, username) || (username != null && canBeMergeSource(review.getStatus()));
     }
 
     public void requireCanDetachSuggestion(Review review, String username) {
@@ -63,15 +76,15 @@ public class ReviewAccessService {
     }
 
     public void requireCanEditExamples(Review review, String authorization) {
-        requireCanEditExamplesAndSenses(review, currentUserService.requireUsername(authorization));
+        requireCanEditExamplesAndSenses(review, proxyUsernameResolver.requireUsername(authorization));
     }
 
     public void requireCanEditSenses(Review review, String authorization) {
-        requireCanEditExamplesAndSenses(review, currentUserService.requireUsername(authorization));
+        requireCanEditExamplesAndSenses(review, proxyUsernameResolver.requireUsername(authorization));
     }
 
     public void requireCanEditEntry(Review review, String authorization) {
-        requireEditLockAllowsChanges(review, currentUserService.requireUsername(authorization));
+        requireEditLockAllowsChanges(review, proxyUsernameResolver.requireUsername(authorization));
         if (!isInProgressAndDrafting(review) || review.getType() != ReviewType.ENTRY) {
             throw new ConflictException(
                     "Jauna šķirkļa melnrakstu var labot tikai stāvoklī “Apstrādē”, kad vārda lietojums ir apstiprināts.");
@@ -108,7 +121,7 @@ public class ReviewAccessService {
     @Transactional(propagation = Propagation.MANDATORY)
     public Review lockReviewForSenseModel(UUID reviewId, String authorization) {
         Review review = lockRequiredReview(reviewId);
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         requireCanEditExamplesAndSenses(review, username);
         return review;
     }
@@ -118,9 +131,13 @@ public class ReviewAccessService {
     }
 
     public void requireEditLockAllowsChanges(Review review, String username) {
-        if (review.isEditingLocked() && !isAssignee(review, username)) {
+        if (!editLockAllowsChanges(review, username)) {
             throw new ConflictException("Perēkli var labot tikai redaktors, kurš to slēdzis.");
         }
+    }
+
+    private boolean editLockAllowsChanges(Review review, String username) {
+        return !review.isEditingLocked() || isAssignee(review, username);
     }
 
     private boolean isAssignee(Review review, String username) {
@@ -141,7 +158,7 @@ public class ReviewAccessService {
 
     private void requireCanEditSenseDraft(Review review, String authorization, String notDraftingMessage) {
         requireCanEditSenses(review, authorization);
-        if (!isInProgressAndDrafting(review)) {
+        if (review.getStage() != ReviewStage.DRAFTING) {
             throw new ConflictException(notDraftingMessage);
         }
     }

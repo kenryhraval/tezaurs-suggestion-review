@@ -1,5 +1,5 @@
-import { useLoaderData, useRouteLoaderData, useOutletContext } from 'react-router'
-import type { CurrentUser, Review, ReviewStatus } from '../api/types'
+import { useLoaderData, useOutletContext } from 'react-router'
+import type { Review, ReviewStatus } from '../api/types'
 import * as reviewsApi from '../api/reviews'
 import { ReviewDetails } from '../components/review/ReviewDetails'
 
@@ -9,7 +9,6 @@ export type ReviewPageContext = {
 
 export function ReviewPage() {
   const review = useLoaderData<Review>()
-  const currentUser = useRouteLoaderData<CurrentUser>('root')
   const context = useOutletContext<ReviewPageContext>()
 
   function handleChangeReviewStatus(status: ReviewStatus, completionNote?: string): Promise<Review> {
@@ -19,7 +18,6 @@ export function ReviewPage() {
   return <ReviewDetails
     key={review.id}
     initialReview={review}
-    username={currentUser?.username ?? null}
     onStatusChange={handleChangeReviewStatus}
     onReviewUpdated={context.onReviewUpdated}
   />

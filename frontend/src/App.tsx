@@ -1,7 +1,6 @@
 import './App.css'
 import { createBrowserRouter } from 'react-router'
 import { RouterProvider } from 'react-router/dom'
-import { loadCurrentUser } from './user/currentUserLoader'
 import { ReviewLoading } from './components/review/ReviewLoading'
 import { ReviewErrorPage } from './pages/ReviewErrorPage'
 import { ReviewPage } from './pages/ReviewPage'
@@ -10,9 +9,7 @@ import { loadReview, rejectUnknownReviewPath } from './review/reviewLoader'
 
 const router = createBrowserRouter([
   {
-    id: 'root',
     path: '/',
-    loader: loadCurrentUser,
     Component: MainPage,
     HydrateFallback: () => null,
     children: [

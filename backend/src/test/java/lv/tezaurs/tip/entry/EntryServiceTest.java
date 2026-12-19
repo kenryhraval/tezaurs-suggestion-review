@@ -12,7 +12,7 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
@@ -49,7 +49,7 @@ class EntryServiceTest {
         lexemeRepository = mock(LexemeRepository.class);
         reviewRepository = mock(ReviewRepository.class);
         tezaurs = mock(TezaursService.class);
-        var reviewAccessService = new ReviewAccessService(reviewRepository, new CurrentUserService());
+        var reviewAccessService = new ReviewAccessService(reviewRepository, new ProxyUsernameResolver());
         var lexemeService = new LexemeService(new EntryLookupService(entryRepository), lexemeRepository,
                 tezaurs, reviewAccessService);
         service = new EntryService(entryRepository, lexemeService, tezaurs, reviewAccessService);

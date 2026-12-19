@@ -7,7 +7,7 @@ import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
@@ -44,17 +44,17 @@ class SenseClusteringServiceTest {
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final SenseService senses = mock(SenseService.class);
-    private final CurrentUserService currentUserService = spy(new CurrentUserService());
+    private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
     private final SenseClusteringService service =
             new SenseClusteringService(examples, commercialModel, tezaursModel, senseRepository, senses,
-                    new ReviewAccessService(reviews, currentUserService));
+                    new ReviewAccessService(reviews, proxyUsernameResolver));
 
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
     private final Sense existingSense = new Sense(UUID.randomUUID(), review.getId(), "Esošā nozīme", 7, 1);
 
     @BeforeEach
     void prepareReview() {
-        when(currentUserService.usernameFrom("editor")).thenReturn(Optional.of("editor"));
+        when(proxyUsernameResolver.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
         when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));

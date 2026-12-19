@@ -11,7 +11,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.LongStream;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
@@ -39,7 +39,7 @@ class CorpusServiceTest {
 
     @BeforeEach
     void setUpCorpusSelection() {
-        service = spy(new CorpusService(new ReviewAccessService(reviews, new CurrentUserService()), examples));
+        service = spy(new CorpusService(new ReviewAccessService(reviews, new ProxyUsernameResolver()), examples));
         review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);

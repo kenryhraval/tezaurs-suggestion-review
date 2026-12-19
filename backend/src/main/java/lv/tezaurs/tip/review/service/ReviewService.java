@@ -5,7 +5,7 @@ import java.util.List;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
 import lv.tezaurs.tip.review.dto.ReviewListItemResponse;
 import lv.tezaurs.tip.review.dto.ReviewPageResponse;
@@ -56,7 +56,7 @@ public class ReviewService {
     private final SecureRandom random = new SecureRandom();
     private final ReviewAccessService reviewAccessService;
     private final ReviewWorkflowService reviewWorkflowService;
-    private final CurrentUserService currentUserService;
+    private final ProxyUsernameResolver proxyUsernameResolver;
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void createFromSuggestion(String submittedTerm, ReviewStatus initialStatus, IncubatorSuggestion suggestion) {
@@ -110,14 +110,14 @@ public class ReviewService {
         Review review = reviewRepository.findByPublicId(publicId)
                 .orElseThrow(() -> new NotFoundException("Perēklis “" + publicId + "” netika atrasts."));
 
-        return toResponse(review, currentUserService.usernameFrom(authorization).orElse(null));
+        return toResponse(review, proxyUsernameResolver.usernameFrom(authorization).orElse(null));
     }
 
     @Transactional
     public ReviewResponse changeStatus(UUID reviewId, UpdateStatusRequest request, String authorization) {
         Review review = reviewAccessService.lockRequiredReview(reviewId);
         ReviewStatus nextStatus = request.status();
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         reviewAccessService.requireCanEditStatus(review, nextStatus, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
@@ -140,7 +140,7 @@ public class ReviewService {
     @Transactional
     public List<SenseResponse> moveSenseToNewReview(UUID reviewId, UUID senseId, String authorization) {
         Review review = reviewAccessService.lockRequiredReview(reviewId);
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         reviewAccessService.requireCanDetachSense(review, authorization);
 
         Review newReview = createReview(review.getReviewedTerm(), ReviewStatus.READY_FOR_REVIEW);
@@ -158,7 +158,7 @@ public class ReviewService {
     @Transactional
     public ReviewResponse changeLock(UUID reviewId, boolean locked, String authorization) {
         Review review = reviewAccessService.lockRequiredReview(reviewId);
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         reviewAccessService.requireActiveAssignee(review, username);
 
         review.setEditingLocked(locked);
@@ -188,7 +188,7 @@ public class ReviewService {
         }
 
         Review targetReview = reviewAccessService.lockRequiredReview(targetReviewId);
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         reviewAccessService.requireCanMergeIntoReview(targetReview, username);
         List<Review> sources = sourceReviewIds.stream().distinct().sorted()
                 .map(sourceId -> lockEditableReview(sourceId, username)).toList();
@@ -216,7 +216,7 @@ public class ReviewService {
     @Transactional
     public ReviewResponse moveSuggestionToNewReview(UUID reviewId, Integer suggestionId, String authorization) {
         Review review = reviewAccessService.lockRequiredReview(reviewId);
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         reviewAccessService.requireCanDetachSuggestion(review, username);
         ReviewSuggestion link = review.getSuggestions().stream()
                 .filter(item -> item.getSourceSuggestion().getId().equals(suggestionId))
@@ -236,7 +236,7 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse updateTitle(UUID reviewId, UpdateReviewTitleRequest request, String authorization) {
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         Review review = lockEditableReview(reviewId, username);
         reviewAccessService.requireInProgress(review);
 
@@ -250,7 +250,7 @@ public class ReviewService {
     @Transactional
     public ReviewResponse changeType(UUID reviewId, UpdateReviewTypeRequest request, String authorization) {
         Review review = reviewAccessService.lockRequiredReview(reviewId);
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         reviewAccessService.requireActiveAssignee(review, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
@@ -277,7 +277,7 @@ public class ReviewService {
     @Transactional
     public ReviewResponse recordTezaursMeaningCheck(UUID reviewId, MeaningDecisionRequest request, String authorization) {
         Review review = reviewAccessService.lockRequiredReview(reviewId);
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         reviewAccessService.requireActiveAssignee(review, username);
         if (review.getType() != ReviewType.SENSE || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId())) {
             throw new ConflictException("Šķirkļa izvēle ir mainījusies. Atkārtojiet pārbaudi Tēzaurā.");
@@ -304,7 +304,7 @@ public class ReviewService {
     @Transactional
     public ReviewResponse recordUsageDecision(UUID reviewId, UsageDecisionRequest request, String authorization) {
         Review review = reviewAccessService.lockRequiredReview(reviewId);
-        String username = currentUserService.requireUsername(authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
         reviewAccessService.requireActiveAssignee(review, username);
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
@@ -339,7 +339,10 @@ public class ReviewService {
 
     private ReviewResponse toResponse(Review review, String username) {
         return ReviewResponse.from(review, reviewWorkflowService.availableStatusActions(review, username),
-                reviewAccessService.canDetachSuggestion(review, username));
+                reviewAccessService.canDetachSuggestion(review, username),
+                reviewAccessService.canEdit(review, username),
+                reviewAccessService.canDecide(review, username),
+                reviewAccessService.canMergeIntoReview(review, username));
     }
 
     private void applyStatusChange(Review review, ReviewStatus newStatus, String username) {

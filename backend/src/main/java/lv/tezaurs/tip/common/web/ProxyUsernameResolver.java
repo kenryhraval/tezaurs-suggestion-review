@@ -1,4 +1,4 @@
-package lv.tezaurs.tip.user.service;
+package lv.tezaurs.tip.common.web;
 
 import java.nio.charset.StandardCharsets;
 import java.util.Base64;
@@ -7,7 +7,7 @@ import lv.tezaurs.tip.common.error.ConflictException;
 import org.springframework.stereotype.Service;
 
 @Service
-public class CurrentUserService {
+public class ProxyUsernameResolver {
     private static final String BASIC_PREFIX = "Basic ";
 
     public String requireUsername(String authorization) {

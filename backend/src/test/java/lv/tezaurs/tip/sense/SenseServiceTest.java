@@ -8,7 +8,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
@@ -43,7 +43,7 @@ class SenseServiceTest {
     private final TezaursService tezaursSenses = mock(TezaursService.class);
     private final ExampleService examples = mock(ExampleService.class);
     private final SenseService service = new SenseService(senses, tezaursSenses, examples,
-            new ReviewAccessService(reviews, new CurrentUserService()));
+            new ReviewAccessService(reviews, new ProxyUsernameResolver()));
     private final List<Sense> saved = new ArrayList<>();
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
 

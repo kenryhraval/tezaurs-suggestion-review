@@ -13,13 +13,12 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.service.EntryService;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
-import lv.tezaurs.tip.review.dto.ReviewResponse;
 import lv.tezaurs.tip.review.dto.ReviewSort;
 import lv.tezaurs.tip.review.dto.ReviewSuggestionResponse;
 import lv.tezaurs.tip.review.dto.UpdateReviewTitleRequest;
@@ -44,7 +43,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 import org.junit.jupiter.params.provider.EnumSource;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 import org.springframework.data.domain.PageImpl;
 import org.springframework.data.domain.Pageable;
@@ -57,16 +55,16 @@ class ReviewServiceTest {
     private final EntryService entries = mock(EntryService.class);
     private final ExampleService reviewExamples = mock(ExampleService.class);
     private final SenseService senses = mock(SenseService.class);
-    private final CurrentUserService currentUserService = spy(new CurrentUserService());
-    private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews, currentUserService);
+    private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
+    private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews, proxyUsernameResolver);
     private final ReviewHistoryService reviewHistory = new ReviewHistoryService(history, reviewAccessService);
     private final ReviewService service = new ReviewService(reviews, reviewHistory, reviewSuggestions, tezaursEntries,
             entries, senses, reviewExamples,
-            reviewAccessService, new ReviewWorkflowService(reviewAccessService), currentUserService);
+            reviewAccessService, new ReviewWorkflowService(reviewAccessService), proxyUsernameResolver);
 
     @BeforeEach
     void setUp() {
-        when(currentUserService.usernameFrom(org.mockito.ArgumentMatchers.anyString()))
+        when(proxyUsernameResolver.usernameFrom(org.mockito.ArgumentMatchers.anyString()))
                 .thenAnswer(call -> Optional.of(call.getArgument(0, String.class)));
         when(reviews.save(any(Review.class))).thenAnswer(call -> call.getArgument(0));
     }

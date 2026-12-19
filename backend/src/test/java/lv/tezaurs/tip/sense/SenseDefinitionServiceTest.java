@@ -9,7 +9,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
@@ -41,9 +41,9 @@ class SenseDefinitionServiceTest {
     private final CommercialModelService model = mock(CommercialModelService.class);
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
-    private final CurrentUserService currentUserService = spy(new CurrentUserService());
+    private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
     private final SenseDefinitionService definitions = new SenseDefinitionService(examples, model, tezaursModel, senseRepository,
-                    new ReviewAccessService(reviews, currentUserService));
+                    new ReviewAccessService(reviews, proxyUsernameResolver));
     private final Review review = new Review("vārds", ReviewStatus.NEW, "review01");
     private final Sense target = createSense("Jauna nozīme", null);
     private final Sense other = createSense("Cita nozīme", null);
@@ -52,7 +52,7 @@ class SenseDefinitionServiceTest {
 
     @BeforeEach
     void setUpReview() {
-        when(currentUserService.usernameFrom("editor")).thenReturn(Optional.of("editor"));
+        when(proxyUsernameResolver.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review.setStatus(ReviewStatus.IN_PROGRESS);
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);

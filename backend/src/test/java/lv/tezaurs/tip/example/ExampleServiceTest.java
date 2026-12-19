@@ -8,7 +8,7 @@ import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.util.CorpusTextFormatter;
@@ -34,15 +34,15 @@ class ExampleServiceTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final ExampleRepository exampleRepository = mock(ExampleRepository.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
-    private final CurrentUserService currentUserService = spy(new CurrentUserService());
+    private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
     private final ExampleService service = new ExampleService(exampleRepository, new SenseLookupService(senseRepository),
-            new ReviewAccessService(reviews, currentUserService));
+            new ReviewAccessService(reviews, proxyUsernameResolver));
     private Review review;
 
     @BeforeEach
     void prepareReview() {
-        when(currentUserService.usernameFrom("user")).thenReturn(Optional.of("user"));
-        when(currentUserService.usernameFrom("editor")).thenReturn(Optional.of("editor"));
+        when(proxyUsernameResolver.usernameFrom("user")).thenReturn(Optional.of("user"));
+        when(proxyUsernameResolver.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);

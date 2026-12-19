@@ -78,7 +78,7 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
         </fieldset>
         <div className="intake-merge">
           <h4 className="review-subheading">1.2. Pievienot citus perēkļus</h4>
-          <ReviewMergeSearch key={review.reviewedTerm} review={review} onMerge={status === 'COMPLETED' ? undefined : onMerge} />
+          <ReviewMergeSearch key={review.reviewedTerm} review={review} onMerge={onMerge} />
         </div>
         {status === 'READY_FOR_REVIEW' && availableStatusActions.includes('IN_PROGRESS') && (
           <>

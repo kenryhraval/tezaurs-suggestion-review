@@ -1,4 +1,4 @@
-package lv.tezaurs.tip.user.service;
+package lv.tezaurs.tip.common.web;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
@@ -8,8 +8,8 @@ import java.util.Base64;
 import lv.tezaurs.tip.common.error.ConflictException;
 import org.junit.jupiter.api.Test;
 
-class CurrentUserServiceTest {
-    private final CurrentUserService service = new CurrentUserService();
+class ProxyUsernameResolverTest {
+    private final ProxyUsernameResolver service = new ProxyUsernameResolver();
 
     @Test
     void extractsTheBasicAuthUsername() {

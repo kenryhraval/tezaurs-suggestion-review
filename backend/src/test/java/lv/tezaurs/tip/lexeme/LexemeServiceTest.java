@@ -10,7 +10,7 @@ import static org.mockito.Mockito.withSettings;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.user.service.CurrentUserService;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
@@ -44,7 +44,7 @@ class LexemeServiceTest {
         reviewRepository = mock(ReviewRepository.class, withSettings().mockMaker(MockMakers.PROXY));
         TezaursService tezaurs = mock(TezaursService.class);
         service = new LexemeService(new EntryLookupService(entryRepository), lexemeRepository,
-                tezaurs, new ReviewAccessService(reviewRepository, new CurrentUserService()));
+                tezaurs, new ReviewAccessService(reviewRepository, new ProxyUsernameResolver()));
 
         when(tezaurs.lexemeRoleExists(1)).thenReturn(true);
         when(tezaurs.paradigmExists(10)).thenReturn(true);

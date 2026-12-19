@@ -22,12 +22,11 @@ type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'draft'
 
 type Props = {
   initialReview: Review
-  username: string | null
   onStatusChange: (status: ReviewStatus, completionNote?: string) => Promise<Review>
   onReviewUpdated: (review: Review) => void
 }
 
-export function ReviewDetails({ initialReview, username, onStatusChange, onReviewUpdated }: Props) {
+export function ReviewDetails({ initialReview, onStatusChange, onReviewUpdated }: Props) {
   const [expandedSections, setExpandedSections] = useState<Partial<Record<ReviewSection, boolean>>>({})
   const [changingAssignment, setChangingAssignment] = useState(false)
   const [review, setReview] = useState(initialReview)
@@ -39,12 +38,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
     return () => { document.title = previousTitle }
   }, [review.reviewedTerm])
 
-  const { status, stage, assignee } = review
-
-  // visibility and control rules for workflow
-  const lockedForCurrentUser = review.editingLocked && assignee !== username
-  const editable = status === 'IN_PROGRESS' && !lockedForCurrentUser
-  const canDecide = status === 'IN_PROGRESS' && username !== null && assignee === username
+  const { status, stage, canEdit, canDecide } = review
   const showTezaurs = status !== 'NEW' && status !== 'GARBAGE' && status !== 'READY_FOR_REVIEW'
   const showUsage = showTezaurs && (stage === 'CHECKING_USAGE' || stage === 'DRAFTING')
   const showDraft = showTezaurs && stage === 'DRAFTING'
@@ -130,10 +124,8 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
     <article className="details review-workspace">
       <ReviewSummary
         review={review}
-        username={username}
         historyRevision={historyRevision}
         changingAssignment={changingAssignment}
-        editable={editable}
         onStatusChange={handleAssignmentChange}
         onTitleChange={handleUpdateReviewTitle}
         onLockChange={handleChangeLock}
@@ -149,10 +141,10 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
           suggestions={sources.length > 0 && (
             <SuggestionSourcesList sources={sources} onDetach={review.canDetachSuggestion ? handleDetach : undefined} />
           )}
-          onMerge={lockedForCurrentUser ? undefined : async (sourceIds) => {
+          onMerge={review.canMergeIntoReview ? async (sourceIds) => {
             applyReviewUpdate(await reviewsApi.mergeIntoReview(review.id, sourceIds))
             setHistoryRevision((revision) => revision + 1)
-          }}
+          } : undefined}
           {...sectionExpansion('intake')}
         />
 
@@ -181,7 +173,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             onSaveDecision={handleUsageDecision}
             canDecide={canDecide}
             {...sectionExpansion('usage')}
-            readOnly={!editable}
+            readOnly={!canEdit}
           />
         )}
 
@@ -194,7 +186,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             exampleCountsError={data.exampleCountsError}
             loading={data.sensesLoading}
             readError={data.sensesError}
-            editable={editable}
+            editable={canEdit}
             {...sectionExpansion('draft')}
             onSenseUpdated={data.handleSenseUpdated}
             onSensesReplaced={data.replaceSenses}
@@ -204,7 +196,7 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             {review.type === 'ENTRY' && <>
               <h4 className="review-subheading">4.3. Šķirkļa sagatavošana</h4>
               <p className="review-subtitle">Norādiet šķirkļa datus un leksēmas.</p>
-              <EntryForm reviewId={review.id} editable={editable} options={data.formOptions} />
+              <EntryForm reviewId={review.id} editable={canEdit} options={data.formOptions} />
             </>}
             <ReviewCompletion
               sectionNumber={review.type === 'ENTRY' ? '4.4.' : '4.3.'}

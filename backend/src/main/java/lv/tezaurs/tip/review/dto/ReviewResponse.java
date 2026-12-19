@@ -18,6 +18,9 @@ public record ReviewResponse(
         String reviewedTerm,
         ReviewStatus status,
         boolean canDetachSuggestion,
+        boolean canEdit,
+        boolean canDecide,
+        boolean canMergeIntoReview,
         List<ReviewStatus> availableStatusActions,
         ReviewStage stage,
         String assignee,
@@ -30,7 +33,8 @@ public record ReviewResponse(
         Instant createdAt,
         List<ReviewSuggestionResponse> sources) {
 
-    public static ReviewResponse from(Review review, List<ReviewStatus> availableStatusActions, boolean canDetachSuggestion) {
+    public static ReviewResponse from(Review review, List<ReviewStatus> availableStatusActions,
+            boolean canDetachSuggestion, boolean canEdit, boolean canDecide, boolean canMergeIntoReview) {
         List<ReviewSuggestionResponse> suggestions = review.getSuggestions().stream()
                 .sorted(Comparator.comparingInt(link -> link.getSourceSuggestion().getId()))
                 .map(ReviewSuggestionResponse::from)
@@ -42,6 +46,9 @@ public record ReviewResponse(
                 .reviewedTerm(review.getReviewedTerm())
                 .status(review.getStatus())
                 .canDetachSuggestion(canDetachSuggestion)
+                .canEdit(canEdit)
+                .canDecide(canDecide)
+                .canMergeIntoReview(canMergeIntoReview)
                 .availableStatusActions(availableStatusActions)
                 .stage(review.getStage())
                 .assignee(review.getAssignee())
