@@ -30,6 +30,8 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
 
 class LexemeServiceTest {
+    private static final String EDITOR_AUTHORIZATION = "Basic ZWRpdG9yOnRlc3Q=";
+
     private EntryRepository entryRepository;
     private LexemeRepository lexemeRepository;
     private ReviewRepository reviewRepository;
@@ -57,7 +59,7 @@ class LexemeServiceTest {
         Lexeme primary = createLexeme(entry.getId(), "jauns vārds", true, 1);
         stubEntryAndLexemes(review, entry, List.of(primary));
 
-        var response = service.create(review.getId(), createLexemeRequest("jaunvārds", false), "editor");
+        var response = service.create(review.getId(), createLexemeRequest("jaunvārds", false), EDITOR_AUTHORIZATION);
 
         assertThat(response.lemma()).isEqualTo("jaunvārds");
         assertThat(response.primary()).isFalse();
@@ -73,7 +75,7 @@ class LexemeServiceTest {
         when(lexemeRepository.findByIdAndEntryId(newPrimary.getId(), entry.getId()))
                 .thenReturn(Optional.of(newPrimary));
 
-        service.update(review.getId(), newPrimary.getId(), createLexemeRequest("jaunvārds", true), "editor");
+        service.update(review.getId(), newPrimary.getId(), createLexemeRequest("jaunvārds", true), EDITOR_AUTHORIZATION);
 
         assertThat(oldPrimary.isPrimary()).isFalse();
         assertThat(newPrimary.isPrimary()).isTrue();
@@ -88,7 +90,7 @@ class LexemeServiceTest {
         when(lexemeRepository.findByIdAndEntryId(primary.getId(), entry.getId()))
                 .thenReturn(Optional.of(primary));
 
-        assertThatThrownBy(() -> service.delete(review.getId(), primary.getId(), "editor"))
+        assertThatThrownBy(() -> service.delete(review.getId(), primary.getId(), EDITOR_AUTHORIZATION))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -105,7 +107,7 @@ class LexemeServiceTest {
         Review review = createEditableEntryReview();
         review.setStatus(ReviewStatus.COMPLETED);
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
-        assertThatThrownBy(() -> service.create(review.getId(), createLexemeRequest("vārds", false), "editor"))
+        assertThatThrownBy(() -> service.create(review.getId(), createLexemeRequest("vārds", false), EDITOR_AUTHORIZATION))
                 .isInstanceOf(ConflictException.class);
     }
 

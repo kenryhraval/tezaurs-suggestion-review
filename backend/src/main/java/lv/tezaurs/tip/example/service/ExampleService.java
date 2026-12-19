@@ -143,7 +143,7 @@ public class ExampleService {
     public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String authorization) {
 
         Review review = reviewAccessService.lockRequiredReview(reviewId);
-        String username = currentUserService.usernameFrom(authorization).orElse(null);
+        String username = currentUserService.requireUsername(authorization);
         reviewAccessService.requireCanEditExamplesAs(review, username);
 
         long savedExampleCount = exampleRepository.countByReviewId(reviewId);

@@ -35,6 +35,8 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class EntryServiceTest {
+    private static final String EDITOR_AUTHORIZATION = "Basic ZWRpdG9yOnRlc3Q=";
+
     private EntryRepository entryRepository;
     private LexemeRepository lexemeRepository;
     private ReviewRepository reviewRepository;
@@ -95,7 +97,7 @@ class EntryServiceTest {
         when(entryRepository.findFirstByHeadingOrderByHomonymNoDesc("jauns vārds"))
                 .thenReturn(Optional.of(otherDraft));
 
-        service.ensureDraftExists(review.getId(), "editor");
+        service.ensureDraftExists(review.getId(), EDITOR_AUTHORIZATION);
 
         var savedEntry = ArgumentCaptor.forClass(Entry.class);
         var savedLexeme = ArgumentCaptor.forClass(Lexeme.class);
@@ -125,7 +127,7 @@ class EntryServiceTest {
         var request = new SaveEntryRequest(
                 heading, EntryType.WORD, null, null, null, null, "updated note");
 
-        var response = service.update(review.getId(), request, "editor");
+        var response = service.update(review.getId(), request, EDITOR_AUTHORIZATION);
 
         assertThat(response.heading()).isEqualTo(heading);
         assertThat(response.notes()).isEqualTo("updated note");
@@ -141,7 +143,7 @@ class EntryServiceTest {
         entry.update("edited heading", 2, EntryType.WORD, null, null, null, null, "saved note");
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
-        service.ensureDraftExists(review.getId(), "editor");
+        service.ensureDraftExists(review.getId(), EDITOR_AUTHORIZATION);
 
         assertThat(entry.getHeading()).isEqualTo("edited heading");
         assertThat(entry.getNotes()).isEqualTo("saved note");
@@ -170,9 +172,9 @@ class EntryServiceTest {
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
         assertThat(service.find(review.getId())).isEmpty();
-        assertThatThrownBy(() -> service.ensureDraftExists(review.getId(), "editor")).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.ensureDraftExists(review.getId(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
         var request = new SaveEntryRequest("existing", EntryType.WORD, null, null, null, null, null);
-        assertThatThrownBy(() -> service.update(review.getId(), request, "editor")).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.update(review.getId(), request, EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
         verify(entryRepository, never()).save(any());
     }
 

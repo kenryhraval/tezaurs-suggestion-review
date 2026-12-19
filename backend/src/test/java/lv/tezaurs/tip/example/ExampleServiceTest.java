@@ -42,6 +42,7 @@ class ExampleServiceTest {
     @BeforeEach
     void prepareReview() {
         when(currentUserService.usernameFrom("user")).thenReturn(Optional.of("user"));
+        when(currentUserService.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
@@ -134,11 +135,20 @@ class ExampleServiceTest {
     }
 
     @Test
+    void rejectsSavingExamplesWithoutAnEditorUsername() {
+        var request = createExternalExampleRequest("https://example.com");
+
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), "invalid"))
+                .isInstanceOf(ConflictException.class).hasMessage("Lai veiktu šo darbību, jāpiesakās.");
+        verify(exampleRepository, never()).save(any());
+    }
+
+    @Test
     void rejectsHighlightBoundariesOutsideTheSavedCitation() {
         var request = new SaveExampleRequest(ExampleSource.CORPUS, Corpus.LVK2022, 123L,
                 "lemt", "Viņi lemj.", "https://korpuss.lv", null, null, 5, 100);
 
-        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), null))
+        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), "user"))
                 .isInstanceOf(ConflictException.class).hasMessage("Piemēra izcēluma robežas nav derīgas.");
         verify(exampleRepository, never()).save(any());
     }
@@ -154,17 +164,17 @@ class ExampleServiceTest {
     @Test
     void rejectsUnsafeSourceUrlsAndInconsistentCorpusMetadata() {
         for (String url : new String[]{"javascript:alert(1)", "https://", "bad url", "file:///tmp/example"}) {
-            assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(createExternalExampleRequest(url)), null))
+            assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(createExternalExampleRequest(url)), "user"))
                     .isInstanceOf(ConflictException.class);
         }
         var savedExamples = service.saveExamples(review.getId(),
-                List.of(createExternalExampleRequest("https://example.com")), null);
+                List.of(createExternalExampleRequest("https://example.com")), "user");
         assertThat(savedExamples.getFirst().source()).isEqualTo(ExampleSource.EXTERNAL);
         assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(new SaveExampleRequest(
-                ExampleSource.CORPUS, null, null, "vārds", "citāts", "https://example.com", null, null, null, null)), null))
+                ExampleSource.CORPUS, null, null, "vārds", "citāts", "https://example.com", null, null, null, null)), "user"))
                 .isInstanceOf(ConflictException.class);
         assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(new SaveExampleRequest(
-                ExampleSource.EXTERNAL, Corpus.LVK2022, null, "vārds", "citāts", "https://example.com", null, null, null, null)), null))
+                ExampleSource.EXTERNAL, Corpus.LVK2022, null, "vārds", "citāts", "https://example.com", null, null, null, null)), "user"))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -178,8 +188,8 @@ class ExampleServiceTest {
         when(exampleRepository.findByReviewIdAndCorpusAndTokenNumber(review.getId(), Corpus.LVK2022, 123L))
                 .thenReturn(Optional.of(existing));
 
-        assertThat(service.saveExamples(review.getId(), List.of(existingRequest), null).getFirst().id()).isEqualTo(existing.getId());
-        assertThat(service.saveExamples(review.getId(), List.of(otherRequest), null).getFirst().id()).isNotEqualTo(existing.getId());
+        assertThat(service.saveExamples(review.getId(), List.of(existingRequest), "user").getFirst().id()).isEqualTo(existing.getId());
+        assertThat(service.saveExamples(review.getId(), List.of(otherRequest), "user").getFirst().id()).isNotEqualTo(existing.getId());
         verify(exampleRepository).save(any());
     }
 

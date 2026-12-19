@@ -63,7 +63,7 @@ public class ReviewAccessService {
     }
 
     public void requireCanEditExamples(Review review, String authorization) {
-        requireCanEditExamplesAs(review, currentUserService.usernameFrom(authorization).orElse(null));
+        requireCanEditExamplesAs(review, currentUserService.requireUsername(authorization));
     }
 
     public void requireCanEditExamplesAs(Review review, String username) {
@@ -71,11 +71,11 @@ public class ReviewAccessService {
     }
 
     public void requireCanEditSenses(Review review, String authorization) {
-        requireCanEditExamplesAndSenses(review, currentUserService.usernameFrom(authorization).orElse(null));
+        requireCanEditExamplesAndSenses(review, currentUserService.requireUsername(authorization));
     }
 
     public void requireCanEditEntry(Review review, String authorization) {
-        requireEditLockAllowsChanges(review, currentUserService.usernameFrom(authorization).orElse(null));
+        requireEditLockAllowsChanges(review, currentUserService.requireUsername(authorization));
         if (!isInProgressAndDrafting(review) || review.getType() != ReviewType.ENTRY) {
             throw new ConflictException(
                     "Jauna šķirkļa melnrakstu var labot tikai stāvoklī “Apstrādē”, kad vārda lietojums ir apstiprināts.");
