@@ -26,7 +26,6 @@ import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.entity.SenseOrigin;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
-import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -41,7 +40,6 @@ public class SenseService {
 
     private final SenseRepository senseRepository;
     private final TezaursService tezaursService;
-    private final TezaursFlagService tezaursFlagService;
     private final ExampleService exampleService;
     private final ReviewAccessService reviewAccessService;
 
@@ -196,9 +194,6 @@ public class SenseService {
         }
         boolean approved = request.approved() == null ? sense.isApproved() : request.approved();
         validateParent(review, sense.getId(), request, senses, approved);
-        if (request.flags() != null) {
-            tezaursFlagService.validate("S", request.flags());
-        }
         if (approved) {
             reviewAccessService.requireCanApproveSense(review, authorization);
         }
@@ -221,9 +216,6 @@ public class SenseService {
         sense.setParentSenseId(request.parentSenseId());
         sense.setApproved(approved);
         sense.setOrderNo(orderNo);
-        if (request.flags() != null) {
-            sense.setFlags(new HashMap<>(request.flags()));
-        }
         if (leavesSiblings) {
             renumberSiblings(senses, previousParentId);
         }

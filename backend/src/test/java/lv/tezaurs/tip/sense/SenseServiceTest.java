@@ -6,7 +6,6 @@ import static org.mockito.Mockito.*;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lv.tezaurs.tip.user.service.CurrentUserService;
@@ -31,7 +30,6 @@ import lv.tezaurs.tip.sense.repository.SenseRepository;
 import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
 import lv.tezaurs.tip.tezaurs.dto.TezaursSenseResponse;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
-import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,9 +39,8 @@ class SenseServiceTest {
     private final SenseRepository senses = mock(SenseRepository.class);
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final TezaursService tezaursSenses = mock(TezaursService.class);
-    private final TezaursFlagService flags = mock(TezaursFlagService.class);
     private final ExampleService examples = mock(ExampleService.class);
-    private final SenseService service = new SenseService(senses, tezaursSenses, flags, examples,
+    private final SenseService service = new SenseService(senses, tezaursSenses, examples,
             new ReviewAccessService(reviews, new CurrentUserService()));
     private final List<Sense> saved = new ArrayList<>();
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
@@ -116,7 +113,6 @@ class SenseServiceTest {
         var created = service.create(review.getId(), createSenseRequest(" Meaning ", null, null), "editor").getFirst();
         assertThat(created.gloss()).isEqualTo("Meaning");
         assertThat(created.approved()).isFalse();
-        assertThat(created.flags()).isEmpty();
 
         var approved = service.update(review.getId(), created.id(), createSenseRequest("Meaning", null, true), "editor").getFirst();
         assertThat(approved.approved()).isTrue();
@@ -138,18 +134,15 @@ class SenseServiceTest {
     }
 
     @Test
-    void descriptionAndApprovalChangesPreserveFlagsAndExampleAssignments() {
+    void descriptionAndApprovalChangesPreserveExampleAssignments() {
         Sense sense = addSavedSense("Meaning", false, null);
-        sense.setFlags(Map.of("Lietojums", List.of("Sarunvaloda")));
         Example example = createExternalExample();
         ExampleService.assignToSense(example, sense);
 
         var edited = service.update(review.getId(), sense.getId(), createSenseRequest("Edited", null, true), "editor").getFirst();
 
-        assertThat(edited.flags()).containsEntry("Lietojums", List.of("Sarunvaloda"));
         assertThat(example.getSense()).isSameAs(sense);
         assertThat(service.findAllForReview(review.getId())).hasSize(1);
-        verifyNoInteractions(flags);
     }
 
     @Test
@@ -306,7 +299,6 @@ class SenseServiceTest {
     void mergingKeepsTargetDataAndMovesSourceExamples() {
         Sense source = addSavedSense("Discarded wording", true, null);
         Sense target = addSavedSense("Target wording", true, null);
-        target.setFlags(Map.of("Piezīmes", "Target flags"));
         Example moved = createExternalExample();
         ExampleService.assignToSense(moved, source);
         moved.setApproved(true);
@@ -319,7 +311,6 @@ class SenseServiceTest {
 
         assertThat(merged.id()).isEqualTo(target.getId());
         assertThat(merged.gloss()).isEqualTo("Target wording");
-        assertThat(merged.flags()).containsEntry("Piezīmes", "Target flags");
         assertThat(merged.approved()).isTrue();
         assertThat(moved.getSense()).isSameAs(target);
         assertThat(retained.getSense()).isSameAs(target);
@@ -412,6 +403,6 @@ class SenseServiceTest {
     }
 
     private SaveSenseRequest createSenseRequest(String gloss, UUID parentSenseId, Boolean approved) {
-        return new SaveSenseRequest(gloss, parentSenseId, null, approved);
+        return new SaveSenseRequest(gloss, parentSenseId, approved);
     }
 }

@@ -1,7 +1,6 @@
 package lv.tezaurs.tip.entry.dto;
 
 import java.util.List;
-import java.util.Map;
 import lv.tezaurs.tip.entry.entity.EntryType;
 import java.util.UUID;
 import lv.tezaurs.tip.entry.entity.Entry;
@@ -17,7 +16,6 @@ public record EntryResponse(
         String scientificName,
         String source,
         String notes,
-        Map<String, Object> flags,
         List<LexemeResponse> lexemes) {
 
     public static EntryResponse from(Entry entry, List<LexemeResponse> lexemes) {
@@ -25,7 +23,6 @@ public record EntryResponse(
                 entry.getType(),
                 entry.getEtymology(), entry.getNormativeComment(),
                 entry.getScientificName(), entry.getSource(), entry.getNotes(),
-                entry.getFlags(),
                 lexemes);
     }
 }

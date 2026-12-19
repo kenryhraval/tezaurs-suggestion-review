@@ -45,7 +45,6 @@ CREATE TABLE entries (
     scientific_name TEXT,
     source TEXT,
     notes TEXT,
-    flags JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
 );
@@ -60,8 +59,6 @@ CREATE TABLE lexemes (
     stem1 TEXT,
     stem2 TEXT,
     stem3 TEXT,
-    pronunciations JSONB NOT NULL DEFAULT '[]'::jsonb,
-    flags JSONB NOT NULL DEFAULT '{}'::jsonb,
     order_no INTEGER NOT NULL,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
@@ -83,7 +80,6 @@ CREATE TABLE senses (
     existing_sense_id INTEGER,
     origin VARCHAR(16),
     order_no INTEGER,
-    flags JSONB NOT NULL DEFAULT '{}'::jsonb,
     created_at TIMESTAMPTZ NOT NULL,
     updated_at TIMESTAMPTZ NOT NULL
 );

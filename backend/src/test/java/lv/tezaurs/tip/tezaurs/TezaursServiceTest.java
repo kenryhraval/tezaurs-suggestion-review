@@ -12,13 +12,10 @@ import java.util.Map;
 import java.util.Optional;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.tezaurs.entity.TezaursEntry;
-import lv.tezaurs.tip.tezaurs.entity.TezaursGrammarFlag;
-import lv.tezaurs.tip.tezaurs.entity.TezaursGrammarFlagValue;
 import lv.tezaurs.tip.tezaurs.entity.TezaursLexemeRole;
 import lv.tezaurs.tip.tezaurs.entity.TezaursParadigm;
 import lv.tezaurs.tip.tezaurs.entity.TezaursSense;
 import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursGrammarFlagRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursLexemeRoleRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursParadigmRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
@@ -30,7 +27,6 @@ import org.springframework.data.domain.Sort;
 class TezaursServiceTest {
     private TezaursEntryRepository entryRepository;
     private TezaursSenseRepository senseRepository;
-    private TezaursGrammarFlagRepository grammarFlagRepository;
     private TezaursLexemeRoleRepository lexemeRoleRepository;
     private TezaursParadigmRepository paradigmRepository;
     private TezaursService service;
@@ -39,10 +35,9 @@ class TezaursServiceTest {
     void setUp() {
         entryRepository = mockRepository(TezaursEntryRepository.class);
         senseRepository = mockRepository(TezaursSenseRepository.class);
-        grammarFlagRepository = mockRepository(TezaursGrammarFlagRepository.class);
         lexemeRoleRepository = mockRepository(TezaursLexemeRoleRepository.class);
         paradigmRepository = mockRepository(TezaursParadigmRepository.class);
-        service = new TezaursService(entryRepository, senseRepository, grammarFlagRepository,
+        service = new TezaursService(entryRepository, senseRepository,
                 lexemeRoleRepository, paradigmRepository);
     }
 
@@ -60,21 +55,8 @@ class TezaursServiceTest {
         when(paradigm.getData()).thenReturn(Map.of("Vārdšķira", "Lietvārds"));
         when(paradigm.getStems()).thenReturn(1);
 
-        TezaursGrammarFlagValue activeValue = createFlagValue("Jā", false);
-        TezaursGrammarFlagValue deprecatedValue = createFlagValue("Vecs", true);
-        TezaursGrammarFlag flag = mock(TezaursGrammarFlag.class);
-        when(flag.getName()).thenReturn("Deminutīvs");
-        when(flag.getCaption()).thenReturn(null);
-        when(flag.getDescription()).thenReturn("Deminutīva pazīme");
-        when(flag.isMultiple()).thenReturn(false);
-        when(flag.getPermittedValues()).thenReturn("E");
-        when(flag.getScope()).thenReturn(new String[]{"L", "R"});
-        when(flag.getValues()).thenReturn(List.of(activeValue, deprecatedValue));
-
         when(lexemeRoleRepository.findAll(any(Sort.class))).thenReturn(List.of(role));
         when(paradigmRepository.findAll(any(Sort.class))).thenReturn(List.of(paradigm));
-        when(grammarFlagRepository.findAllByDeprecatedFalseOrderByOrderNoAscNameAsc())
-                .thenReturn(List.of(flag));
 
         var result = service.formOptions();
 
@@ -86,11 +68,6 @@ class TezaursServiceTest {
             assertThat(option.code()).isEqualTo("noun-1");
             assertThat(option.label()).isEqualTo("Lietvārds");
             assertThat(option.stems()).isEqualTo(1);
-        });
-        assertThat(result.flags()).singleElement().satisfies(option -> {
-            assertThat(option.label()).isEqualTo("Deminutīvs");
-            assertThat(option.scopes()).containsExactly("L", "R");
-            assertThat(option.values()).containsExactly("Jā");
         });
     }
 
@@ -146,13 +123,6 @@ class TezaursServiceTest {
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Tēzaura šķirklis “404” netika atrasts.");
         org.mockito.Mockito.verifyNoInteractions(senseRepository);
-    }
-
-    private static TezaursGrammarFlagValue createFlagValue(String value, boolean deprecated) {
-        TezaursGrammarFlagValue flagValue = mock(TezaursGrammarFlagValue.class);
-        when(flagValue.getValue()).thenReturn(value);
-        when(flagValue.isDeprecated()).thenReturn(deprecated);
-        return flagValue;
     }
 
     private static <T> T mockRepository(Class<T> type) {

@@ -26,25 +26,6 @@
 }
 
 .checkbox-label input { width: auto; }
-.flag-editor {
-  display: grid;
-  gap: 8px;
-}
-
-.flag-row {
-  display: grid;
-  grid-template-columns: 1fr 2fr auto;
-  align-items: center;
-  gap: 8px;
-}
-
-.selected-flag-values {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 4px;
-  margin-top: 4px;
-}
-
 .edit-button, .review-lock-control { padding: 3px; }
 
 .sv_VR {
@@ -54,7 +35,3 @@
 }
 
 .sv_IN { font-size: 0.7em; }
-
-@media (max-width: 768px) {
-  .flag-row { grid-template-columns: 1fr; }
-}

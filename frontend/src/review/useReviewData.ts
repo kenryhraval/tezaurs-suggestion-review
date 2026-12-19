@@ -111,7 +111,7 @@ export function useReviewData(review: Review, showExampleCounts: boolean) {
   }, [matchedEntryId])
 
   useEffect(() => {
-    if (!knownType) return
+    if (review.type !== 'ENTRY') return
 
     const controller = new AbortController()
 
@@ -129,7 +129,7 @@ export function useReviewData(review: Review, showExampleCounts: boolean) {
 
     loadFormOptions()
     return () => controller.abort()
-  }, [knownType])
+  }, [review.type])
 
   // Replaces one sense in place; used for changes that cannot affect order, like a generated definition.
   function handleSenseUpdated(sense: Sense) {
@@ -154,7 +154,7 @@ export function useReviewData(review: Review, showExampleCounts: boolean) {
     exampleCounts: exampleCounts?.counts ?? null,
     exampleCountsError: exampleCounts?.error ?? '',
     formOptions,
-    optionsError,
+    optionsError: review.type === 'ENTRY' ? optionsError : '',
     handleSenseUpdated,
     replaceSenses,
   }

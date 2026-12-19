@@ -9,9 +9,7 @@ import jakarta.persistence.OneToMany;
 import jakarta.persistence.Table;
 import java.time.Instant;
 import java.util.ArrayList;
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
@@ -20,9 +18,7 @@ import lombok.Setter;
 import lv.tezaurs.tip.example.entity.Example;
 import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "senses", schema = "review")
@@ -75,11 +71,6 @@ public class Sense {
     @Column(name = "order_no")
     @Setter
     private Integer orderNo;
-
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false, columnDefinition = "jsonb")
-    @Setter
-    private Map<String, Object> flags = new HashMap<>();
 
     @OneToMany(mappedBy = "sense")
     @BatchSize(size = 100)

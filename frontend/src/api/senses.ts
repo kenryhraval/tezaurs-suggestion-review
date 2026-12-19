@@ -15,7 +15,6 @@ export async function saveSense(reviewId: string, sense: SaveSense): Promise<Sen
       gloss: sense.gloss,
       approved: sense.approved,
       parentSenseId: sense.parentSenseId,
-      flags: sense.flags,
     }),
   })
   return response.json()

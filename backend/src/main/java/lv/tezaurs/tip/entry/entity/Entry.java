@@ -7,16 +7,12 @@ import jakarta.persistence.Enumerated;
 import jakarta.persistence.Id;
 import jakarta.persistence.Table;
 import java.time.Instant;
-import java.util.HashMap;
-import java.util.Map;
 import java.util.UUID;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
 import org.hibernate.annotations.CreationTimestamp;
-import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.annotations.UpdateTimestamp;
-import org.hibernate.type.SqlTypes;
 
 @Entity
 @Table(name = "entries", schema = "review")
@@ -54,10 +50,6 @@ public class Entry {
     @Column(columnDefinition = "text")
     private String notes;
 
-    @JdbcTypeCode(SqlTypes.JSON)
-    @Column(nullable = false, columnDefinition = "jsonb")
-    private Map<String, Object> flags = new HashMap<>();
-
     @CreationTimestamp
     @Column(name = "created_at", nullable = false, updatable = false)
     private Instant createdAt;
@@ -76,7 +68,7 @@ public class Entry {
 
     public void update(String heading, int homonymNo, EntryType type,
                        String etymology, String normativeComment, String scientificName,
-                       String source, String notes, Map<String, Object> flags) {
+                       String source, String notes) {
         this.heading = heading;
         this.homonymNo = homonymNo;
         this.type = type;
@@ -85,7 +77,6 @@ public class Entry {
         this.scientificName = scientificName;
         this.source = source;
         this.notes = notes;
-        this.flags = new HashMap<>(flags);
     }
 
     public String humanKey() {

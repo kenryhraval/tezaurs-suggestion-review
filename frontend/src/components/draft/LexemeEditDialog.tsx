@@ -1,8 +1,7 @@
 import { useState } from 'react'
 import type { Lexeme, SaveLexeme, TezaursFormOptions } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
-import { FlagEditor } from './FlagEditor'
-import { normalizeFlagValues, parsePipeSeparatedValues, buildLexemeSaveRequest } from './formValues'
+import { buildLexemeSaveRequest } from './formValues'
 
 type Props = {
   initialLexeme: Lexeme
@@ -20,7 +19,6 @@ const stemFields = [
 
 export function LexemeEditDialog({ initialLexeme, options, editable, onSave, onClose }: Props) {
   const [lexeme, setLexeme] = useState(initialLexeme)
-  const [pronunciations, setPronunciations] = useState(initialLexeme.pronunciations.join(' | '))
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const paradigm = options.paradigms.find((item) => item.id === lexeme.paradigmId)
@@ -29,8 +27,7 @@ export function LexemeEditDialog({ initialLexeme, options, editable, onSave, onC
     setSaving(true)
     setError('')
     try {
-      await onSave(buildLexemeSaveRequest({ ...lexeme, pronunciations: parsePipeSeparatedValues(pronunciations),
-        flags: normalizeFlagValues(lexeme.flags, options.flags) }))
+      await onSave(buildLexemeSaveRequest(lexeme))
       onClose()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Neizdevās saglabāt leksēmu.')
@@ -85,18 +82,5 @@ export function LexemeEditDialog({ initialLexeme, options, editable, onSave, onC
         />
       </label>)}
     </div>}
-    <label>Izrunas varianti
-      <input
-        className="form-control form-control-sm"
-        value={pronunciations}
-        onChange={(event) => setPronunciations(event.target.value)}
-      />
-    </label>
-    <FlagEditor
-      definitions={options.flags}
-      flags={lexeme.flags}
-      onChange={(flags) => setLexeme({ ...lexeme, flags })}
-      scope="L"
-    />
   </EditDialog>
 }

@@ -1,13 +1,11 @@
 import { useEffect, useId, useState, type KeyboardEvent } from 'react'
 import * as modelsApi from '../../api/models'
 import * as senseModelsApi from '../../api/senseModels'
-import type { Example, ModelOptionResponse, Sense, FlagMap, TezaursFormOptions } from '../../api/types'
+import type { Example, ModelOptionResponse, Sense } from '../../api/types'
 import { Dialog } from '../shared/Dialog'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ModelSelector } from '../shared/ModelSelector'
 import { TezaursGloss } from '../tezaurs/TezaursGloss'
-import { FlagEditor } from '../draft/FlagEditor'
-import { normalizeFlagValues } from '../draft/formValues'
 import { SenseFields } from './SenseFields'
 import { SenseExamples } from './SenseExamples'
 
@@ -21,11 +19,10 @@ type Props = {
   examplesVersion: number
   exampleCount: number | null
   sense: Sense
-  options: TezaursFormOptions | null
   senses: Sense[]
   loading: boolean
   editable: boolean
-  onSave: (gloss: string, approved: boolean, parentSenseId: string | null, flags?: FlagMap) => Promise<void>
+  onSave: (gloss: string, approved: boolean, parentSenseId: string | null) => Promise<void>
   onDelete: () => Promise<void>
   onMerge: (targetSenseId: string) => Promise<void>
   onUpdateExample: (exampleId: string, senseId: string | null, approved: boolean) => Promise<void>
@@ -34,13 +31,12 @@ type Props = {
 }
 
 export function SenseDialog({
-  reviewId, examplesVersion, exampleCount, sense, options, senses, loading, editable: reviewEditable,
+  reviewId, examplesVersion, exampleCount, sense, senses, loading, editable: reviewEditable,
   onSave, onDelete, onMerge, onUpdateExample, onDefinitionGenerated, onClose,
 }: Props) {
   const [selectedTab, setTab] = useState<'sense' | 'examples'>('sense')
   const tabsId = useId()
   const [gloss, setGloss] = useState(sense.gloss)
-  const [flags, setFlags] = useState(sense.flags)
   const generatedDefinition = sense.generatedDefinition
   const [parentSenseId, setParentSenseId] = useState(sense.parentSenseId ?? '')
   const [saving, setSaving] = useState(false)
@@ -115,8 +111,7 @@ export function SenseDialog({
       setError('Norādiet skaidrojumu.')
       return
     }
-    const updatedFlags = options && flags !== sense.flags ? normalizeFlagValues(flags, options.flags) : undefined
-    await onSave(gloss.trim(), sense.approved, parentSenseId || null, updatedFlags)
+    await onSave(gloss.trim(), sense.approved, parentSenseId || null)
     onClose()
   }
 
@@ -204,13 +199,6 @@ export function SenseDialog({
           onGlossChange={setGloss}
           onParentChange={setParentSenseId}
         />
-      </section>}
-      {sense.approved && !existing && options && <section className="sense-dialog-section" aria-labelledby={`${tabsId}-flags`}>
-        <h4 className="review-subheading" id={`${tabsId}-flags`}>Pazīmes</h4>
-        <p className="review-subtitle">Norādiet nozīmes pazīmes melnrakstam.</p>
-        <fieldset disabled={busy || !reviewEditable}>
-          <FlagEditor definitions={options.flags} flags={flags} onChange={setFlags} scope="S" />
-        </fieldset>
       </section>}
       {hasClusteringResult && (
         <section className="sense-dialog-section" aria-labelledby={`${tabsId}-clustering`}>
@@ -339,7 +327,7 @@ export function SenseDialog({
       title="Apvienot nozīmes"
       busy={saving}
       error={error}
-      message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri tiks pārvietoti, un tie būs jāapstiprina no jauna. Mērķa skaidrojums, pazīmes un apstiprinājums paliks nemainīti.`}
+      message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri tiks pārvietoti, un tie būs jāapstiprina no jauna. Mērķa skaidrojums un apstiprinājums paliks nemainīti.`}
       onConfirm={handleMerge}
       onCancel={() => { setMergeTargetId(null); setError('') }}
     />}

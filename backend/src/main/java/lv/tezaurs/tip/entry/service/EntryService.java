@@ -12,7 +12,6 @@ import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.lexeme.service.LexemeService;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
-import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -23,7 +22,6 @@ public class EntryService {
     private final EntryRepository entryRepository;
     private final LexemeService lexemeService;
     private final TezaursService tezaursService;
-    private final TezaursFlagService tezaursFlagService;
     private final ReviewAccessService reviewAccessService;
 
     @Transactional(readOnly = true)
@@ -69,8 +67,6 @@ public class EntryService {
         Entry entry = entryRepository.findByReviewId(reviewId)
                 .orElseThrow(() -> new NotFoundException("Šķirkļa melnraksts netika atrasts."));
 
-        tezaursFlagService.validate("E", request.flags());
-
         updateEntry(entry, request, entry.getHomonymNo());
 
         return EntryResponse.from(entry, lexemeService.listByEntry(entry.getId()));
@@ -81,8 +77,7 @@ public class EntryService {
 
         entry.update(heading, homonymNo, request.type(),
                 clean(request.etymology()), clean(request.normativeComment()),
-                clean(request.scientificName()), clean(request.source()), clean(request.notes()),
-                request.flags());
+                clean(request.scientificName()), clean(request.source()), clean(request.notes()));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

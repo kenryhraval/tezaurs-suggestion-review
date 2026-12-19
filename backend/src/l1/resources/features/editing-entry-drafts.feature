@@ -26,7 +26,7 @@ Feature: Editing entry drafts
   Scenario Outline: Entry edits are saved
     When I PUT "/api/reviews/<reviewId>/entry" with:
       """
-      {"heading": "<lemma>", "type": "WORD", "notes": "<notes>", "flags": {}}
+      {"heading": "<lemma>", "type": "WORD", "notes": "<notes>"}
       """
     Then the response status is 200
     And GET "/api/reviews/<reviewId>/entry" returns 200
@@ -42,7 +42,7 @@ Feature: Editing entry drafts
   Scenario Outline: Lexeme edits are saved
     When I PUT "/api/reviews/<reviewId>/entry/lexemes/<lexemeId>" with:
       """
-      {"lemma": "<lemma>", "primary": true, "roleId": <roleId>, "pronunciations": [], "flags": {}}
+      {"lemma": "<lemma>", "primary": true, "roleId": <roleId>}
       """
     Then the response status is 200
     And GET "/api/reviews/<reviewId>/entry" returns 200

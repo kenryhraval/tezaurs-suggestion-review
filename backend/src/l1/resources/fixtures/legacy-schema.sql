@@ -71,36 +71,6 @@ CREATE TABLE dict.examples (
 
 ALTER TABLE dict.examples ADD PRIMARY KEY (id);
 
-CREATE TABLE dict.grammar_flags (
-    id integer NOT NULL,
-    name text NOT NULL,
-    description text,
-    caption text,
-    is_deprecated boolean DEFAULT false NOT NULL,
-    is_multiple boolean DEFAULT false NOT NULL,
-    permitted_values text DEFAULT 'E'::text NOT NULL,
-    order_no integer DEFAULT 99,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    scope text[] DEFAULT '{E,S,L}'::text[]
-);
-
-ALTER TABLE dict.grammar_flags ADD PRIMARY KEY (id);
-
-CREATE TABLE dict.grammar_flag_values (
-    id integer NOT NULL,
-    flag_id integer NOT NULL,
-    value text NOT NULL,
-    is_deprecated boolean DEFAULT false NOT NULL,
-    order_no integer DEFAULT 0,
-    created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP
-);
-
-ALTER TABLE dict.grammar_flag_values ADD PRIMARY KEY (id);
-
-
-
-
-
 CREATE TABLE dict.lexemes (
     id integer NOT NULL,
     entry_id integer NOT NULL,
@@ -225,9 +195,6 @@ ALTER TABLE ONLY dict.examples
 
 ALTER TABLE ONLY dict.examples
     ADD CONSTRAINT example_sense_fk FOREIGN KEY (sense_id) REFERENCES dict.senses(id) ON DELETE CASCADE;
-
-ALTER TABLE ONLY dict.grammar_flag_values
-    ADD CONSTRAINT flag_value_flag_fk FOREIGN KEY (flag_id) REFERENCES dict.grammar_flags(id) ON DELETE CASCADE;
 
 ALTER TABLE ONLY dict.lexemes
     ADD CONSTRAINT lexemes_entries_fk FOREIGN KEY (entry_id) REFERENCES dict.entries(id) ON DELETE CASCADE;

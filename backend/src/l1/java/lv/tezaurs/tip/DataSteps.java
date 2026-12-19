@@ -30,7 +30,7 @@ public class DataSteps {
             statement.execute("""
                     TRUNCATE review.reviews, incubator.suggestions, dict.entries, dict.lexemes, dict.senses,
                         dict.examples, dict.entry_types, dict.lexeme_roles, dict.paradigms,
-                        dict.grammar_flags, dict.grammar_flag_values, dict.sources, dict.source_links CASCADE;
+                        dict.sources, dict.source_links CASCADE;
                     INSERT INTO dict.entry_types (id, name) VALUES (1, 'word');
                     """);
         }

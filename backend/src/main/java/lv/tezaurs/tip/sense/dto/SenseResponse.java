@@ -1,6 +1,5 @@
 package lv.tezaurs.tip.sense.dto;
 
-import java.util.Map;
 import java.util.UUID;
 import lombok.Builder;
 import lv.tezaurs.tip.sense.entity.Sense;
@@ -16,7 +15,6 @@ public record SenseResponse(
         SenseOrigin origin,
         UUID parentSenseId,
         Integer orderNo,
-        Map<String, Object> flags,
         String modelReason,
         String modelSenseType,
         Double modelConfidence) {
@@ -31,7 +29,6 @@ public record SenseResponse(
                 .origin(sense.getOrigin())
                 .parentSenseId(sense.getParentSenseId())
                 .orderNo(sense.getOrderNo())
-                .flags(sense.getFlags())
                 .modelReason(sense.getModelReason())
                 .modelSenseType(sense.getModelSenseType())
                 .modelConfidence(sense.getModelConfidence())

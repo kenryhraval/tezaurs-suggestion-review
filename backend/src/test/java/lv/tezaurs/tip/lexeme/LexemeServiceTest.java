@@ -8,7 +8,6 @@ import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lv.tezaurs.tip.user.service.CurrentUserService;
@@ -26,7 +25,6 @@ import lv.tezaurs.tip.entry.service.EntryLookupService;
 import lv.tezaurs.tip.lexeme.repository.LexemeRepository;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
-import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
@@ -43,9 +41,8 @@ class LexemeServiceTest {
         lexemeRepository = mock(LexemeRepository.class, withSettings().mockMaker(MockMakers.PROXY));
         reviewRepository = mock(ReviewRepository.class, withSettings().mockMaker(MockMakers.PROXY));
         TezaursService tezaurs = mock(TezaursService.class);
-        TezaursFlagService flagService = mock(TezaursFlagService.class);
         service = new LexemeService(new EntryLookupService(entryRepository), lexemeRepository,
-                tezaurs, flagService, new ReviewAccessService(reviewRepository, new CurrentUserService()));
+                tezaurs, new ReviewAccessService(reviewRepository, new CurrentUserService()));
 
         when(tezaurs.lexemeRoleExists(1)).thenReturn(true);
         when(tezaurs.paradigmExists(10)).thenReturn(true);
@@ -127,13 +124,12 @@ class LexemeServiceTest {
 
     private static Lexeme createLexeme(UUID entryId, String lemma, boolean primary, int orderNo) {
         Lexeme lexeme = new Lexeme(entryId, orderNo);
-        lexeme.update(lemma, primary, 1, 10, null, null, null,
-                List.of(), Map.of(), orderNo);
+        lexeme.update(lemma, primary, 1, 10, null, null, null, orderNo);
         return lexeme;
     }
 
     private static SaveLexemeRequest createLexemeRequest(String lemma, boolean primary) {
         return new SaveLexemeRequest(lemma, primary, 1, 10,
-                null, null, null, List.of(), Map.of());
+                null, null, null);
     }
 }

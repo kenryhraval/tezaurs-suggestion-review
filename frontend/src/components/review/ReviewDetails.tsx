@@ -192,7 +192,6 @@ export function ReviewDetails({ initialReview, username, onStatusChange, onRevie
             exampleCounts={data.exampleCounts}
             examplesVersion={data.examplesVersion}
             exampleCountsError={data.exampleCountsError}
-            options={data.formOptions}
             loading={data.sensesLoading}
             readError={data.sensesError}
             editable={editable}

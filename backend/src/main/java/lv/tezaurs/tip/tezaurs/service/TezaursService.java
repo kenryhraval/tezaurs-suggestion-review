@@ -6,9 +6,7 @@ import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.tezaurs.dto.TezaursEntryCandidateResponse;
 import lv.tezaurs.tip.tezaurs.dto.TezaursFormOptionsResponse;
 import lv.tezaurs.tip.tezaurs.dto.TezaursSenseResponse;
-import lv.tezaurs.tip.tezaurs.entity.TezaursGrammarFlagValue;
 import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursGrammarFlagRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursLexemeRoleRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursParadigmRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
@@ -22,7 +20,6 @@ import org.springframework.transaction.annotation.Transactional;
 public class TezaursService {
     private final TezaursEntryRepository tezaursEntryRepository;
     private final TezaursSenseRepository tezaursSenseRepository;
-    private final TezaursGrammarFlagRepository tezaursGrammarFlagRepository;
     private final TezaursLexemeRoleRepository tezaursLexemeRoleRepository;
     private final TezaursParadigmRepository tezaursParadigmRepository;
 
@@ -39,16 +36,7 @@ public class TezaursService {
                         paradigm.getLegacyNo(), paradigm.getData()))
                 .toList();
 
-        var flags = tezaursGrammarFlagRepository.findAllByDeprecatedFalseOrderByOrderNoAscNameAsc().stream()
-                .map(flag -> new TezaursFormOptionsResponse.FlagOption(
-                        flag.getName(), flag.getCaption() == null ? flag.getName() : flag.getCaption(),
-                        flag.getDescription(), flag.isMultiple(), flag.getPermittedValues(),
-                        List.of(flag.getScope()),
-                        flag.getValues().stream().filter(value -> !value.isDeprecated())
-                                .map(TezaursGrammarFlagValue::getValue).toList()))
-                .toList();
-
-        return new TezaursFormOptionsResponse(roles, paradigms, flags);
+        return new TezaursFormOptionsResponse(roles, paradigms);
     }
 
     @Transactional(readOnly = true)

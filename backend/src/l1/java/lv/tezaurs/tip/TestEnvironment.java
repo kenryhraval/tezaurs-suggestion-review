@@ -21,7 +21,7 @@ import org.testcontainers.postgresql.PostgreSQLContainer;
 public class TestEnvironment {
     private static final List<String> TEZAURS_TABLES = List.of(
             "dict.entries", "dict.lexemes", "dict.senses", "dict.examples", "dict.entry_types",
-            "dict.lexeme_roles", "dict.paradigms", "dict.grammar_flags", "dict.grammar_flag_values",
+            "dict.lexeme_roles", "dict.paradigms",
             "dict.sources", "dict.source_links", "incubator.suggestions");
     private static final PostgreSQLContainer database = new PostgreSQLContainer("postgres:18-alpine")
             .withInitScript("fixtures/legacy-schema.sql");

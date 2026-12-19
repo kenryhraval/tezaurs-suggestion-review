@@ -1,5 +1,5 @@
 import { useState, type ReactNode } from 'react'
-import type { Review, SavedExampleCounts, Sense, TezaursFormOptions } from '../../api/types'
+import type { Review, SavedExampleCounts, Sense } from '../../api/types'
 import { ExampleClustering } from '../senses/ExampleClustering'
 import { SenseList } from '../senses/SenseList'
 
@@ -8,7 +8,6 @@ type Props = {
   senses: Sense[]
   exampleCounts: SavedExampleCounts | null
   exampleCountsError: string
-  options: TezaursFormOptions | null
   children: ReactNode
   examplesVersion: number
   loading: boolean
@@ -23,7 +22,7 @@ type Props = {
 }
 
 // Step 4 of a review: cluster examples, prepare senses, then the entry draft and completion.
-export function DraftSection({ review, senses, exampleCounts, exampleCountsError, examplesVersion, options, children,
+export function DraftSection({ review, senses, exampleCounts, exampleCountsError, examplesVersion, children,
   loading, readError, editable, expanded, onExpandedChange, onSenseUpdated, onSensesReplaced, onExamplesChanged, onHistoryChanged }: Props) {
   const [clustering, setClustering] = useState(false)
 
@@ -53,7 +52,6 @@ export function DraftSection({ review, senses, exampleCounts, exampleCountsError
         exampleCounts={exampleCounts}
         exampleCountsError={exampleCountsError}
         examplesVersion={examplesVersion}
-        options={options}
         loading={loading}
         readError={readError}
         editable={editable}

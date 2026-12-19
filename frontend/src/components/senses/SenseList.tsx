@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import * as examplesApi from '../../api/examples'
 import * as sensesApi from '../../api/senses'
-import type { FlagMap, Review, SavedExampleCounts, Sense, TezaursFormOptions } from '../../api/types'
+import type { Review, SavedExampleCounts, Sense } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { TezaursGloss } from '../tezaurs/TezaursGloss'
 import { CreateSenseDialog } from './CreateSenseDialog'
@@ -14,7 +14,6 @@ type Props = {
   senses: Sense[]
   exampleCounts: SavedExampleCounts | null
   exampleCountsError: string
-  options: TezaursFormOptions | null
   examplesVersion: number
   loading: boolean
   readError: string
@@ -31,7 +30,7 @@ type OpenDialog = { kind: 'sense'; senseId: string } | { kind: 'create' } | { ki
 
 // The review's senses: existing Tēzaurs senses, approved new senses (the draft) and unapproved candidates.
 export function SenseList({ review, senses, exampleCounts, exampleCountsError, examplesVersion,
-  options, loading, readError, editable, busy, onSenseUpdated, onSensesReplaced, onExamplesChanged, onHistoryChanged }: Props) {
+  loading, readError, editable, busy, onSenseUpdated, onSensesReplaced, onExamplesChanged, onHistoryChanged }: Props) {
   const [unapprovedExpanded, setUnapprovedExpanded] = useState<boolean | null>(null)
   const showUnapproved = unapprovedExpanded ?? editable
   const [moving, setMoving] = useState(false)
@@ -54,13 +53,12 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
     return sense ? exampleCounts.bySense[sense.id] ?? 0 : exampleCounts.unassigned
   }
 
-  async function handleSaveSense(gloss: string, approved: boolean, parentSenseId: string | null, flags?: FlagMap) {
+  async function handleSaveSense(gloss: string, approved: boolean, parentSenseId: string | null) {
     onSensesReplaced(await sensesApi.saveSense(review.id, {
       id: selectedSense?.id,
       gloss,
       approved,
       parentSenseId,
-      flags,
     }))
     if (!selectedSense && !approved) setUnapprovedExpanded(true)
   }
@@ -259,7 +257,6 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
       reviewId={review.id}
       examplesVersion={examplesVersion}
       sense={selectedSense}
-      options={options}
       senses={senses}
       exampleCount={countSenseExamples(selectedSense)}
       loading={!canInteract}

@@ -13,7 +13,6 @@ import lv.tezaurs.tip.entry.service.EntryLookupService;
 import lv.tezaurs.tip.lexeme.repository.LexemeRepository;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
-import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Propagation;
 import org.springframework.transaction.annotation.Transactional;
@@ -24,7 +23,6 @@ public class LexemeService {
     private final EntryLookupService entryLookupService;
     private final LexemeRepository lexemeRepository;
     private final TezaursService tezaursService;
-    private final TezaursFlagService tezaursFlagService;
     private final ReviewAccessService reviewAccessService;
 
     @Transactional
@@ -33,7 +31,7 @@ public class LexemeService {
         reviewAccessService.requireCanEditEntry(review, authorization);
         UUID entryId = entryLookupService.requireDraftEntry(reviewId).getId();
 
-        validate(request);
+        validateReferences(request);
 
         List<Lexeme> existingLexemes = findLexemes(entryId);
         if (request.primary()) {
@@ -60,7 +58,7 @@ public class LexemeService {
         UUID entryId = entryLookupService.requireDraftEntry(reviewId).getId();
         Lexeme lexeme = requireLexeme(entryId, lexemeId);
 
-        validate(request);
+        validateReferences(request);
 
         List<Lexeme> lexemes = findLexemes(entryId);
         if (!request.primary() && lexeme.isPrimary()) {
@@ -97,13 +95,7 @@ public class LexemeService {
                 clean(request.stem1()),
                 clean(request.stem2()),
                 clean(request.stem3()),
-                request.pronunciations(), request.flags(),
                 lexeme.getOrderNo());
-    }
-
-    private void validate(SaveLexemeRequest request) {
-        validateReferences(request);
-        tezaursFlagService.validate("L", request.flags());
     }
 
     private void validateReferences(SaveLexemeRequest request) {

@@ -1,21 +1,18 @@
 import { useState } from 'react'
-import type { Entry, EntryType, SaveEntry, TezaursFormOptions } from '../../api/types'
+import type { Entry, EntryType, SaveEntry } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
-import { FlagEditor } from './FlagEditor'
-import { normalizeFlagValues } from './formValues'
 
 type Props = {
   entry: Entry
-  options: TezaursFormOptions
   editable: boolean
   onSave: (request: SaveEntry) => Promise<void>
   onClose: () => void
 }
 
-export function EntryEditDialog({ entry, options, editable, onSave, onClose }: Props) {
+export function EntryEditDialog({ entry, editable, onSave, onClose }: Props) {
   const [form, setForm] = useState<SaveEntry>({ heading: entry.heading, type: entry.type,
     etymology: entry.etymology, normativeComment: entry.normativeComment, scientificName: entry.scientificName,
-    source: entry.source, notes: entry.notes, flags: entry.flags })
+    source: entry.source, notes: entry.notes })
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
 
@@ -23,7 +20,7 @@ export function EntryEditDialog({ entry, options, editable, onSave, onClose }: P
     setSaving(true)
     setError('')
     try {
-      await onSave({ ...form, flags: normalizeFlagValues(form.flags, options.flags) })
+      await onSave(form)
       onClose()
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : 'Neizdevās saglabāt šķirkli.')
@@ -63,12 +60,6 @@ export function EntryEditDialog({ entry, options, editable, onSave, onClose }: P
           <option value="WORD_PART">Vārda daļa</option>
         </select>
       </label>
-      <FlagEditor
-        definitions={options.flags}
-        flags={form.flags}
-        onChange={(flags) => setForm({ ...form, flags })}
-        scope="E"
-      />
     </fieldset>
     <fieldset>
       <legend>Papildu informācija</legend>

@@ -10,7 +10,6 @@ import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
 import java.util.List;
-import java.util.Map;
 import java.util.Optional;
 import java.util.UUID;
 import lv.tezaurs.tip.user.service.CurrentUserService;
@@ -29,7 +28,6 @@ import lv.tezaurs.tip.lexeme.repository.LexemeRepository;
 import lv.tezaurs.tip.lexeme.service.LexemeService;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
-import lv.tezaurs.tip.tezaurs.service.TezaursFlagService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
@@ -41,7 +39,6 @@ class EntryServiceTest {
     private LexemeRepository lexemeRepository;
     private ReviewRepository reviewRepository;
     private TezaursService tezaurs;
-    private TezaursFlagService flagService;
     private EntryService service;
 
     @BeforeEach
@@ -50,11 +47,10 @@ class EntryServiceTest {
         lexemeRepository = mock(LexemeRepository.class);
         reviewRepository = mock(ReviewRepository.class);
         tezaurs = mock(TezaursService.class);
-        flagService = mock(TezaursFlagService.class);
         var reviewAccessService = new ReviewAccessService(reviewRepository, new CurrentUserService());
         var lexemeService = new LexemeService(new EntryLookupService(entryRepository), lexemeRepository,
-                tezaurs, flagService, reviewAccessService);
-        service = new EntryService(entryRepository, lexemeService, tezaurs, flagService, reviewAccessService);
+                tezaurs, reviewAccessService);
+        service = new EntryService(entryRepository, lexemeService, tezaurs, reviewAccessService);
 
         when(entryRepository.save(any(Entry.class)))
                 .thenAnswer(invocation -> invocation.getArgument(0));
@@ -110,12 +106,10 @@ class EntryServiceTest {
         assertThat(entry.getHeading()).isEqualTo("jauns vārds");
         assertThat(entry.getType()).isEqualTo(EntryType.WORD);
         assertThat(entry.humanKey()).isEqualTo("jauns vārds:5");
-        assertThat(entry.getFlags()).isEmpty();
         assertThat(entry.getNotes()).isNull();
         assertThat(lexeme.getEntryId()).isEqualTo(entry.getId());
         assertThat(lexeme.getLemma()).isEqualTo("jauns vārds");
         assertThat(lexeme.isPrimary()).isTrue();
-        verifyNoInteractions(flagService);
     }
 
     @ParameterizedTest
@@ -123,13 +117,13 @@ class EntryServiceTest {
     void editingPreservesTheAssignedHomonymNumber(String heading) {
         Review review = createEditableEntryReview();
         Entry entry = new Entry(review.getId(), "jauns vārds", 1);
-        entry.update("jauns vārds", 2, EntryType.WORD, null, null, null, null, null, Map.of());
+        entry.update("jauns vārds", 2, EntryType.WORD, null, null, null, null, null);
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
         when(lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId()))
                 .thenReturn(List.of(createPrimaryLexeme("jauns vārds")));
         var request = new SaveEntryRequest(
-                heading, EntryType.WORD, null, null, null, null, "updated note", Map.of());
+                heading, EntryType.WORD, null, null, null, null, "updated note");
 
         var response = service.update(review.getId(), request, "editor");
 
@@ -144,7 +138,7 @@ class EntryServiceTest {
     void reusesAnExistingDraftWithoutOverwritingItsEdits() {
         Review review = createEditableEntryReview();
         Entry entry = new Entry(review.getId(), "jauns vārds", 1);
-        entry.update("edited heading", 2, EntryType.WORD, null, null, null, null, "saved note", Map.of());
+        entry.update("edited heading", 2, EntryType.WORD, null, null, null, null, "saved note");
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
         service.ensureDraftExists(review.getId(), "editor");
@@ -164,8 +158,7 @@ class EntryServiceTest {
 
     private static Lexeme createPrimaryLexeme(String lemma) {
         Lexeme lexeme = new Lexeme(UUID.randomUUID(), 1);
-        lexeme.update(lemma, true, 1, 10, "jaun", null, null,
-                List.of(), Map.of(), 1);
+        lexeme.update(lemma, true, 1, 10, "jaun", null, null, 1);
         return lexeme;
     }
 
@@ -178,7 +171,7 @@ class EntryServiceTest {
         when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
         assertThat(service.find(review.getId())).isEmpty();
         assertThatThrownBy(() -> service.ensureDraftExists(review.getId(), "editor")).isInstanceOf(ConflictException.class);
-        var request = new SaveEntryRequest("existing", EntryType.WORD, null, null, null, null, null, Map.of());
+        var request = new SaveEntryRequest("existing", EntryType.WORD, null, null, null, null, null);
         assertThatThrownBy(() -> service.update(review.getId(), request, "editor")).isInstanceOf(ConflictException.class);
         verify(entryRepository, never()).save(any());
     }

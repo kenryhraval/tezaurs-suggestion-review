@@ -103,7 +103,7 @@ export function EntryForm({ reviewId, options, editable }: Props) {
   function openNewLexemeForm() {
     if (!options) return
     setEditingLexeme({ id: null, lemma: '', primary: false, roleId: options.lexemeRoles[0]?.id ?? 1,
-      paradigmId: null, stem1: null, stem2: null, stem3: null, pronunciations: [], flags: {} })
+      paradigmId: null, stem1: null, stem2: null, stem3: null })
   }
 
   async function handleDeleteLexeme() {
@@ -130,7 +130,7 @@ export function EntryForm({ reviewId, options, editable }: Props) {
       <div className="sense-group">
         <div className="sense-row">
           <button type="button" className="sense-row-content" aria-haspopup="dialog"
-            title={editable ? 'Labot šķirkli' : 'Skatīt šķirkli'} disabled={!options || saving}
+            title={editable ? 'Labot šķirkli' : 'Skatīt šķirkli'} disabled={saving}
             onClick={() => setEditingEntry(true)}>
             <span className="sense-row-description">
               <EntryHeading heading={entry.heading} humanKey={entry.humanKey} />
@@ -177,9 +177,8 @@ export function EntryForm({ reviewId, options, editable }: Props) {
       <button type="button" className="text-action" disabled={!options || saving}
         onClick={openNewLexemeForm}>Pievienot leksēmu</button>
     </div>}
-    {editingEntry && entry && options && <EntryEditDialog
+    {editingEntry && entry && <EntryEditDialog
       entry={entry}
-      options={options}
       editable={editable}
       onSave={handleSaveEntry}
       onClose={() => setEditingEntry(false)}

@@ -129,9 +129,6 @@ export type TezaursEntryCandidate = {
   senses: TezaursSense[]
 }
 
-export type FlagValue = string | string[] | null
-export type FlagMap = Record<string, FlagValue>
-
 export type Lexeme = {
   id: string | null
   lemma: string
@@ -141,8 +138,6 @@ export type Lexeme = {
   stem1: string | null
   stem2: string | null
   stem3: string | null
-  pronunciations: string[]
-  flags: FlagMap
 }
 
 export type EntryType = 'WORD' | 'MULTIWORD_EXPRESSION' | 'WORD_PART'
@@ -157,7 +152,6 @@ export type Entry = {
   scientificName: string | null
   source: string | null
   notes: string | null
-  flags: FlagMap
   lexemes: Lexeme[]
 }
 
@@ -169,8 +163,6 @@ export type SaveLexeme = {
   stem1: string | null
   stem2: string | null
   stem3: string | null
-  pronunciations: string[]
-  flags: FlagMap
 }
 
 export type SaveEntry = {
@@ -181,7 +173,6 @@ export type SaveEntry = {
   scientificName: string | null
   source: string | null
   notes: string | null
-  flags: FlagMap
 }
 
 export type SenseOrigin = 'SUGGESTED' | 'CLUSTERED' | 'MANUAL'
@@ -199,7 +190,6 @@ export type Sense = {
   parentSenseId: string | null
   // Position among siblings, as in Tēzaurs (shown as "2" or "2.1"). Null while not in the draft.
   orderNo: number | null
-  flags: FlagMap
 }
 
 export type SaveSense = {
@@ -207,7 +197,6 @@ export type SaveSense = {
   gloss: string
   approved?: boolean
   parentSenseId?: string | null
-  flags?: FlagMap
 }
 
 export type TezaursOption = {
@@ -225,20 +214,9 @@ export type TezaursParadigm = {
   data: Record<string, unknown> | null
 }
 
-export type TezaursFlagDefinition = {
-  name: string
-  label: string
-  description: string | null
-  multiple: boolean
-  permittedValues: string
-  scopes: string[]
-  values: string[]
-}
-
 export type TezaursFormOptions = {
   lexemeRoles: TezaursOption[]
   paradigms: TezaursParadigm[]
-  flags: TezaursFlagDefinition[]
 }
 
 export type UsageDecision = 'USED' | 'NOT_CONFIRMED' | 'INVENTED'
