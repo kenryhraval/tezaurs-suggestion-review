@@ -3,6 +3,7 @@ package lv.tezaurs.tip.entry.controller;
 import jakarta.validation.Valid;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.entry.dto.EntryResponse;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
 import lv.tezaurs.tip.entry.service.EntryService;
@@ -21,6 +22,7 @@ import org.springframework.web.bind.annotation.RestController;
 @RequiredArgsConstructor
 public class EntryController {
     private final EntryService entryService;
+    private final ProxyUsernameResolver proxyUsernameResolver;
 
     @GetMapping
     ResponseEntity<EntryResponse> find(@PathVariable UUID reviewId) {
@@ -33,6 +35,7 @@ public class EntryController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveEntryRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return entryService.update(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return entryService.update(reviewId, request, username);
     }
 }

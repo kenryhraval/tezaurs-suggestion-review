@@ -5,7 +5,6 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.spy;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -13,7 +12,6 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.service.EntryService;
@@ -55,17 +53,14 @@ class ReviewServiceTest {
     private final EntryService entries = mock(EntryService.class);
     private final ExampleService reviewExamples = mock(ExampleService.class);
     private final SenseService senses = mock(SenseService.class);
-    private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
-    private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews, proxyUsernameResolver);
+    private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews);
     private final ReviewHistoryService reviewHistory = new ReviewHistoryService(history, reviewAccessService);
     private final ReviewService service = new ReviewService(reviews, reviewHistory, reviewSuggestions, tezaursEntries,
             entries, senses, reviewExamples,
-            reviewAccessService, new ReviewWorkflowService(reviewAccessService), proxyUsernameResolver);
+            reviewAccessService, new ReviewWorkflowService(reviewAccessService));
 
     @BeforeEach
     void setUp() {
-        when(proxyUsernameResolver.usernameFrom(org.mockito.ArgumentMatchers.anyString()))
-                .thenAnswer(call -> Optional.of(call.getArgument(0, String.class)));
         when(reviews.save(any(Review.class))).thenAnswer(call -> call.getArgument(0));
     }
 

@@ -10,7 +10,6 @@ import static org.mockito.Mockito.withSettings;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
@@ -30,7 +29,7 @@ import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
 
 class LexemeServiceTest {
-    private static final String EDITOR_AUTHORIZATION = "Basic ZWRpdG9yOnRlc3Q=";
+    private static final String EDITOR_USERNAME = "editor";
 
     private EntryRepository entryRepository;
     private LexemeRepository lexemeRepository;
@@ -44,7 +43,7 @@ class LexemeServiceTest {
         reviewRepository = mock(ReviewRepository.class, withSettings().mockMaker(MockMakers.PROXY));
         TezaursService tezaurs = mock(TezaursService.class);
         service = new LexemeService(new EntryLookupService(entryRepository), lexemeRepository,
-                tezaurs, new ReviewAccessService(reviewRepository, new ProxyUsernameResolver()));
+                tezaurs, new ReviewAccessService(reviewRepository));
 
         when(tezaurs.lexemeRoleExists(1)).thenReturn(true);
         when(tezaurs.paradigmExists(10)).thenReturn(true);
@@ -59,7 +58,7 @@ class LexemeServiceTest {
         Lexeme primary = createLexeme(entry.getId(), "jauns vārds", true, 1);
         stubEntryAndLexemes(review, entry, List.of(primary));
 
-        var response = service.create(review.getId(), createLexemeRequest("jaunvārds", false), EDITOR_AUTHORIZATION);
+        var response = service.create(review.getId(), createLexemeRequest("jaunvārds", false), EDITOR_USERNAME);
 
         assertThat(response.lemma()).isEqualTo("jaunvārds");
         assertThat(response.primary()).isFalse();
@@ -75,7 +74,7 @@ class LexemeServiceTest {
         when(lexemeRepository.findByIdAndEntryId(newPrimary.getId(), entry.getId()))
                 .thenReturn(Optional.of(newPrimary));
 
-        service.update(review.getId(), newPrimary.getId(), createLexemeRequest("jaunvārds", true), EDITOR_AUTHORIZATION);
+        service.update(review.getId(), newPrimary.getId(), createLexemeRequest("jaunvārds", true), EDITOR_USERNAME);
 
         assertThat(oldPrimary.isPrimary()).isFalse();
         assertThat(newPrimary.isPrimary()).isTrue();
@@ -90,7 +89,7 @@ class LexemeServiceTest {
         when(lexemeRepository.findByIdAndEntryId(primary.getId(), entry.getId()))
                 .thenReturn(Optional.of(primary));
 
-        assertThatThrownBy(() -> service.delete(review.getId(), primary.getId(), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.delete(review.getId(), primary.getId(), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -107,7 +106,7 @@ class LexemeServiceTest {
         Review review = createEditableEntryReview();
         review.setStatus(ReviewStatus.COMPLETED);
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
-        assertThatThrownBy(() -> service.create(review.getId(), createLexemeRequest("vārds", false), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.create(review.getId(), createLexemeRequest("vārds", false), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
     }
 

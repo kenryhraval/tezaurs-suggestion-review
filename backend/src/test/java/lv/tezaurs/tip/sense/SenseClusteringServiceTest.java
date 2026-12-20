@@ -7,7 +7,6 @@ import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
@@ -44,17 +43,15 @@ class SenseClusteringServiceTest {
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final SenseService senses = mock(SenseService.class);
-    private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
     private final SenseClusteringService service =
             new SenseClusteringService(examples, commercialModel, tezaursModel, senseRepository, senses,
-                    new ReviewAccessService(reviews, proxyUsernameResolver));
+                    new ReviewAccessService(reviews));
 
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
     private final Sense existingSense = new Sense(UUID.randomUUID(), review.getId(), "Esošā nozīme", 7, 1);
 
     @BeforeEach
     void prepareReview() {
-        when(proxyUsernameResolver.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));

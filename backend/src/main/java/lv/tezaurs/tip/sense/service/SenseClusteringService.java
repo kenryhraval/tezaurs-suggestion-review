@@ -45,8 +45,9 @@ public class SenseClusteringService {
     private record ModelExample(UUID exampleId, String formattedCitation) {
     }
 
-    public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String authorization) {
-        Review review = reviewAccessService.getReviewForSenseModel(reviewId, authorization);
+    public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String username) {
+        Review review = reviewAccessService.getReview(reviewId);
+        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
         boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
 
         List<Example> savedExamples = exampleService.findForReview(reviewId);
@@ -73,7 +74,7 @@ public class SenseClusteringService {
         List<UnassignedExamples> unassignedExamples = resolveUnassignedExamples(
                 modelResponse.noise(), submittedExamples, reportedExampleIds);
 
-        return senseService.applyClusteringResults(reviewId, senseClusters, unassignedExamples, authorization);
+        return senseService.applyClusteringResults(reviewId, senseClusters, unassignedExamples, username);
     }
 
     private List<UnassignedExamples> resolveUnassignedExamples(List<ClusteringResponseFromModel.NoiseCluster> noiseClusters,

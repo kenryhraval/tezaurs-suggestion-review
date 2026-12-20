@@ -8,7 +8,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
@@ -36,14 +35,14 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
 class SenseServiceTest {
-    private static final String EDITOR_AUTHORIZATION = "Basic ZWRpdG9yOnRlc3Q=";
+    private static final String EDITOR_USERNAME = "editor";
 
     private final SenseRepository senses = mock(SenseRepository.class);
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final TezaursService tezaursSenses = mock(TezaursService.class);
     private final ExampleService examples = mock(ExampleService.class);
     private final SenseService service = new SenseService(senses, tezaursSenses, examples,
-            new ReviewAccessService(reviews, new ProxyUsernameResolver()));
+            new ReviewAccessService(reviews));
     private final List<Sense> saved = new ArrayList<>();
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
 
@@ -79,7 +78,7 @@ class SenseServiceTest {
         new ReviewSuggestion(new IncubatorSuggestion(3, "vārds", "Pirmā nozīme"), review);
         new ReviewSuggestion(new IncubatorSuggestion(4, "vārds", " "), review);
 
-        service.initializeDraftSenses(review.getId(), EDITOR_AUTHORIZATION);
+        service.initializeDraftSenses(review.getId(), EDITOR_USERNAME);
 
         assertThat(saved).extracting(Sense::getGloss).containsExactly("Pirmā nozīme", "Otra nozīme");
         assertThat(saved).allSatisfy(sense -> {
@@ -87,14 +86,14 @@ class SenseServiceTest {
             assertThat(sense.getExistingSenseId()).isNull();
         });
         saved.getFirst().setGloss("Redaktora labojums");
-        service.initializeDraftSenses(review.getId(), EDITOR_AUTHORIZATION);
+        service.initializeDraftSenses(review.getId(), EDITOR_USERNAME);
         assertThat(saved).extracting(Sense::getGloss).containsExactly("Redaktora labojums", "Otra nozīme");
     }
 
     @Test
     void doesNotInventAnInitialDefinitionWhenNoneWasSubmitted() {
         new ReviewSuggestion(new IncubatorSuggestion(1, "vārds", " "), review);
-        service.initializeDraftSenses(review.getId(), EDITOR_AUTHORIZATION);
+        service.initializeDraftSenses(review.getId(), EDITOR_USERNAME);
         assertThat(saved).isEmpty();
     }
 
@@ -104,19 +103,19 @@ class SenseServiceTest {
         Sense candidate = addSavedSense("Candidate", false, null);
         Sense second = addSavedSense("Second", true, null);
 
-        assertThatThrownBy(() -> service.move(review.getId(), first.getId(), candidate.getId(), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.move(review.getId(), first.getId(), candidate.getId(), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
-        assertThat(service.move(review.getId(), first.getId(), second.getId(), EDITOR_AUTHORIZATION))
+        assertThat(service.move(review.getId(), first.getId(), second.getId(), EDITOR_USERNAME))
                 .extracting(SenseResponse::id).containsExactly(second.getId(), first.getId(), candidate.getId());
     }
 
     @Test
     void createsAnUnapprovedSenseAndKeepsItVisibleAfterApproval() {
-        var created = service.create(review.getId(), createSenseRequest(" Meaning ", null, null), EDITOR_AUTHORIZATION).getFirst();
+        var created = service.create(review.getId(), createSenseRequest(" Meaning ", null, null), EDITOR_USERNAME).getFirst();
         assertThat(created.gloss()).isEqualTo("Meaning");
         assertThat(created.approved()).isFalse();
 
-        var approved = service.update(review.getId(), created.id(), createSenseRequest("Meaning", null, true), EDITOR_AUTHORIZATION).getFirst();
+        var approved = service.update(review.getId(), created.id(), createSenseRequest("Meaning", null, true), EDITOR_USERNAME).getFirst();
         assertThat(approved.approved()).isTrue();
         assertThat(service.findAllForReview(review.getId())).singleElement()
                 .satisfies(sense -> assertThat(sense.id()).isEqualTo(created.id()));
@@ -128,7 +127,7 @@ class SenseServiceTest {
         Sense child = addSavedSense("Child", false, null);
         child.setParentSenseId(parent.getId());
 
-        service.update(review.getId(), parent.getId(), createSenseRequest("Parent", null, true), EDITOR_AUTHORIZATION);
+        service.update(review.getId(), parent.getId(), createSenseRequest("Parent", null, true), EDITOR_USERNAME);
 
         assertThat(parent.isApproved()).isTrue();
         assertThat(child.isApproved()).isFalse();
@@ -141,7 +140,7 @@ class SenseServiceTest {
         Example example = createExternalExample();
         ExampleService.assignToSense(example, sense);
 
-        var edited = service.update(review.getId(), sense.getId(), createSenseRequest("Edited", null, true), EDITOR_AUTHORIZATION).getFirst();
+        var edited = service.update(review.getId(), sense.getId(), createSenseRequest("Edited", null, true), EDITOR_USERNAME).getFirst();
 
         assertThat(example.getSense()).isSameAs(sense);
         assertThat(service.findAllForReview(review.getId())).hasSize(1);
@@ -160,9 +159,9 @@ class SenseServiceTest {
     void createsExistingReferenceCardsOnlyOnceAndProtectsTheirDictionaryContent() {
         when(tezaursSenses.listSensesForEntry(42)).thenReturn(List.of(new TezaursSenseResponse(300, null, "Dictionary definition", null)));
 
-        service.initializeDraftSenses(review.getId(), EDITOR_AUTHORIZATION);
+        service.initializeDraftSenses(review.getId(), EDITOR_USERNAME);
         var first = service.findAllForReview(review.getId());
-        service.initializeDraftSenses(review.getId(), EDITOR_AUTHORIZATION);
+        service.initializeDraftSenses(review.getId(), EDITOR_USERNAME);
         var second = service.findAllForReview(review.getId());
 
         assertThat(first).singleElement().satisfies(sense -> {
@@ -171,9 +170,9 @@ class SenseServiceTest {
         });
         assertThat(second.getFirst().id()).isEqualTo(first.getFirst().id());
         assertThat(saved).hasSize(1);
-        assertThatThrownBy(() -> service.update(review.getId(), first.getFirst().id(), createSenseRequest("Changed", null, true), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.update(review.getId(), first.getFirst().id(), createSenseRequest("Changed", null, true), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.delete(review.getId(), first.getFirst().id(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.delete(review.getId(), first.getFirst().id(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
     }
 
     @Test
@@ -182,11 +181,11 @@ class SenseServiceTest {
         Sense first = addSavedSense("First", true, null);
         Sense second = addSavedSense("Second", true, null);
 
-        service.update(review.getId(), first.getId(), createSenseRequest("First", null, false), EDITOR_AUTHORIZATION);
+        service.update(review.getId(), first.getId(), createSenseRequest("First", null, false), EDITOR_USERNAME);
         assertThat(first.getOrderNo()).isNull();
         assertThat(second.getOrderNo()).isEqualTo(2);
 
-        service.update(review.getId(), second.getId(), createSenseRequest("Second", existingRoot.getId(), true), EDITOR_AUTHORIZATION);
+        service.update(review.getId(), second.getId(), createSenseRequest("Second", existingRoot.getId(), true), EDITOR_USERNAME);
         assertThat(second.getOrderNo()).isEqualTo(1);
     }
 
@@ -212,7 +211,7 @@ class SenseServiceTest {
 
         service.applyClusteringResults(review.getId(),
                 List.of(new SenseCluster("New sense", null, List.of(assigned.getId()))),
-                List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(unassigned.getId()))), EDITOR_AUTHORIZATION);
+                List.of(new UnassignedExamples("UNK", "Nepietiek konteksta", List.of(unassigned.getId()))), EDITOR_USERNAME);
 
         assertThat(assigned.getSense().getGloss()).isEqualTo("New sense");
         assertThat(unassigned.getModelNoiseCode()).isEqualTo("UNK");
@@ -224,7 +223,7 @@ class SenseServiceTest {
                 new TezaursSenseResponse(300, null, "Parent", null),
                 new TezaursSenseResponse(301, 300, "Child", null)));
 
-        service.initializeDraftSenses(review.getId(), EDITOR_AUTHORIZATION);
+        service.initializeDraftSenses(review.getId(), EDITOR_USERNAME);
         var result = service.findAllForReview(review.getId());
 
         assertThat(result.getLast().parentSenseId()).isEqualTo(result.getFirst().id());
@@ -240,7 +239,7 @@ class SenseServiceTest {
         when(examples.findForReview(review.getId())).thenReturn(List.of(example));
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
-                new SenseCluster("AI meaning", null, List.of(example.getId()))), List.of(), EDITOR_AUTHORIZATION))
+                new SenseCluster("AI meaning", null, List.of(example.getId()))), List.of(), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isSameAs(sense);
         assertThat(example.isApproved()).isTrue();
@@ -255,13 +254,13 @@ class SenseServiceTest {
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
                 new SenseCluster("First", null, List.of(example.getId())),
-                new SenseCluster("Invalid", null, List.of(UUID.randomUUID()))), List.of(), EDITOR_AUTHORIZATION))
+                new SenseCluster("Invalid", null, List.of(UUID.randomUUID()))), List.of(), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isSameAs(original);
         assertThat(saved).containsExactly(original);
 
         assertThatThrownBy(() -> service.applyClusteringResults(review.getId(), List.of(
-                new SenseCluster("First", null, List.of(example.getId(), example.getId()))), List.of(), EDITOR_AUTHORIZATION))
+                new SenseCluster("First", null, List.of(example.getId(), example.getId()))), List.of(), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -272,13 +271,13 @@ class SenseServiceTest {
         child.setParentSenseId(root.getId());
         Sense anotherRoot = addSavedSense("Other root", true, null);
 
-        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Grandchild", child.getId(), false), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Grandchild", child.getId(), false), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.update(review.getId(), root.getId(), createSenseRequest("Root", anotherRoot.getId(), true), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.update(review.getId(), root.getId(), createSenseRequest("Root", anotherRoot.getId(), true), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.update(review.getId(), root.getId(), createSenseRequest("Root", root.getId(), true), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.update(review.getId(), root.getId(), createSenseRequest("Root", root.getId(), true), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.update(review.getId(), root.getId(), createSenseRequest("Root", null, false), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.update(review.getId(), root.getId(), createSenseRequest("Root", null, false), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -287,13 +286,13 @@ class SenseServiceTest {
         Sense dictionaryRoot = addSavedSense("Dictionary root", false, 7);
         Sense dictionaryChild = addSavedSense("Dictionary child", false, 8);
         dictionaryChild.setParentSenseId(dictionaryRoot.getId());
-        assertThat(service.create(review.getId(), createSenseRequest("Child", dictionaryRoot.getId(), true), EDITOR_AUTHORIZATION))
+        assertThat(service.create(review.getId(), createSenseRequest("Child", dictionaryRoot.getId(), true), EDITOR_USERNAME))
                 .filteredOn(sense -> sense.existingSenseId() == null).singleElement()
                 .extracting(SenseResponse::parentSenseId).isEqualTo(dictionaryRoot.getId());
-        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Grandchild", dictionaryChild.getId(), true), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Grandchild", dictionaryChild.getId(), true), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
         Sense unapproved = addSavedSense("Unapproved", false, null);
-        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Child", unapproved.getId(), true), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Child", unapproved.getId(), true), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
     }
 
@@ -308,7 +307,7 @@ class SenseServiceTest {
         ExampleService.assignToSense(retained, target);
         retained.setApproved(true);
 
-        var merged = service.merge(review.getId(), source.getId(), target.getId(), EDITOR_AUTHORIZATION).stream()
+        var merged = service.merge(review.getId(), source.getId(), target.getId(), EDITOR_USERNAME).stream()
                 .filter(sense -> sense.id().equals(target.getId())).findFirst().orElseThrow();
 
         assertThat(merged.id()).isEqualTo(target.getId());
@@ -329,11 +328,11 @@ class SenseServiceTest {
         Sense target = addSavedSense("Target", true, null);
         Sense existing = addSavedSense("Dictionary wording", false, 300);
 
-        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), source.getId(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), UUID.randomUUID(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.merge(review.getId(), existing.getId(), target.getId(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), child.getId(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), target.getId(), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), source.getId(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), UUID.randomUUID(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.merge(review.getId(), existing.getId(), target.getId(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), child.getId(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.merge(review.getId(), source.getId(), target.getId(), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("apakšnozīmes");
         assertThat(child.getParentSenseId()).isEqualTo(source.getId());
         verify(senses, never()).delete(any());
@@ -344,7 +343,7 @@ class SenseServiceTest {
         Sense source = addSavedSense("Source", false, null);
         Sense target = addSavedSense("Dictionary wording", false, 300);
 
-        service.merge(review.getId(), source.getId(), target.getId(), EDITOR_AUTHORIZATION);
+        service.merge(review.getId(), source.getId(), target.getId(), EDITOR_USERNAME);
 
         verify(senses).delete(source);
         assertThat(target.getGloss()).isEqualTo("Dictionary wording");
@@ -356,7 +355,7 @@ class SenseServiceTest {
         Example example = createExternalExample();
         ExampleService.assignToSense(example, sense);
         example.setApproved(true);
-        service.delete(review.getId(), sense.getId(), EDITOR_AUTHORIZATION);
+        service.delete(review.getId(), sense.getId(), EDITOR_USERNAME);
         assertThat(example.getSense()).isNull();
         assertThat(example.isApproved()).isFalse();
         verify(senses).delete(sense);
@@ -368,12 +367,12 @@ class SenseServiceTest {
         review.setType(ReviewType.ENTRY);
         review.setStage(ReviewStage.CHECKING_USAGE);
         review.setMatchedEntryId(null);
-        var created = service.create(review.getId(), createSenseRequest("Meaning", null, null), EDITOR_AUTHORIZATION).getFirst();
+        var created = service.create(review.getId(), createSenseRequest("Meaning", null, null), EDITOR_USERNAME).getFirst();
         assertThat(created.approved()).isFalse();
-        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Meaning", null, true), EDITOR_AUTHORIZATION))
+        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Meaning", null, true), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
         review.setStage(ReviewStage.DRAFTING);
-        assertThat(service.create(review.getId(), createSenseRequest("Meaning", null, true), EDITOR_AUTHORIZATION))
+        assertThat(service.create(review.getId(), createSenseRequest("Meaning", null, true), EDITOR_USERNAME))
                 .anyMatch(SenseResponse::approved);
     }
 
@@ -381,10 +380,10 @@ class SenseServiceTest {
     @EnumSource(value = ReviewStatus.class, names = "IN_PROGRESS", mode = EnumSource.Mode.EXCLUDE)
     void writesRequireInProgressAndReadsDoNotCreateReferencesInClosedReviews(ReviewStatus status) {
         review.setStatus(status);
-        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Meaning", null, null), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.update(review.getId(), UUID.randomUUID(), createSenseRequest("Changed", null, true), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.delete(review.getId(), UUID.randomUUID(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.merge(review.getId(), UUID.randomUUID(), UUID.randomUUID(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Meaning", null, null), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.update(review.getId(), UUID.randomUUID(), createSenseRequest("Changed", null, true), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.delete(review.getId(), UUID.randomUUID(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.merge(review.getId(), UUID.randomUUID(), UUID.randomUUID(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
         service.findAllForReview(review.getId());
         verify(senses, never()).save(any());
         verifyNoInteractions(tezaursSenses);

@@ -8,7 +8,6 @@ import static org.mockito.Mockito.*;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.util.CorpusTextFormatter;
@@ -34,15 +33,12 @@ class ExampleServiceTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final ExampleRepository exampleRepository = mock(ExampleRepository.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
-    private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
     private final ExampleService service = new ExampleService(exampleRepository, new SenseLookupService(senseRepository),
-            new ReviewAccessService(reviews, proxyUsernameResolver));
+            new ReviewAccessService(reviews));
     private Review review;
 
     @BeforeEach
     void prepareReview() {
-        when(proxyUsernameResolver.usernameFrom("user")).thenReturn(Optional.of("user"));
-        when(proxyUsernameResolver.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setType(ReviewType.ENTRY);
         review.setMatchedEntryId(null);
@@ -131,15 +127,6 @@ class ExampleServiceTest {
         assertThat(getFirstExamplePage()).singleElement().satisfies(response -> {
             assertThat(response.citation().substring(response.matchStart(), response.matchEnd())).isEqualTo("lemj");
         });
-    }
-
-    @Test
-    void rejectsSavingExamplesWithoutAnEditorUsername() {
-        var request = createExternalExampleRequest("https://example.com");
-
-        assertThatThrownBy(() -> service.saveExamples(review.getId(), List.of(request), "invalid"))
-                .isInstanceOf(ConflictException.class).hasMessage("Lai veiktu šo darbību, jāpiesakās.");
-        verify(exampleRepository, never()).save(any());
     }
 
     @Test

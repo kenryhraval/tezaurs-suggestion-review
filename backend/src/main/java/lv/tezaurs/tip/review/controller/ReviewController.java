@@ -9,6 +9,7 @@ import jakarta.validation.constraints.Pattern;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
 import lv.tezaurs.tip.review.dto.ReviewHistoryPageResponse;
 import lv.tezaurs.tip.review.dto.ReviewPageResponse;
@@ -41,6 +42,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ReviewController {
     private final ReviewService reviewService;
     private final ReviewHistoryService reviewHistoryService;
+    private final ProxyUsernameResolver proxyUsernameResolver;
 
     @GetMapping
     ReviewPageResponse list(
@@ -63,7 +65,8 @@ public class ReviewController {
     ReviewResponse findByPublicId(
             @PathVariable @Pattern(regexp = "[a-z0-9]{6,}") String publicId,
             @RequestHeader(value = HttpHeaders.AUTHORIZATION, required = false) String authorization) {
-        return reviewService.findByPublicId(publicId, authorization);
+        String username = proxyUsernameResolver.usernameFrom(authorization).orElse(null);
+        return reviewService.findByPublicId(publicId, username);
     }
 
     @GetMapping("/{reviewId}/history")
@@ -76,7 +79,8 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateStatusRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.changeStatus(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.changeStatus(reviewId, request, username);
     }
 
     @PostMapping("/{reviewId}/lock")
@@ -84,7 +88,8 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateReviewLockRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.changeLock(reviewId, request.locked(), authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.changeLock(reviewId, request.locked(), username);
     }
 
     @GetMapping("/duplicate-candidates")
@@ -99,7 +104,8 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody @NotEmpty List<@NotNull UUID> sourceReviewIds,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.mergeIntoReview(reviewId, sourceReviewIds, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.mergeIntoReview(reviewId, sourceReviewIds, username);
     }
 
     @PostMapping("/{reviewId}/term-correction")
@@ -107,7 +113,8 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateReviewTitleRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.updateTitle(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.updateTitle(reviewId, request, username);
     }
 
     @DeleteMapping("/{reviewId}/suggestions/{suggestionId}")
@@ -115,7 +122,8 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @PathVariable Integer suggestionId,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.moveSuggestionToNewReview(reviewId, suggestionId, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.moveSuggestionToNewReview(reviewId, suggestionId, username);
     }
 
     @PostMapping("/{reviewId}/type")
@@ -123,7 +131,8 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UpdateReviewTypeRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.changeType(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.changeType(reviewId, request, username);
     }
 
     @PostMapping("/{reviewId}/tezaurs-meaning")
@@ -131,7 +140,8 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody MeaningDecisionRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.recordTezaursMeaningCheck(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.recordTezaursMeaningCheck(reviewId, request, username);
     }
 
     @PostMapping("/{reviewId}/usage/decision")
@@ -139,7 +149,8 @@ public class ReviewController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody UsageDecisionRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.recordUsageDecision(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.recordUsageDecision(reviewId, request, username);
     }
 
 }

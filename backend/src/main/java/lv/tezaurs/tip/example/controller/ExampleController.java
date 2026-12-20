@@ -8,6 +8,7 @@ import jakarta.validation.constraints.Max;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.corpus.dto.Corpus;
 import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
 import lv.tezaurs.tip.corpus.service.CorpusService;
@@ -40,6 +41,7 @@ import org.springframework.web.bind.annotation.RestController;
 public class ExampleController {
     private final ExampleService exampleService;
     private final CorpusService corpusService;
+    private final ProxyUsernameResolver proxyUsernameResolver;
 
     @GetMapping
     SavedExamplePage getExamplesPage(@PathVariable UUID reviewId,
@@ -72,7 +74,8 @@ public class ExampleController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveExampleRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return exampleService.saveExamples(reviewId, List.of(request), authorization).getFirst();
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return exampleService.saveExamples(reviewId, List.of(request), username).getFirst();
     }
 
     @PutMapping("/{exampleId}")
@@ -81,7 +84,8 @@ public class ExampleController {
             @PathVariable UUID exampleId,
             @Valid @RequestBody UpdateExampleRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return exampleService.updateExample(reviewId, exampleId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return exampleService.updateExample(reviewId, exampleId, request, username);
     }
 
     @DeleteMapping("/{exampleId}")
@@ -90,7 +94,8 @@ public class ExampleController {
             @PathVariable UUID reviewId,
             @PathVariable UUID exampleId,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        exampleService.deleteExample(reviewId, exampleId, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        exampleService.deleteExample(reviewId, exampleId, username);
     }
 
     @DeleteMapping
@@ -106,7 +111,8 @@ public class ExampleController {
             throw new ServletRequestBindingException("Norādiet korpusu vai ārēju avotu.");
         }
 
-        exampleService.deleteUnapprovedExamplesBySource(reviewId, corpus, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        exampleService.deleteUnapprovedExamplesBySource(reviewId, corpus, username);
     }
 
     @PostMapping("/select")
@@ -115,6 +121,7 @@ public class ExampleController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody SelectCorpusExamplesRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        corpusService.selectAndSaveCorpusExamples(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        corpusService.selectAndSaveCorpusExamples(reviewId, request, username);
     }
 }

@@ -29,7 +29,7 @@ public class ReviewHistoryService {
 
     @Transactional(readOnly = true)
     public ReviewHistoryPageResponse getHistory(UUID reviewId, Long before) {
-        reviewAccessService.getRequiredReview(reviewId);
+        reviewAccessService.getReview(reviewId);
         return ReviewHistoryPageResponse.from(before == null
                 ? reviewHistoryRepository.findByReviewIdOrderByIdDesc(reviewId, FIRST_HISTORY_PAGE)
                 : reviewHistoryRepository.findByReviewIdAndIdLessThanOrderByIdDesc(reviewId, before, HISTORY_PAGE));

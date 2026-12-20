@@ -4,6 +4,7 @@ import jakarta.validation.Valid;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.sense.dto.ClusterSensesRequest;
 import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -23,13 +24,15 @@ import org.springframework.web.bind.annotation.RestController;
 public class SenseModelController {
     private final SenseClusteringService senseClusteringService;
     private final SenseDefinitionService senseDefinitionService;
+    private final ProxyUsernameResolver proxyUsernameResolver;
 
     @PostMapping("/cluster")
     List<SenseResponse> clusterExamples(
             @PathVariable UUID reviewId,
             @Valid @RequestBody ClusterSensesRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return senseClusteringService.clusterExamples(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return senseClusteringService.clusterExamples(reviewId, request, username);
     }
 
     @PostMapping("/{senseId}/definition")
@@ -38,6 +41,7 @@ public class SenseModelController {
             @PathVariable UUID senseId,
             @Valid @RequestBody GenerateDefinitionRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return senseDefinitionService.generateSenseDefinition(reviewId, senseId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return senseDefinitionService.generateSenseDefinition(reviewId, senseId, request, username);
     }
 }

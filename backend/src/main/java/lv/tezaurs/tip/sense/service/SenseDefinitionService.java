@@ -37,8 +37,9 @@ public class SenseDefinitionService {
     private final ReviewAccessService reviewAccessService;
     private final SenseService senseService;
 
-    public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String authorization) {
-        Review review = reviewAccessService.getReviewForSenseModel(reviewId, authorization);
+    public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String username) {
+        Review review = reviewAccessService.getReview(reviewId);
+        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
         Sense targetSense = findTargetSense(savedSenses, senseId);
         List<Example> targetSenseExamples = approvedExamples(reviewId, senseId);
@@ -61,7 +62,7 @@ public class SenseDefinitionService {
             throw new SenseModelException(new IllegalArgumentException("Definition is blank or exceeds 10000 characters"));
         }
 
-        return senseService.saveGeneratedDefinition(reviewId, senseId, definition.trim(), authorization);
+        return senseService.saveGeneratedDefinition(reviewId, senseId, definition.trim(), username);
     }
 
     private Sense findTargetSense(List<Sense> senses, UUID senseId) {

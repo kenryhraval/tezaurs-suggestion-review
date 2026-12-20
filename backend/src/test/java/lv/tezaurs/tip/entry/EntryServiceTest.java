@@ -12,7 +12,6 @@ import static org.mockito.Mockito.when;
 import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
-import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
@@ -35,7 +34,7 @@ import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class EntryServiceTest {
-    private static final String EDITOR_AUTHORIZATION = "Basic ZWRpdG9yOnRlc3Q=";
+    private static final String EDITOR_USERNAME = "editor";
 
     private EntryRepository entryRepository;
     private LexemeRepository lexemeRepository;
@@ -49,7 +48,7 @@ class EntryServiceTest {
         lexemeRepository = mock(LexemeRepository.class);
         reviewRepository = mock(ReviewRepository.class);
         tezaurs = mock(TezaursService.class);
-        var reviewAccessService = new ReviewAccessService(reviewRepository, new ProxyUsernameResolver());
+        var reviewAccessService = new ReviewAccessService(reviewRepository);
         var lexemeService = new LexemeService(new EntryLookupService(entryRepository), lexemeRepository,
                 tezaurs, reviewAccessService);
         service = new EntryService(entryRepository, lexemeService, tezaurs, reviewAccessService);
@@ -97,7 +96,7 @@ class EntryServiceTest {
         when(entryRepository.findFirstByHeadingOrderByHomonymNoDesc("jauns vārds"))
                 .thenReturn(Optional.of(otherDraft));
 
-        service.ensureDraftExists(review.getId(), EDITOR_AUTHORIZATION);
+        service.ensureDraftExists(review.getId(), EDITOR_USERNAME);
 
         var savedEntry = ArgumentCaptor.forClass(Entry.class);
         var savedLexeme = ArgumentCaptor.forClass(Lexeme.class);
@@ -127,7 +126,7 @@ class EntryServiceTest {
         var request = new SaveEntryRequest(
                 heading, EntryType.WORD, null, null, null, null, "updated note");
 
-        var response = service.update(review.getId(), request, EDITOR_AUTHORIZATION);
+        var response = service.update(review.getId(), request, EDITOR_USERNAME);
 
         assertThat(response.heading()).isEqualTo(heading);
         assertThat(response.notes()).isEqualTo("updated note");
@@ -143,7 +142,7 @@ class EntryServiceTest {
         entry.update("edited heading", 2, EntryType.WORD, null, null, null, null, "saved note");
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
-        service.ensureDraftExists(review.getId(), EDITOR_AUTHORIZATION);
+        service.ensureDraftExists(review.getId(), EDITOR_USERNAME);
 
         assertThat(entry.getHeading()).isEqualTo("edited heading");
         assertThat(entry.getNotes()).isEqualTo("saved note");
@@ -172,9 +171,9 @@ class EntryServiceTest {
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
         assertThat(service.find(review.getId())).isEmpty();
-        assertThatThrownBy(() -> service.ensureDraftExists(review.getId(), EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.ensureDraftExists(review.getId(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
         var request = new SaveEntryRequest("existing", EntryType.WORD, null, null, null, null, null);
-        assertThatThrownBy(() -> service.update(review.getId(), request, EDITOR_AUTHORIZATION)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.update(review.getId(), request, EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
         verify(entryRepository, never()).save(any());
     }
 

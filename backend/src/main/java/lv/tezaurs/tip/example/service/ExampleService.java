@@ -25,6 +25,7 @@ import lv.tezaurs.tip.example.dto.UpdateExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
+import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.service.SenseLookupService;
@@ -45,7 +46,7 @@ public class ExampleService {
     @Transactional(readOnly = true)
     public SavedExamplePage getExamplesPage(UUID reviewId, ExampleSource source, Corpus corpus, String query,
             boolean unassigned, boolean approvedOnly, int requestedPage, int pageSize) {
-        reviewAccessService.getRequiredReview(reviewId);
+        reviewAccessService.getReview(reviewId);
 
         return findExamplesPage(reviewId, source, corpus, query.strip(), null, unassigned, approvedOnly,
                 requestedPage, pageSize);
@@ -54,7 +55,7 @@ public class ExampleService {
     @Transactional(readOnly = true)
     public SavedExamplePage getSenseExamplesPage(UUID reviewId, UUID senseId, boolean approvedOnly,
             int requestedPage, int pageSize) {
-        reviewAccessService.getRequiredReview(reviewId);
+        reviewAccessService.getReview(reviewId);
         return findExamplesPage(reviewId, null, null, "", senseId, false, approvedOnly, requestedPage, pageSize);
     }
 
@@ -84,7 +85,7 @@ public class ExampleService {
     @Transactional(readOnly = true)
     public Map<Long, CorpusSearchResponse.SavedExample> findSavedCorpusExamples(UUID reviewId, Corpus corpus,
             List<Long> tokenNumbers) {
-        reviewAccessService.getRequiredReview(reviewId);
+        reviewAccessService.getReview(reviewId);
         if (tokenNumbers.isEmpty()) return Map.of();
         return exampleRepository.findSavedCorpusExamples(reviewId, corpus, tokenNumbers)
                 .stream().collect(Collectors.toMap(Example::getTokenNumber,
@@ -94,7 +95,7 @@ public class ExampleService {
 
     @Transactional(readOnly = true)
     public SavedExampleCounts getExampleCountsBySense(UUID reviewId) {
-        reviewAccessService.getRequiredReview(reviewId);
+        reviewAccessService.getReview(reviewId);
 
         var exampleCounts = exampleRepository.countSavedExamplesBySense(reviewId);
         var countsBySense = new HashMap<UUID, Long>();
@@ -121,7 +122,7 @@ public class ExampleService {
 
     @Transactional(readOnly = true)
     public List<SavedExampleSourceCount> getExampleCountsBySource(UUID reviewId, String query) {
-        reviewAccessService.getRequiredReview(reviewId);
+        reviewAccessService.getReview(reviewId);
 
         var countsBySource = exampleRepository.countSavedExamplesBySource(
                 reviewId, query.strip());
@@ -137,9 +138,10 @@ public class ExampleService {
     }
 
     @Transactional
-    public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String authorization) {
+    public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String username) {
 
-        reviewAccessService.lockReviewForExampleEdit(reviewId, authorization);
+        Review review = reviewAccessService.getAndLockReview(reviewId);
+        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
 
         long savedExampleCount = exampleRepository.countByReviewId(reviewId);
         List<ExampleResponse> savedExamples = new ArrayList<>(requests.size());
@@ -165,8 +167,9 @@ public class ExampleService {
     }
 
     @Transactional
-    public void deleteExample(UUID reviewId, UUID exampleId, String authorization) {
-        reviewAccessService.lockReviewForExampleEdit(reviewId, authorization);
+    public void deleteExample(UUID reviewId, UUID exampleId, String username) {
+        Review review = reviewAccessService.getAndLockReview(reviewId);
+        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
         Example example = exampleRepository.findByIdAndReviewId(exampleId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Piemērs šajā perēklī netika atrasts."));
 
@@ -177,16 +180,18 @@ public class ExampleService {
     }
 
     @Transactional
-    public void deleteUnapprovedExamplesBySource(UUID reviewId, Corpus corpus, String authorization) {
-        reviewAccessService.lockReviewForExampleEdit(reviewId, authorization);
+    public void deleteUnapprovedExamplesBySource(UUID reviewId, Corpus corpus, String username) {
+        Review review = reviewAccessService.getAndLockReview(reviewId);
+        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
         ExampleSource source = corpus == null ? ExampleSource.EXTERNAL : ExampleSource.CORPUS;
 
         exampleRepository.deleteUnapprovedBySource(reviewId, source, corpus);
     }
 
     @Transactional
-    public ExampleResponse updateExample(UUID reviewId, UUID exampleId, UpdateExampleRequest request, String authorization) {
-        reviewAccessService.lockReviewForExampleEdit(reviewId, authorization);
+    public ExampleResponse updateExample(UUID reviewId, UUID exampleId, UpdateExampleRequest request, String username) {
+        Review review = reviewAccessService.getAndLockReview(reviewId);
+        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
         Example example = exampleRepository.findByIdAndReviewId(exampleId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Piemērs šajā perēklī netika atrasts."));
         UUID senseId = request.senseId();

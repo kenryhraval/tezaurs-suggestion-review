@@ -46,7 +46,7 @@ public class CorpusService {
     private final JsonMapper json = JsonMapper.builder().build();
     private final ExampleService exampleService;
 
-    public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String authorization) {
+    public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String username) {
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
         Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());
 
@@ -57,7 +57,7 @@ public class CorpusService {
             examplesToSave = fetchRandomUnselectedExamples(request, selectedTokenNumbers, remainingSlots);
         }
 
-        exampleService.saveExamples(reviewId, examplesToSave, authorization);
+        exampleService.saveExamples(reviewId, examplesToSave, username);
     }
 
     private List<SaveExampleRequest> fetchAllUnselectedExamples(SelectCorpusExamplesRequest request,

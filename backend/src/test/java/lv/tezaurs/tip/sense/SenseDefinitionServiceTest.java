@@ -9,7 +9,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import java.util.stream.IntStream;
-import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
@@ -41,8 +40,7 @@ class SenseDefinitionServiceTest {
     private final CommercialModelService model = mock(CommercialModelService.class);
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
-    private final ProxyUsernameResolver proxyUsernameResolver = spy(new ProxyUsernameResolver());
-    private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews, proxyUsernameResolver);
+    private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews);
     private final SenseService senseService = new SenseService(senseRepository, null, examples, reviewAccessService);
     private final SenseDefinitionService definitions = new SenseDefinitionService(
             examples, model, tezaursModel, senseRepository, reviewAccessService, senseService);
@@ -54,7 +52,6 @@ class SenseDefinitionServiceTest {
 
     @BeforeEach
     void setUpReview() {
-        when(proxyUsernameResolver.usernameFrom("editor")).thenReturn(Optional.of("editor"));
         review.setStatus(ReviewStatus.IN_PROGRESS);
         review.setType(ReviewType.SENSE);
         review.setMatchedEntryId(100);

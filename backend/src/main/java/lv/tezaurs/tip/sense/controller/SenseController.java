@@ -6,6 +6,7 @@ import jakarta.validation.constraints.Min;
 import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
+import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
 import lv.tezaurs.tip.example.dto.SavedExampleCounts;
 import lv.tezaurs.tip.example.dto.SavedExamplePage;
 import lv.tezaurs.tip.example.service.ExampleService;
@@ -34,6 +35,7 @@ public class SenseController {
     private final SenseService senseService;
     private final ExampleService exampleService;
     private final ReviewService reviewService;
+    private final ProxyUsernameResolver proxyUsernameResolver;
 
     @GetMapping
     List<SenseResponse> findAll(@PathVariable UUID reviewId) {
@@ -58,7 +60,8 @@ public class SenseController {
             @PathVariable UUID reviewId,
             @Valid @RequestBody SaveSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return senseService.create(reviewId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return senseService.create(reviewId, request, username);
     }
 
     @PutMapping("/{senseId}")
@@ -67,7 +70,8 @@ public class SenseController {
             @PathVariable UUID senseId,
             @Valid @RequestBody SaveSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return senseService.update(reviewId, senseId, request, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return senseService.update(reviewId, senseId, request, username);
     }
 
     @PostMapping("/{senseId}/merge")
@@ -76,7 +80,8 @@ public class SenseController {
             @PathVariable UUID senseId,
             @Valid @RequestBody MergeSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return senseService.merge(reviewId, senseId, request.targetSenseId(), authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return senseService.merge(reviewId, senseId, request.targetSenseId(), username);
     }
 
     @PostMapping("/{senseId}/move")
@@ -85,7 +90,8 @@ public class SenseController {
             @PathVariable UUID senseId,
             @Valid @RequestBody MoveSenseRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return senseService.move(reviewId, senseId, request.adjacentSenseId(), authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return senseService.move(reviewId, senseId, request.adjacentSenseId(), username);
     }
 
     @PostMapping("/{senseId}/detach")
@@ -93,7 +99,8 @@ public class SenseController {
             @PathVariable UUID reviewId,
             @PathVariable UUID senseId,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return reviewService.moveSenseToNewReview(reviewId, senseId, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.moveSenseToNewReview(reviewId, senseId, username);
     }
 
     @DeleteMapping("/{senseId}")
@@ -101,7 +108,8 @@ public class SenseController {
             @PathVariable UUID reviewId,
             @PathVariable UUID senseId,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
-        return senseService.delete(reviewId, senseId, authorization);
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return senseService.delete(reviewId, senseId, username);
     }
 
 }

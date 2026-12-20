@@ -26,7 +26,7 @@ public class EntryService {
 
     @Transactional(readOnly = true)
     public Optional<EntryResponse> find(UUID reviewId) {
-        reviewAccessService.getRequiredReview(reviewId);
+        reviewAccessService.getReview(reviewId);
 
         return entryRepository.findByReviewId(reviewId)
                 .map(entry -> EntryResponse.from(entry,
@@ -45,9 +45,9 @@ public class EntryService {
     }
 
     @Transactional
-    public void ensureDraftExists(UUID reviewId, String authorization) {
-        Review review = reviewAccessService.lockRequiredReview(reviewId);
-        reviewAccessService.requireCanEditEntry(review, authorization);
+    public void ensureDraftExists(UUID reviewId, String username) {
+        Review review = reviewAccessService.getAndLockReview(reviewId);
+        reviewAccessService.requireCanEditEntry(review, username);
         if (entryRepository.findByReviewId(reviewId).isPresent()) {
             return;
         }
@@ -61,9 +61,9 @@ public class EntryService {
     }
 
     @Transactional
-    public EntryResponse update(UUID reviewId, SaveEntryRequest request, String authorization) {
-        Review review = reviewAccessService.lockRequiredReview(reviewId);
-        reviewAccessService.requireCanEditEntry(review, authorization);
+    public EntryResponse update(UUID reviewId, SaveEntryRequest request, String username) {
+        Review review = reviewAccessService.getAndLockReview(reviewId);
+        reviewAccessService.requireCanEditEntry(review, username);
         Entry entry = entryRepository.findByReviewId(reviewId)
                 .orElseThrow(() -> new NotFoundException("Šķirkļa melnraksts netika atrasts."));
 
