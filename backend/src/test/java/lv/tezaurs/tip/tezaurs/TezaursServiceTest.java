@@ -93,8 +93,7 @@ class TezaursServiceTest {
     }
 
     @Test
-    void returnsSensesOnlyForParentChoicesAndNumbering() {
-        when(entryRepository.existsById(10)).thenReturn(true);
+    void preservesSenseParentAndOrder() {
         TezaursSense sense = mock(TezaursSense.class);
         when(sense.getId()).thenReturn(30);
         when(sense.getParentSenseId()).thenReturn(20);
@@ -102,7 +101,7 @@ class TezaursServiceTest {
         when(sense.getGloss()).thenReturn("Dzīvojamā ēka.");
         when(senseRepository.findOrderedByEntryId(10)).thenReturn(List.of(sense));
 
-        assertThat(service.findSenses(10)).singleElement().satisfies(result -> {
+        assertThat(service.listSensesForEntry(10)).singleElement().satisfies(result -> {
             assertThat(result.id()).isEqualTo(30);
             assertThat(result.parentSenseId()).isEqualTo(20);
             assertThat(result.orderNo()).isEqualTo(2);
@@ -114,9 +113,6 @@ class TezaursServiceTest {
     void rejectsAnUnknownEntry() {
         when(entryRepository.findById(404)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.findEntry(404))
-                .isInstanceOf(NotFoundException.class)
-                .hasMessage("Tēzaura šķirklis “404” netika atrasts.");
-        assertThatThrownBy(() -> service.findSenses(404))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Tēzaura šķirklis “404” netika atrasts.");
         org.mockito.Mockito.verifyNoInteractions(senseRepository);

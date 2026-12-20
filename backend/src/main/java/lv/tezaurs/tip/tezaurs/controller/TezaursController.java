@@ -4,7 +4,6 @@ import java.util.List;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.tezaurs.dto.TezaursEntryCandidateResponse;
 import lv.tezaurs.tip.tezaurs.dto.TezaursFormOptionsResponse;
-import lv.tezaurs.tip.tezaurs.dto.TezaursSenseResponse;
 import lv.tezaurs.tip.tezaurs.service.TezaursEntrySearchService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import org.springframework.web.bind.annotation.GetMapping;
@@ -33,10 +32,5 @@ public class TezaursController {
     @GetMapping("/entries/{entryId}")
     TezaursEntryCandidateResponse entry(@PathVariable Integer entryId) {
         return tezaursService.findEntry(entryId);
-    }
-
-    @GetMapping("/entries/{entryId}/senses")
-    List<TezaursSenseResponse> senses(@PathVariable Integer entryId) {
-        return tezaursService.findSenses(entryId);
     }
 }

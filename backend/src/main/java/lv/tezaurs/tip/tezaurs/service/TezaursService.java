@@ -43,19 +43,9 @@ public class TezaursService {
         var entry = tezaursEntryRepository.findById(entryId)
                 .orElseThrow(() -> new NotFoundException("Tēzaura šķirklis “" + entryId + "” netika atrasts."));
 
-        var senses = tezaursSenseRepository.findOrderedByEntryId(entryId).stream()
-                .map(TezaursSenseResponse::from).toList();
+        var senses = listSensesForEntry(entryId);
 
         return new TezaursEntryCandidateResponse(entry.getId(), entry.getHeading(), entry.getHumanKey(), senses);
-    }
-
-    @Transactional(readOnly = true)
-    public List<TezaursSenseResponse> findSenses(Integer entryId) {
-        if (!tezaursEntryRepository.existsById(entryId)) {
-            throw new NotFoundException("Tēzaura šķirklis “" + entryId + "” netika atrasts.");
-        }
-
-        return listSensesForEntry(entryId);
     }
 
     public List<TezaursSenseResponse> listSensesForEntry(Integer entryId) {
