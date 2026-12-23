@@ -27,8 +27,10 @@ public class LexemeService {
 
     @Transactional
     public LexemeResponse create(UUID reviewId, SaveLexemeRequest request, String username) {
+        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanEditEntry(review, username);
+
         UUID entryId = entryLookupService.requireDraftEntry(reviewId).getId();
 
         validateReferences(request);
@@ -53,8 +55,10 @@ public class LexemeService {
     @Transactional
     public LexemeResponse update(
             UUID reviewId, UUID lexemeId, SaveLexemeRequest request, String username) {
+        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanEditEntry(review, username);
+
         UUID entryId = entryLookupService.requireDraftEntry(reviewId).getId();
         Lexeme lexeme = requireLexeme(entryId, lexemeId);
 
@@ -77,8 +81,10 @@ public class LexemeService {
 
     @Transactional
     public void delete(UUID reviewId, UUID lexemeId, String username) {
+        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanEditEntry(review, username);
+
         UUID entryId = entryLookupService.requireDraftEntry(reviewId).getId();
         Lexeme lexeme = requireLexeme(entryId, lexemeId);
 
@@ -122,6 +128,7 @@ public class LexemeService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void createInitialPrimaryLexeme(UUID entryId, String heading) {
+        // No access check: the calling service has already locked and checked the review.
         lexemeRepository.save(new Lexeme(entryId, heading));
     }
 

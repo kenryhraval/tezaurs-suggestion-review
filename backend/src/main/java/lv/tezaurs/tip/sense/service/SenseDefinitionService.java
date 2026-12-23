@@ -35,8 +35,10 @@ public class SenseDefinitionService {
     private final SenseService senseService;
 
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String username) {
+        // Requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user. No row lock here: the model call is slow, results are checked again when saved.
         Review review = reviewAccessService.getReview(reviewId);
         reviewAccessService.requireCanEditDraft(review, username);
+
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
         if (savedSenses.stream().noneMatch(sense -> sense.getId().equals(senseId))) {
             throw new NotFoundException("Nozīme netika atrasta.");

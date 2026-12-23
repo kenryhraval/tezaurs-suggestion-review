@@ -29,6 +29,8 @@ import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.corpus.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.service.ExampleService;
+import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import org.springframework.stereotype.Service;
 import org.springframework.web.util.UriComponentsBuilder;
 import tools.jackson.core.JacksonException;
@@ -45,8 +47,14 @@ public class CorpusService {
     private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
     private final JsonMapper json = JsonMapper.builder().build();
     private final ExampleService exampleService;
+    private final ReviewAccessService reviewAccessService;
 
     public void selectAndSaveCorpusExamples(UUID reviewId, SelectCorpusExamplesRequest request, String username) {
+        // Requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
+        // No row lock here: the NKK call is slow, saveExamples checks again under the lock.
+        Review review = reviewAccessService.getReview(reviewId);
+        reviewAccessService.requireCanCollectExamples(review, username);
+
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
         Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());
 

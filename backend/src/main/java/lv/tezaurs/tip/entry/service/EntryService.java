@@ -46,8 +46,10 @@ public class EntryService {
 
     @Transactional
     public void ensureDraftExists(UUID reviewId, String username) {
+        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanEditEntry(review, username);
+
         if (entryRepository.findByReviewId(reviewId).isPresent()) {
             return;
         }
@@ -62,8 +64,10 @@ public class EntryService {
 
     @Transactional
     public EntryResponse update(UUID reviewId, SaveEntryRequest request, String username) {
+        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanEditEntry(review, username);
+
         Entry entry = entryRepository.findByReviewId(reviewId)
                 .orElseThrow(() -> new NotFoundException("Šķirkļa melnraksts netika atrasts."));
 
@@ -82,6 +86,7 @@ public class EntryService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteDraftForReview(UUID reviewId) {
+        // No access check: the calling service has already locked and checked the review.
         entryRepository.deleteForReview(reviewId);
     }
 

@@ -140,6 +140,7 @@ public class ExampleService {
     @Transactional
     public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String username) {
 
+        // Lock the review; requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanCollectExamples(review, username);
 
@@ -168,8 +169,10 @@ public class ExampleService {
 
     @Transactional
     public void deleteExample(UUID reviewId, UUID exampleId, String username) {
+        // Lock the review; requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanCollectExamples(review, username);
+
         Example example = exampleRepository.findByIdAndReviewId(exampleId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Piemērs šajā perēklī netika atrasts."));
 
@@ -181,8 +184,10 @@ public class ExampleService {
 
     @Transactional
     public void deleteUnapprovedExamplesBySource(UUID reviewId, Corpus corpus, String username) {
+        // Lock the review; requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanCollectExamples(review, username);
+
         ExampleSource source = corpus == null ? ExampleSource.EXTERNAL : ExampleSource.CORPUS;
 
         exampleRepository.deleteUnapprovedBySource(reviewId, source, corpus);
@@ -190,8 +195,10 @@ public class ExampleService {
 
     @Transactional
     public ExampleResponse updateExample(UUID reviewId, UUID exampleId, UpdateExampleRequest request, String username) {
+        // Lock the review; requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireCanCollectExamples(review, username);
+
         Example example = exampleRepository.findByIdAndReviewId(exampleId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Piemērs šajā perēklī netika atrasts."));
         UUID senseId = request.senseId();
@@ -210,6 +217,7 @@ public class ExampleService {
     }
 
     public static Example createExample(UUID reviewId, SaveExampleRequest request) {
+        // No access check: the calling service has already locked and checked the review.
         return Example.builder()
                 .id(UUID.randomUUID())
                 .reviewId(reviewId)
@@ -227,6 +235,7 @@ public class ExampleService {
     }
 
     public static void assignToSense(Example example, Sense target) {
+        // No access check: the calling service has already locked and checked the review.
         if (target != null && !example.getReviewId().equals(target.getReviewId())) {
             throw new ConflictException("Piemēram un nozīmei jāpieder vienam perēklim.");
         }
@@ -253,11 +262,13 @@ public class ExampleService {
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteExamplesForReview(UUID reviewId) {
+        // No access check: the calling service has already locked and checked the review.
         exampleRepository.deleteForReview(reviewId);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)
     public void moveSenseExamplesToReview(UUID senseId, UUID targetReviewId) {
+        // No access check: the calling service has already locked and checked the review.
         exampleRepository.moveSenseExamplesToReview(senseId, targetReviewId);
     }
 

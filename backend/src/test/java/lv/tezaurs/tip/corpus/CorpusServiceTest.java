@@ -18,6 +18,7 @@ import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.corpus.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.service.ExampleService;
+import lv.tezaurs.tip.review.service.ReviewAccessService;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
 
@@ -25,12 +26,13 @@ class CorpusServiceTest {
     private static final String EDITOR_USERNAME = "editor";
 
     private final ExampleService examples = mock(ExampleService.class);
+    private final ReviewAccessService access = mock(ReviewAccessService.class);
     private final UUID reviewId = UUID.randomUUID();
     private CorpusService service;
 
     @BeforeEach
     void setUpCorpusSelection() {
-        service = spy(new CorpusService(examples));
+        service = spy(new CorpusService(examples, access));
         givenSavedCorpusTokens();
         when(examples.countRemainingExampleSlots(reviewId)).thenReturn(200L);
         for (int page = 1; page <= 3; page++) {
@@ -104,6 +106,18 @@ class CorpusServiceTest {
         for (Corpus corpus : Corpus.values()) {
             verify(service).countMatches("vārds", corpus, true);
         }
+    }
+
+    @Test
+    void rejectsSelectionWithoutAccessBeforeCallingTheCorpus() {
+        doThrow(new ConflictException("Vispirms pabeidziet pārbaudi vārdnīcā."))
+                .when(access).requireCanCollectExamples(any(), eq(EDITOR_USERNAME));
+
+        assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(3), EDITOR_USERNAME))
+                .isInstanceOf(ConflictException.class).hasMessageContaining("pārbaudi vārdnīcā");
+
+        verify(service, never()).fetchRandomSamplePage(any(), anyInt(), anyInt());
+        verify(examples, never()).saveExamples(any(), any(), any());
     }
 
     @Test

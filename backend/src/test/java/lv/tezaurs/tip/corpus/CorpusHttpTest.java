@@ -19,7 +19,7 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class CorpusHttpTest {
-    private final CorpusService service = new CorpusService(null);
+    private final CorpusService service = new CorpusService(null, null);
     private HttpServer server;
     private String baseUrl;
     private volatile URI requestedUri;
