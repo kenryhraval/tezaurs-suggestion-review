@@ -20,12 +20,6 @@ model:
   tezaurs:
     base-url: https://llm-api.dev.tezaurs.lv/v1
     api-key: ${TEZAURS_LLM_API_KEY:}
-  gemini:
-    base-url: https://generativelanguage.googleapis.com/v1beta/openai
-    api-key: ${GEMINI_API_KEY:}
-  groq:
-    base-url: https://api.groq.com/openai/v1
-    api-key: ${GROQ_API_KEY:}
 
 management:
   endpoints:

@@ -18,7 +18,6 @@ import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel.SenseContext;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
-import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
@@ -37,13 +36,12 @@ import org.mockito.ArgumentCaptor;
 class SenseDefinitionServiceTest {
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final ExampleService examples = mock(ExampleService.class);
-    private final CommercialModelService model = mock(CommercialModelService.class);
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final ReviewAccessService reviewAccessService = new ReviewAccessService(reviews);
     private final SenseService senseService = new SenseService(senseRepository, null, examples, reviewAccessService);
     private final SenseDefinitionService definitions = new SenseDefinitionService(
-            examples, model, tezaursModel, senseRepository, reviewAccessService, senseService);
+            examples, tezaursModel, senseRepository, reviewAccessService, senseService);
     private final Review review = new Review("vārds", ReviewStatus.NEW, "review01");
     private final Sense target = createSense("Jauna nozīme", null);
     private final Sense other = createSense("Cita nozīme", null);
@@ -70,14 +68,14 @@ class SenseDefinitionServiceTest {
         Example unapproved = createExample(target, "Vārds ir neapstiprinātā piemērā.", false);
         Example dictionaryExample = createExample(dictionarySense, "Vārds ir lietots citā nozīmē.", true);
         when(examples.findForReview(review.getId())).thenReturn(List.of(unmarked, selected, unapproved, dictionaryExample));
-        when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel(" Jaunais skaidrojums "));
+        when(tezaursModel.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel(" Jaunais skaidrojums "));
 
         var response = definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor");
 
         var context = List.of(
                 new SenseContext(other.getGloss(), null, List.of()),
                 new SenseContext(dictionarySense.getGloss(), null, List.of()));
-        verify(model).define(null, new SenseRequestForModel("vārds", List.of("«Vārds» lietots tekstā."), context));
+        verify(tezaursModel).define(null, new SenseRequestForModel("vārds", List.of("«Vārds» lietots tekstā."), context));
         assertThat(target.getGeneratedDefinition()).isEqualTo("Jaunais skaidrojums");
         assertThat(response.generatedDefinition()).isEqualTo(target.getGeneratedDefinition());
         assertThat(response.gloss()).isEqualTo("Jauna nozīme");
@@ -88,7 +86,7 @@ class SenseDefinitionServiceTest {
         when(examples.findForReview(review.getId()))
                 .thenReturn(List.of(createExample(target, "Vārds lietots tekstā.", true)));
         when(senseRepository.findByIdAndReviewId(target.getId(), review.getId())).thenReturn(Optional.empty());
-        when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel("Jaunais skaidrojums"));
+        when(tezaursModel.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel("Jaunais skaidrojums"));
 
         assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
                 .isInstanceOf(NotFoundException.class)
@@ -101,8 +99,7 @@ class SenseDefinitionServiceTest {
                 .mapToObj(index -> createExample(target, "Vārds teikumā " + index, true)).toList());
         savedExamples.add(createExample(other, "Šis vārds ir citā nozīmē.", true));
         when(examples.findForReview(review.getId())).thenReturn(savedExamples);
-        String modelId = "tezaurs-gpt-6-luna";
-        when(tezaursModel.hasModel(modelId)).thenReturn(true);
+        String modelId = "gpt-6-luna";
         when(tezaursModel.define(eq(modelId), any())).thenReturn(new DefinitionResponseFromModel("Skaidrojums"));
 
         definitions.generateSenseDefinition(review.getId(), target.getId(),
@@ -118,7 +115,7 @@ class SenseDefinitionServiceTest {
     @Test
     void rejectsBlankOrOversizedDefinitions() {
         when(examples.findForReview(review.getId())).thenReturn(List.of(createExample(target, "Vārds tekstā.", true)));
-        when(model.define(any(), any()))
+        when(tezaursModel.define(any(), any()))
                 .thenReturn(new DefinitionResponseFromModel(" "), new DefinitionResponseFromModel("a".repeat(10001)));
 
         for (int attempt = 0; attempt < 2; attempt++) {
@@ -134,14 +131,14 @@ class SenseDefinitionServiceTest {
 
         assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(model, tezaursModel);
+        verifyNoInteractions(tezaursModel);
     }
 
     @Test
     void rejectsAnUnknownSenseBeforeCallingAModel() {
         assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), UUID.randomUUID(), request, "editor"))
                 .isInstanceOf(NotFoundException.class);
-        verifyNoInteractions(examples, model, tezaursModel);
+        verifyNoInteractions(examples, tezaursModel);
     }
 
     @Test
@@ -155,7 +152,7 @@ class SenseDefinitionServiceTest {
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
         assertThatThrownBy(() -> definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor"))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(model, tezaursModel);
+        verifyNoInteractions(tezaursModel);
     }
 
     private Sense createSense(String gloss, Integer existingId) {

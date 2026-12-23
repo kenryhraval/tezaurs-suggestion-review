@@ -1,5 +1,7 @@
 package lv.tezaurs.tip.model.service;
 
+import com.fasterxml.jackson.annotation.JsonIgnoreProperties;
+import com.fasterxml.jackson.annotation.JsonProperty;
 import jakarta.annotation.PreDestroy;
 import java.io.IOException;
 import java.net.URI;
@@ -7,8 +9,8 @@ import java.net.http.HttpClient;
 import java.net.http.HttpRequest;
 import java.net.http.HttpResponse;
 import java.time.Duration;
+import java.util.Comparator;
 import java.util.List;
-import java.util.Optional;
 import lombok.extern.slf4j.Slf4j;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.SenseModelException;
@@ -29,13 +31,7 @@ public class TezaursModelService {
     private static final Duration CLUSTERING_TIMEOUT = Duration.ofMinutes(3);
     private static final Duration DEFINITION_TIMEOUT = Duration.ofSeconds(90);
 
-    private static final List<Model> MODELS = List.of(
-            new Model("tezaurs", "Artūra modelis (mierīgais)",
-                    "lv-senses-v1", "cautious", "def_b_rw", "Artūra modelis"),
-            new Model("tezaurs-eager", "Artūra modelis (dedzīgais)",
-                    "lv-senses-v1", "eager", null, null),
-            new Model("tezaurs-gpt-6-luna", "GPT-6 Luna",
-                    "gpt-6-luna", null, "gpt-6-luna", null));
+    private static final Duration MODEL_LIST_TIMEOUT = Duration.ofSeconds(10);
 
     private final String baseUrl;
     private final String apiKey;
@@ -51,70 +47,63 @@ public class TezaursModelService {
         this.apiKey = apiKey;
     }
 
-    private record Model(String id, String label, String clusteringModel, String clusteringMode, String definitionModel,
-            String definitionLabel) {
+    private record ModelCatalog(List<Model> induce, List<Model> define) {
+    }
+
+    @JsonIgnoreProperties(ignoreUnknown = true)
+    private record Model(String id, boolean available,
+            @JsonProperty("default") boolean defaultModel) {
     }
 
     public List<ModelOptionResponse> getClusteringModels() {
-        return MODELS.stream()
-                .map(model -> new ModelOptionResponse(model.id(), model.label()))
-                .toList();
+        return availableModels(getModelCatalog().induce());
     }
 
     public List<ModelOptionResponse> getDefinitionModels() {
-        return MODELS.stream()
-                .filter(model -> model.definitionModel() != null)
-                .map(model -> new ModelOptionResponse(model.id(),
-                        model.definitionLabel() == null ? model.label() : model.definitionLabel()))
+        return availableModels(getModelCatalog().define());
+    }
+
+    private ModelCatalog getModelCatalog() {
+        return send("/models", null, ModelCatalog.class, MODEL_LIST_TIMEOUT);
+    }
+
+    private List<ModelOptionResponse> availableModels(List<Model> models) {
+        return models.stream()
+                .filter(Model::available)
+                .sorted(Comparator.comparing(Model::defaultModel).reversed())
+                .map(model -> new ModelOptionResponse(model.id(), model.id()))
                 .toList();
     }
 
-    public boolean hasModel(String modelId) {
-        return findModel(modelId).isPresent();
-    }
-
     public ClusteringResponseFromModel cluster(String modelId, SenseRequestForModel input) {
-        Model model = requireModel(modelId);
         if (input.usages().size() > MAX_CLUSTERING_USAGES) {
             throw new ConflictException("Tēzaura modelis vienā reizē var klasterēt līdz " + MAX_CLUSTERING_USAGES + " piemēriem.");
         }
 
-        ObjectNode requestPayload = json.valueToTree(input);
-        requestPayload.put("model", model.clusteringModel());
-        if (model.clusteringMode() != null) {
-            requestPayload.put("new_sense_mode", model.clusteringMode());
-        }
-
-        return post("/induce", requestPayload, ClusteringResponseFromModel.class, CLUSTERING_TIMEOUT);
+        return send("/induce", modelPayload(modelId, input), ClusteringResponseFromModel.class, CLUSTERING_TIMEOUT);
     }
 
     public DefinitionResponseFromModel define(String modelId, SenseRequestForModel input) {
-        String definitionModel = requireModel(modelId).definitionModel();
-        if (definitionModel == null) {
-            throw new ConflictException("Izvēlētais modelis neveido skaidrojumus.");
+        return send("/define", modelPayload(modelId, input), DefinitionResponseFromModel.class, DEFINITION_TIMEOUT);
+    }
+
+    private ObjectNode modelPayload(String modelId, SenseRequestForModel input) {
+        ObjectNode payload = json.valueToTree(input);
+        if (modelId != null && !modelId.isBlank()) {
+            payload.put("model", modelId);
         }
-
-        ObjectNode requestPayload = json.valueToTree(input);
-        requestPayload.put("model", definitionModel);
-        return post("/define", requestPayload, DefinitionResponseFromModel.class, DEFINITION_TIMEOUT);
+        return payload;
     }
 
-    private Model requireModel(String modelId) {
-        return findModel(modelId)
-                .orElseThrow(() -> new ConflictException("Izvēlētais modelis nav konfigurēts."));
-    }
-
-    private Optional<Model> findModel(String modelId) {
-        return MODELS.stream().filter(model -> model.id().equals(modelId)).findFirst();
-    }
-
-    private <T> T post(String path, ObjectNode requestPayload, Class<T> responseType, Duration timeout) {
+    private <T> T send(String path, ObjectNode payload, Class<T> responseType, Duration timeout) {
         Integer httpStatus = null;
         try {
             HttpRequest.Builder requestBuilder = HttpRequest.newBuilder(URI.create(baseUrl + path))
-                    .timeout(timeout)
-                    .header("Content-Type", "application/json")
-                    .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(requestPayload)));
+                    .timeout(timeout);
+            if (payload != null) {
+                requestBuilder.header("Content-Type", "application/json")
+                        .POST(HttpRequest.BodyPublishers.ofString(json.writeValueAsString(payload)));
+            }
             if (!apiKey.isBlank()) {
                 requestBuilder.header("Authorization", "Bearer " + apiKey);
             }

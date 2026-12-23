@@ -6,8 +6,6 @@ services:
     restart: unless-stopped
     environment:
       DB_URL: ${DB_URL:?Set DB_URL in .env}
-      GEMINI_API_KEY:
-      GROQ_API_KEY:
       TEZAURS_LLM_API_KEY:
       SUGGESTIONS_IMPORT_DELAY_MS:
     healthcheck:

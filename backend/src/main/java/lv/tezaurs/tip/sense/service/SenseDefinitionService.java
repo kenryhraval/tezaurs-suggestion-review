@@ -12,7 +12,6 @@ import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
-import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
@@ -30,7 +29,6 @@ public class SenseDefinitionService {
     private static final int MAX_DEFINITION_USAGES = 10;
 
     private final ExampleService exampleService;
-    private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
     private final ReviewAccessService reviewAccessService;
@@ -64,9 +62,7 @@ public class SenseDefinitionService {
 
         var context = ModelSenseInputFormatter.context(otherSenses, List.of(), lemma);
         var modelRequest = new SenseRequestForModel(lemma, usages, context);
-        DefinitionResponseFromModel modelResponse = tezaursModelService.hasModel(request.modelId())
-                ? tezaursModelService.define(request.modelId(), modelRequest)
-                : commercialModelService.define(request.modelId(), modelRequest);
+        DefinitionResponseFromModel modelResponse = tezaursModelService.define(request.modelId(), modelRequest);
 
         String definition = modelResponse == null ? null : modelResponse.definition();
         if (definition == null || definition.isBlank() || definition.length() > 10000) {

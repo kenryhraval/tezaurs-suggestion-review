@@ -16,7 +16,6 @@ import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.model.dto.ClusteringResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel.SenseContext;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
-import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewStage;
@@ -36,16 +35,15 @@ import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
 
 class SenseClusteringServiceTest {
-    private static final ClusterSensesRequest COMMERCIAL_REQUEST = new ClusterSensesRequest(null);
+    private static final ClusterSensesRequest DEFAULT_REQUEST = new ClusterSensesRequest(null);
 
     private final ReviewRepository reviews = mock(ReviewRepository.class);
     private final ExampleService examples = mock(ExampleService.class);
-    private final CommercialModelService commercialModel = mock(CommercialModelService.class);
     private final TezaursModelService tezaursModel = mock(TezaursModelService.class);
     private final SenseRepository senseRepository = mock(SenseRepository.class);
     private final SenseService senses = mock(SenseService.class);
     private final SenseClusteringService service =
-            new SenseClusteringService(examples, commercialModel, tezaursModel, senseRepository, senses,
+            new SenseClusteringService(examples, tezaursModel, senseRepository, senses,
                     new ReviewAccessService(reviews));
 
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
@@ -68,7 +66,7 @@ class SenseClusteringServiceTest {
         var noise = example("Vārds bez konteksta.");
         when(examples.findForReview(review.getId()))
                 .thenReturn(List.of(example("Izlaists piemērs."), existingMatch, newMatch, noise));
-        when(commercialModel.cluster(any(), any())).thenReturn(new ClusteringResponseFromModel(
+        when(tezaursModel.cluster(any(), any())).thenReturn(new ClusteringResponseFromModel(
                 List.of(senseCluster("S1", "existing", null, 1),
                         new ClusteringResponseFromModel.SenseCluster("J1", "new", "Jauna nozīme", List.of(2), "Cits lietojums", "pārnesta", 0.8)),
                 List.of(new ClusteringResponseFromModel.NoiseCluster("UNK", "Nepietiek konteksta", List.of(3, 3, 1)))));
@@ -79,9 +77,9 @@ class SenseClusteringServiceTest {
         var updatedSenses = List.of(SenseResponse.from(existingSense));
         when(senses.applyClusteringResults(review.getId(), assignments, unassigned, "editor")).thenReturn(updatedSenses);
 
-        assertThat(service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor")).isEqualTo(updatedSenses);
+        assertThat(service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor")).isEqualTo(updatedSenses);
 
-        verify(commercialModel).cluster(null, new SenseRequestForModel("vārds",
+        verify(tezaursModel).cluster(null, new SenseRequestForModel("vārds",
                 List.of("«Vārds» tekstā.", "«Vārds» citā tekstā.", "«Vārds» bez konteksta."),
                 List.of(new SenseContext("Esošā nozīme", null, List.of()))));
     }
@@ -90,13 +88,13 @@ class SenseClusteringServiceTest {
     void appliesResultsAfterTheModelReturns() {
         var example = example("Vārds tekstā.");
         when(examples.findForReview(review.getId())).thenReturn(List.of(example));
-        when(commercialModel.cluster(any(), any()))
+        when(tezaursModel.cluster(any(), any()))
                 .thenReturn(clustering(senseCluster("S1", "existing", null, 1)));
 
-        service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor");
+        service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor");
 
-        var calls = inOrder(commercialModel, senses);
-        calls.verify(commercialModel).cluster(any(), any());
+        var calls = inOrder(tezaursModel, senses);
+        calls.verify(tezaursModel).cluster(any(), any());
         calls.verify(senses).applyClusteringResults(eq(review.getId()), anyList(), anyList(), eq("editor"));
     }
 
@@ -104,13 +102,12 @@ class SenseClusteringServiceTest {
     void skipsUnmarkedExamplesBeforeNumberingTezaursUsages() {
         var usable = example("Šis vārds ir dzirdams raidījumā «Rīts».");
         when(examples.findForReview(review.getId())).thenReturn(List.of(example("Bez meklētā termina."), usable));
-        when(tezaursModel.hasModel("tezaurs-eager")).thenReturn(true);
-        when(tezaursModel.cluster(eq("tezaurs-eager"), any()))
+        when(tezaursModel.cluster(eq("discovered-cluster-model"), any()))
                 .thenReturn(clustering(senseCluster("S1", "existing", null, 1)));
 
-        service.clusterExamples(review.getId(), new ClusterSensesRequest("tezaurs-eager"), "editor");
+        service.clusterExamples(review.getId(), new ClusterSensesRequest("discovered-cluster-model"), "editor");
 
-        verify(tezaursModel).cluster(eq("tezaurs-eager"),
+        verify(tezaursModel).cluster(eq("discovered-cluster-model"),
                 argThat(input -> input.usages().equals(List.of("Šis «vārds» ir dzirdams raidījumā “Rīts”."))));
         verify(senses).applyClusteringResults(review.getId(),
                 List.of(new SenseCluster("Esošā nozīme", existingSense.getId(), List.of(usable.getId()))), List.of(), "editor");
@@ -129,12 +126,12 @@ class SenseClusteringServiceTest {
 
         when(examples.findForReview(review.getId()))
                 .thenReturn(List.of(assignedExample, noiseExample, approvedExample, unassignedExample));
-        when(commercialModel.cluster(any(), any())).thenReturn(clustering());
+        when(tezaursModel.cluster(any(), any())).thenReturn(clustering());
 
-        service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor");
+        service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor");
 
         var input = ArgumentCaptor.forClass(SenseRequestForModel.class);
-        verify(commercialModel).cluster(isNull(), input.capture());
+        verify(tezaursModel).cluster(isNull(), input.capture());
         assertThat(input.getValue().usages()).containsExactly(
                 "«Vārds» teikumā.", "«Vārds» ar nozīmi.", "«Vārds» bez konteksta.");
     }
@@ -144,11 +141,11 @@ class SenseClusteringServiceTest {
         var first = example("Vārds pirmajā piemērā.");
         var second = example("Vārds otrajā piemērā.");
         when(examples.findForReview(review.getId())).thenReturn(List.of(first, second));
-        when(commercialModel.cluster(any(), any())).thenReturn(clustering(
+        when(tezaursModel.cluster(any(), any())).thenReturn(clustering(
                 senseCluster("J1", "new", "Pirmā nozīme", 1, 1),
                 senseCluster("J2", "new", "Otra nozīme", 1, 2)));
 
-        service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor");
+        service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor");
 
         verify(senses).applyClusteringResults(review.getId(), List.of(
                 new SenseCluster("Pirmā nozīme", null, List.of(first.getId())),
@@ -162,9 +159,9 @@ class SenseClusteringServiceTest {
         for (var invalidCluster : List.of(
                 senseCluster("J1", "new", "Nozīme", 2),
                 senseCluster("S2", "existing", null, 1))) {
-            when(commercialModel.cluster(any(), any())).thenReturn(clustering(invalidCluster));
+            when(tezaursModel.cluster(any(), any())).thenReturn(clustering(invalidCluster));
 
-            assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor"))
+            assertThatThrownBy(() -> service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor"))
                     .isInstanceOf(SenseModelException.class);
         }
         verify(senses, never()).applyClusteringResults(any(), anyList(), anyList(), anyString());
@@ -172,25 +169,25 @@ class SenseClusteringServiceTest {
 
     @Test
     void requiresAnExampleToCluster() {
-        assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor"))
+        assertThatThrownBy(() -> service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor"))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(commercialModel);
+        verifyNoInteractions(tezaursModel);
     }
 
     @Test
     void requiresAnEditableReview() {
-        assertThatThrownBy(() -> service.clusterExamples(UUID.randomUUID(), COMMERCIAL_REQUEST, "editor"))
+        assertThatThrownBy(() -> service.clusterExamples(UUID.randomUUID(), DEFAULT_REQUEST, "editor"))
                 .isInstanceOf(NotFoundException.class);
 
         review.setType(ReviewType.UNKNOWN);
-        assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor"))
+        assertThatThrownBy(() -> service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor"))
                 .isInstanceOf(ConflictException.class);
 
         review.setType(ReviewType.SENSE);
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
-        assertThatThrownBy(() -> service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor"))
+        assertThatThrownBy(() -> service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor"))
                 .isInstanceOf(ConflictException.class);
-        verifyNoInteractions(commercialModel);
+        verifyNoInteractions(tezaursModel);
     }
 
     private Example example(String citation) {

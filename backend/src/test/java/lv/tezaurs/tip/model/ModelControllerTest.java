@@ -8,43 +8,37 @@ import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.
 
 import java.util.List;
 import lv.tezaurs.tip.model.dto.ModelOptionResponse;
-import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import org.junit.jupiter.api.Test;
 import org.springframework.test.json.JsonCompareMode;
 import org.springframework.test.web.servlet.setup.MockMvcBuilders;
 
 class ModelControllerTest {
-    private final CommercialModelService commercial = mock(CommercialModelService.class);
     private final TezaursModelService tezaurs = mock(TezaursModelService.class);
-    private final ModelController controller = new ModelController(commercial, tezaurs);
+    private final ModelController controller = new ModelController(tezaurs);
 
     @Test
-    void listsClusteringModelsFromBothProviders() throws Exception {
-        when(commercial.getModelOptions()).thenReturn(List.of(new ModelOptionResponse("gemini-flash-lite", "Gemini Flash-Lite")));
-        when(tezaurs.getClusteringModels()).thenReturn(List.of(new ModelOptionResponse("tezaurs-eager", "Artūra modelis (dedzīgais)")));
+    void listsClusteringModels() throws Exception {
+        when(tezaurs.getClusteringModels()).thenReturn(List.of(new ModelOptionResponse("lv-senses-v1", "lv-senses-v1")));
 
         MockMvcBuilders.standaloneSetup(controller).build().perform(get("/api/models/cluster"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [
-                          {"id": "gemini-flash-lite", "label": "Gemini Flash-Lite"},
-                          {"id": "tezaurs-eager", "label": "Artūra modelis (dedzīgais)"}
+                          {"id": "lv-senses-v1", "label": "lv-senses-v1"}
                         ]
                         """, JsonCompareMode.STRICT));
     }
 
     @Test
-    void listsDefinitionModelsFromBothProviders() throws Exception {
-        when(commercial.getModelOptions()).thenReturn(List.of(new ModelOptionResponse("gemini-flash-lite", "Gemini Flash-Lite")));
-        when(tezaurs.getDefinitionModels()).thenReturn(List.of(new ModelOptionResponse("tezaurs", "Artūra modelis")));
+    void listsDefinitionModels() throws Exception {
+        when(tezaurs.getDefinitionModels()).thenReturn(List.of(new ModelOptionResponse("tezdef-v1", "tezdef-v1")));
 
         MockMvcBuilders.standaloneSetup(controller).build().perform(get("/api/models/define"))
                 .andExpect(status().isOk())
                 .andExpect(content().json("""
                         [
-                          {"id": "gemini-flash-lite", "label": "Gemini Flash-Lite"},
-                          {"id": "tezaurs", "label": "Artūra modelis"}
+                          {"id": "tezdef-v1", "label": "tezdef-v1"}
                         ]
                         """, JsonCompareMode.STRICT));
     }

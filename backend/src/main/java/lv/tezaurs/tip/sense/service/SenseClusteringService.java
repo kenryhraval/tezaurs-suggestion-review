@@ -17,7 +17,6 @@ import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.model.dto.ClusteringResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
-import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
@@ -36,7 +35,6 @@ public class SenseClusteringService {
     private static final Set<String> NOISE_CODES = Set.of("NE", "ERR", "MWE", "UNK", "?");
 
     private final ExampleService exampleService;
-    private final CommercialModelService commercialModelService;
     private final TezaursModelService tezaursModelService;
     private final SenseRepository senseRepository;
     private final SenseService senseService;
@@ -61,9 +59,7 @@ public class SenseClusteringService {
         List<String> usages = submittedExamples.stream().map(ModelExample::formattedCitation).toList();
         var modelRequest = new SenseRequestForModel(lemma, usages, context);
 
-        ClusteringResponseFromModel modelResponse = tezaursModelService.hasModel(request.modelId())
-                ? tezaursModelService.cluster(request.modelId(), modelRequest)
-                : commercialModelService.cluster(request.modelId(), modelRequest);
+        ClusteringResponseFromModel modelResponse = tezaursModelService.cluster(request.modelId(), modelRequest);
         List<SenseCluster> senseClusters = resolveSenseClusters(
                 reviewId, request.modelId(), modelResponse, submittedExamples, savedSenses);
 
