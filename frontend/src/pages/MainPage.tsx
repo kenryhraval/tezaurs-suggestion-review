@@ -100,13 +100,7 @@ export function MainPage() {
 
   function handleStatusFilterChange(status: ReviewStatus | null) {
     setQueueFilters((current) => {
-      let sort = current.sort
-
-      if (status === 'NEW' && sort === 'MOST_SUGGESTIONS') {
-        sort = DEFAULT_FILTERS.sort
-      }
-
-      return { ...current, status, sort, page: 0 }
+      return { ...current, status, page: 0 }
     })
   }
 

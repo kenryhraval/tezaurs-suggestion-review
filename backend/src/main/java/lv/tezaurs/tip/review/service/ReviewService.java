@@ -33,7 +33,6 @@ import lv.tezaurs.tip.sense.service.SenseService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.Sort;
-import org.springframework.data.jpa.domain.JpaSort;
 import org.springframework.stereotype.Service;
 import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
 import org.springframework.transaction.annotation.Propagation;
@@ -96,13 +95,8 @@ public class ReviewService {
                     PageRequest.of(page, size)).map(ReviewListItemResponse::from));
         }
 
-        Sort reviewSort = switch (sort) {
-            case LEMMA_GROUP_SIZE, NEWEST -> Sort.by(Sort.Direction.DESC, "createdAt");
-            case OLDEST -> Sort.by(Sort.Direction.ASC, "createdAt");
-            case MOST_SUGGESTIONS -> JpaSort.unsafe(Sort.Direction.DESC, "SIZE(review.suggestions)")
-                    .and(Sort.by(Sort.Direction.DESC, "createdAt"));
-        };
-        reviewSort = reviewSort.and(Sort.by("id"));
+        Sort reviewSort = Sort.by(sort == ReviewSort.OLDEST ? Sort.Direction.ASC : Sort.Direction.DESC, "createdAt")
+                .and(Sort.by("id"));
 
         return ReviewPageResponse.from(reviewRepository.findForReviewQueue(
                 status, includedTypes, assignee, searchQuery, PageRequest.of(page, size, reviewSort))

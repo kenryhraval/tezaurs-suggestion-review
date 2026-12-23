@@ -174,7 +174,7 @@ class ReviewServiceTest {
                     org.mockito.ArgumentMatchers.eq("term"), any(Pageable.class)))
                     .thenReturn(new PageImpl<>(List.of(review)));
             var page = service.list(ReviewStatus.READY_FOR_REVIEW, null, null,
-                    " term ", 0, 20, ReviewSort.MOST_SUGGESTIONS);
+                    " term ", 0, 20, ReviewSort.NEWEST);
 
             assertThat(page.items()).singleElement()
                     .satisfies(result -> {

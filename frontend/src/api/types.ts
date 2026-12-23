@@ -9,7 +9,7 @@ export type ReviewStatus =
   | 'INSUFFICIENT_DATA'
   | 'NEEDS_EXPERT'
 
-export type ReviewSort = 'NEWEST' | 'OLDEST' | 'MOST_SUGGESTIONS' | 'LEMMA_GROUP_SIZE'
+export type ReviewSort = 'NEWEST' | 'OLDEST' | 'LEMMA_GROUP_SIZE'
 
 export type ReviewType = 'UNKNOWN' | 'ENTRY' | 'SENSE'
 

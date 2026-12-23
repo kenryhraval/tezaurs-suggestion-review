@@ -72,7 +72,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             ) lemmaGroup ON lemmaGroup.lemma = LOWER(CAST(FUNCTION('normalize', TRIM(review.reviewedTerm)) AS String))
             """ + QUEUE_FILTERS + """
             ORDER BY COALESCE(lemmaGroup.groupSize, 0) DESC,
-                     LOWER(CAST(FUNCTION('normalize', TRIM(review.reviewedTerm)) AS String)), review.id
+                     LOWER(CAST(FUNCTION('normalize', TRIM(review.reviewedTerm)) AS String)), review.createdAt, review.id
             """, countQuery = "SELECT COUNT(review) FROM Review review " + QUEUE_FILTERS)
     Page<Review> findQueueByLemmaGroupSize(
             @Param("status") ReviewStatus status,

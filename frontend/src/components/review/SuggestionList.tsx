@@ -86,9 +86,6 @@ export function SuggestionList({
             <option value="NEWEST">Jaunākie</option>
             <option value="OLDEST">Vecākie</option>
             <option value="LEMMA_GROUP_SIZE">Biežākās lemmas</option>
-            {status !== 'NEW' && (
-              <option value="MOST_SUGGESTIONS">Vairāk ieteikumu</option>
-            )}
           </select>
           <select
             className="custom-select custom-select-sm"
