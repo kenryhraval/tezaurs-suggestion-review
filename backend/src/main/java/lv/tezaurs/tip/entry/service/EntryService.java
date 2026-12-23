@@ -87,7 +87,7 @@ public class EntryService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteDraftForReview(UUID reviewId) {
         // No access check: the calling service has already locked and checked the review.
-        entryRepository.deleteForReview(reviewId);
+        entryRepository.findByReviewId(reviewId).ifPresent(entryRepository::delete);
     }
 
     private int nextHomonymNumber(String heading) {

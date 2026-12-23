@@ -106,7 +106,6 @@ export function CorpusSearch({
   // Each submission has its own identity, even when retrying the same query.
   const currentResult = completedResult?.submittedSearch === submittedSearch ? completedResult : null
   const visibleSources = currentResult?.counts.filter((source) => (source.total ?? 0) > 0) ?? []
-  visibleSources.sort((first, second) => (second.total ?? 0) - (first.total ?? 0))
 
   let emptyMessage = currentResult?.someCorporaUnavailable ? 'Pieejamajos korpusos sakritību nav.' : 'Korpusos sakritību nav.'
   if (submittedSearch?.savedOnly) {

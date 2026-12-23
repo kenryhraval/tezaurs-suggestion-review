@@ -28,7 +28,8 @@ public class Sense {
     @Id
     private UUID id;
 
-    @Column(name = "review_id", nullable = false, updatable = false)
+    @Column(name = "review_id", nullable = false)
+    @Setter
     private UUID reviewId;
 
 

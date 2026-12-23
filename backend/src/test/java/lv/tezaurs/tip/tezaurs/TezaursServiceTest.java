@@ -17,7 +17,6 @@ import lv.tezaurs.tip.tezaurs.entity.TezaursSense;
 import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursLexemeRoleRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursParadigmRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.mockito.MockMakers;
@@ -25,7 +24,6 @@ import org.springframework.data.domain.Sort;
 
 class TezaursServiceTest {
     private TezaursEntryRepository entryRepository;
-    private TezaursSenseRepository senseRepository;
     private TezaursLexemeRoleRepository lexemeRoleRepository;
     private TezaursParadigmRepository paradigmRepository;
     private TezaursService service;
@@ -33,10 +31,9 @@ class TezaursServiceTest {
     @BeforeEach
     void setUp() {
         entryRepository = mockRepository(TezaursEntryRepository.class);
-        senseRepository = mockRepository(TezaursSenseRepository.class);
         lexemeRoleRepository = mockRepository(TezaursLexemeRoleRepository.class);
         paradigmRepository = mockRepository(TezaursParadigmRepository.class);
-        service = new TezaursService(entryRepository, senseRepository,
+        service = new TezaursService(entryRepository,
                 lexemeRoleRepository, paradigmRepository);
     }
 
@@ -78,7 +75,7 @@ class TezaursServiceTest {
         TezaursSense sense = mock(TezaursSense.class);
         when(sense.getId()).thenReturn(30);
         when(sense.getGloss()).thenReturn("Dzīvojamā ēka.");
-        when(senseRepository.findOrderedByEntryId(10)).thenReturn(List.of(sense));
+        when(entry.getSenses()).thenReturn(List.of(sense));
 
         var result = service.findEntry(10);
 
@@ -99,7 +96,9 @@ class TezaursServiceTest {
         when(sense.getParentSenseId()).thenReturn(20);
         when(sense.getOrderNo()).thenReturn(2);
         when(sense.getGloss()).thenReturn("Dzīvojamā ēka.");
-        when(senseRepository.findOrderedByEntryId(10)).thenReturn(List.of(sense));
+        TezaursEntry entry = mock(TezaursEntry.class);
+        when(entry.getSenses()).thenReturn(List.of(sense));
+        when(entryRepository.findById(10)).thenReturn(Optional.of(entry));
 
         assertThat(service.listSensesForEntry(10)).singleElement().satisfies(result -> {
             assertThat(result.id()).isEqualTo(30);
@@ -115,7 +114,6 @@ class TezaursServiceTest {
         assertThatThrownBy(() -> service.findEntry(404))
                 .isInstanceOf(NotFoundException.class)
                 .hasMessage("Tēzaura šķirklis “404” netika atrasts.");
-        org.mockito.Mockito.verifyNoInteractions(senseRepository);
     }
 
     private static <T> T mockRepository(Class<T> type) {

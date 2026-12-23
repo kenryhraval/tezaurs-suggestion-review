@@ -70,7 +70,7 @@ CREATE INDEX ix_review_lexemes_entry
 CREATE TABLE senses (
     id UUID PRIMARY KEY,
     review_id UUID NOT NULL REFERENCES reviews (id) ON DELETE CASCADE,
-    parent_sense_id UUID REFERENCES senses (id) ON DELETE CASCADE DEFERRABLE INITIALLY DEFERRED,
+    parent_sense_id UUID REFERENCES senses (id) DEFERRABLE INITIALLY DEFERRED,
     gloss TEXT NOT NULL,
     generated_definition TEXT,
     model_reason TEXT,

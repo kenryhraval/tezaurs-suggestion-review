@@ -6,10 +6,7 @@ import java.util.List;
 import java.util.Locale;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.tezaurs.dto.TezaursEntryCandidateResponse;
-import lv.tezaurs.tip.tezaurs.dto.TezaursSenseResponse;
-import lv.tezaurs.tip.tezaurs.entity.TezaursEntry;
 import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
 import org.springframework.data.domain.PageRequest;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
@@ -20,7 +17,6 @@ public class TezaursEntrySearchService {
     private static final int MAX_ADDITIONAL_RESULTS = 5;
 
     private final TezaursEntryRepository tezaursEntryRepository;
-    private final TezaursSenseRepository tezaursSenseRepository;
 
     @Transactional(readOnly = true)
     public List<TezaursEntryCandidateResponse> findMatches(String term) {
@@ -44,17 +40,7 @@ public class TezaursEntrySearchService {
                 if (additionalCount == MAX_ADDITIONAL_RESULTS) break;
             }
         }
-        if (entries.isEmpty()) return List.of();
-
-        var senses = tezaursSenseRepository.findOrderedByEntryIdIn(
-                entries.stream().map(TezaursEntry::getId).toList());
-
-        return entries.stream().map(entry -> new TezaursEntryCandidateResponse(
-                entry.getId(), entry.getHeading(), entry.getHumanKey(),
-                senses.stream()
-                        .filter(sense -> entry.getId().equals(sense.getEntryId()))
-                        .map(TezaursSenseResponse::from)
-                        .toList())).toList();
+        return entries.stream().map(TezaursEntryCandidateResponse::from).toList();
     }
 
     private static String normalize(String value) {

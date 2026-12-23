@@ -199,7 +199,10 @@ class SenseServiceTest {
 
         assertThat(remaining.getOrderNo()).isEqualTo(1);
         verify(examples).moveSenseExamplesToReview(moved.getId(), target);
-        verify(senses).moveToReview(moved.getId(), target);
+        assertThat(moved.getReviewId()).isEqualTo(target);
+        assertThat(moved.getParentSenseId()).isNull();
+        assertThat(moved.isApproved()).isFalse();
+        assertThat(moved.getOrderNo()).isNull();
     }
 
     @Test

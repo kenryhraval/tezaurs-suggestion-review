@@ -1,10 +1,7 @@
 package lv.tezaurs.tip.tezaurs.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
-import static org.mockito.ArgumentMatchers.anyInt;
 import static org.mockito.Mockito.mock;
-import static org.mockito.Mockito.never;
-import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 
@@ -14,21 +11,18 @@ import lv.tezaurs.tip.tezaurs.dto.TezaursSenseResponse;
 import lv.tezaurs.tip.tezaurs.entity.TezaursEntry;
 import lv.tezaurs.tip.tezaurs.entity.TezaursSense;
 import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.data.domain.PageRequest;
 
 class TezaursEntrySearchServiceTest {
     private TezaursEntryRepository entryRepository;
-    private TezaursSenseRepository senseRepository;
     private TezaursEntrySearchService service;
 
     @BeforeEach
     void setUp() {
         entryRepository = mock(TezaursEntryRepository.class);
-        senseRepository = mock(TezaursSenseRepository.class);
-        service = new TezaursEntrySearchService(entryRepository, senseRepository);
+        service = new TezaursEntrySearchService(entryRepository);
     }
 
     @Test
@@ -41,8 +35,8 @@ class TezaursEntrySearchServiceTest {
         TezaursSense root = createTezaursSense(10, 1, null, "Pirmā nozīme.");
         TezaursSense child = createTezaursSense(11, 1, 10, "Apakšnozīme.");
         TezaursSense other = createTezaursSense(20, 2, null, "Cita šķirkļa nozīme.");
-        when(senseRepository.findOrderedByEntryIdIn(List.of(1, 2)))
-                .thenReturn(List.of(other, root, child));
+        when(firstEntry.getSenses()).thenReturn(List.of(root, child));
+        when(secondEntry.getSenses()).thenReturn(List.of(other));
         var results = service.findMatches("Mezglot");
 
         assertThat(results).extracting(TezaursEntryCandidateResponse::id).containsExactly(1, 2);
@@ -52,8 +46,6 @@ class TezaursEntrySearchServiceTest {
         assertThat(results.get(0).senses().get(1).parentSenseId()).isEqualTo(10);
         assertThat(results.get(1).senses()).singleElement()
                 .satisfies(sense -> assertThat(sense.gloss()).isEqualTo("Cita šķirkļa nozīme."));
-        verify(senseRepository).findOrderedByEntryIdIn(List.of(1, 2));
-        verify(senseRepository, never()).findOrderedByEntryId(anyInt());
     }
 
     @Test
@@ -88,14 +80,13 @@ class TezaursEntrySearchServiceTest {
     @Test
     void skipsDatabaseQueriesForBlankSearch() {
         assertThat(service.findMatches("  ")).isEmpty();
-        verifyNoInteractions(entryRepository, senseRepository);
+        verifyNoInteractions(entryRepository);
     }
 
     @Test
     void returnsNoCandidatesWhenNoEntriesMatch() {
         when(entryRepository.findContaining("missing", PageRequest.of(0, 5))).thenReturn(List.of());
         assertThat(service.findMatches("missing")).isEmpty();
-        verifyNoInteractions(senseRepository);
     }
 
     @Test

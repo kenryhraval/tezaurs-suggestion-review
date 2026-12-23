@@ -240,14 +240,14 @@ class ExampleServiceTest {
     }
 
     private List<ExampleResponse> getFirstExamplePage() {
-        return service.getExamplesPage(review.getId(), null, null, "", false, false, 0, 25).items();
+        return service.getExamplesPage(review.getId(), null, null, "", false, 0, 25).items();
     }
 
     private void givenSavedExample(Example example) {
         var count = mock(ExampleRepository.ApprovalCount.class);
         when(count.getTotal()).thenReturn(1L);
         when(exampleRepository.countSavedExamplesByApproval(review.getId(), null, null, "", null, false))
-                .thenReturn(List.of(count));
+                .thenReturn(count);
         when(exampleRepository.findSavedExamplePage(eq(review.getId()), isNull(), isNull(),
                 eq(""), isNull(), eq(false), eq(false), any())).thenReturn(List.of(example));
     }

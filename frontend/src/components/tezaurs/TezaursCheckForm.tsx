@@ -56,13 +56,8 @@ export function TezaursCheckForm({
   const selectedCandidate = candidateInResults ?? pending ?? matchedEntry
   const entryConfirmed = !pending && matchedEntryId !== null
 
-  const exactMatchesFirst = [...candidates].sort((first, second) => {
-    const term = submittedSearch?.term.toLocaleLowerCase('lv')
-    return Number(second.heading.toLocaleLowerCase('lv') === term)
-      - Number(first.heading.toLocaleLowerCase('lv') === term)
-  })
   const displayedCandidates = selectedCandidate && !candidateInResults
-    ? [selectedCandidate, ...exactMatchesFirst] : exactMatchesFirst
+    ? [selectedCandidate, ...candidates] : candidates
 
   useEffect(() => {
     if (!submittedSearch) return

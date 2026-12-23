@@ -45,10 +45,10 @@ public class ExampleService {
 
     @Transactional(readOnly = true)
     public SavedExamplePage getExamplesPage(UUID reviewId, ExampleSource source, Corpus corpus, String query,
-            boolean unassigned, boolean approvedOnly, int requestedPage, int pageSize) {
+            boolean unassigned, int requestedPage, int pageSize) {
         reviewAccessService.getReview(reviewId);
 
-        return findExamplesPage(reviewId, source, corpus, query.strip(), null, unassigned, approvedOnly,
+        return findExamplesPage(reviewId, source, corpus, query.strip(), null, unassigned, false,
                 requestedPage, pageSize);
     }
 
@@ -62,12 +62,10 @@ public class ExampleService {
     private SavedExamplePage findExamplesPage(UUID reviewId, ExampleSource source, Corpus corpus, String query,
             UUID senseId, boolean unassigned, boolean approvedOnly, int requestedPage, int pageSize) {
 
-        var countsByApproval = exampleRepository.countSavedExamplesByApproval(
+        var counts = exampleRepository.countSavedExamplesByApproval(
                 reviewId, source, corpus, query, senseId, unassigned);
-        long totalExampleCount = countsByApproval.stream().mapToLong(ExampleRepository.ApprovalCount::getTotal).sum();
-        long approvedExampleCount = countsByApproval.stream()
-                .filter(ExampleRepository.ApprovalCount::getApproved)
-                .mapToLong(ExampleRepository.ApprovalCount::getTotal).sum();
+        long totalExampleCount = counts.getTotal();
+        long approvedExampleCount = counts.getApproved();
 
         long matchingExampleCount = approvedOnly ? approvedExampleCount : totalExampleCount;
         int totalPages = Math.toIntExact(Math.ceilDiv(matchingExampleCount, pageSize));
@@ -87,7 +85,7 @@ public class ExampleService {
             List<Long> tokenNumbers) {
         reviewAccessService.getReview(reviewId);
         if (tokenNumbers.isEmpty()) return Map.of();
-        return exampleRepository.findSavedCorpusExamples(reviewId, corpus, tokenNumbers)
+        return exampleRepository.findAllByReviewIdAndCorpusAndTokenNumberIn(reviewId, corpus, tokenNumbers)
                 .stream().collect(Collectors.toMap(Example::getTokenNumber,
                         example -> new CorpusSearchResponse.SavedExample(example.getId(), example.isApproved(),
                                 example.getSense() == null ? null : example.getSense().getId())));
@@ -257,7 +255,7 @@ public class ExampleService {
     }
 
     public List<Example> findForReview(UUID reviewId) {
-        return exampleRepository.findForReview(reviewId);
+        return exampleRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

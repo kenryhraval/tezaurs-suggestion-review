@@ -12,6 +12,7 @@ public interface TezaursEntryRepository extends JpaRepository<TezaursEntry, Inte
 
     Optional<TezaursEntry> findFirstByHeadingOrderByHomonymNoDesc(String heading);
 
+    // The term is already lower-case.
     @Query("""
             SELECT entry
             FROM TezaursEntry entry

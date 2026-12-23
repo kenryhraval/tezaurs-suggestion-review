@@ -49,10 +49,9 @@ public class ExampleController {
             @RequestParam(required = false) Corpus corpus,
             @RequestParam(defaultValue = "") @Size(max = 255) String query,
             @RequestParam(defaultValue = "false") boolean unassigned,
-            @RequestParam(defaultValue = "false") boolean approvedOnly,
             @RequestParam(defaultValue = "0") @Min(0) int page,
             @RequestParam(defaultValue = "25") @Min(1) @Max(100) int size) {
-        return exampleService.getExamplesPage(reviewId, source, corpus, query, unassigned, approvedOnly, page, size);
+        return exampleService.getExamplesPage(reviewId, source, corpus, query, unassigned, page, size);
     }
 
     @GetMapping("/search")

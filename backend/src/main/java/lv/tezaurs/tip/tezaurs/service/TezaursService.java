@@ -9,7 +9,6 @@ import lv.tezaurs.tip.tezaurs.dto.TezaursSenseResponse;
 import lv.tezaurs.tip.tezaurs.repository.TezaursEntryRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursLexemeRoleRepository;
 import lv.tezaurs.tip.tezaurs.repository.TezaursParadigmRepository;
-import lv.tezaurs.tip.tezaurs.repository.TezaursSenseRepository;
 import lv.tezaurs.tip.tezaurs.entity.TezaursEntry;
 import org.springframework.data.domain.Sort;
 import org.springframework.stereotype.Service;
@@ -19,7 +18,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 public class TezaursService {
     private final TezaursEntryRepository tezaursEntryRepository;
-    private final TezaursSenseRepository tezaursSenseRepository;
     private final TezaursLexemeRoleRepository tezaursLexemeRoleRepository;
     private final TezaursParadigmRepository tezaursParadigmRepository;
 
@@ -43,14 +41,14 @@ public class TezaursService {
         var entry = tezaursEntryRepository.findById(entryId)
                 .orElseThrow(() -> new NotFoundException("Tēzaura šķirklis “" + entryId + "” netika atrasts."));
 
-        var senses = listSensesForEntry(entryId);
-
-        return new TezaursEntryCandidateResponse(entry.getId(), entry.getHeading(), entry.getHumanKey(), senses);
+        return TezaursEntryCandidateResponse.from(entry);
     }
 
+    @Transactional(readOnly = true)
     public List<TezaursSenseResponse> listSensesForEntry(Integer entryId) {
-        return tezaursSenseRepository.findOrderedByEntryId(entryId).stream()
-                .map(TezaursSenseResponse::from).toList();
+        return tezaursEntryRepository.findById(entryId)
+                .map(entry -> entry.getSenses().stream().map(TezaursSenseResponse::from).toList())
+                .orElse(List.of());
     }
 
     public boolean entryExists(Integer entryId) {

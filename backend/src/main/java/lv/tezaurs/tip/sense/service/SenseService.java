@@ -175,7 +175,10 @@ public class SenseService {
         senses.remove(sense);
         renumberSiblings(senses, sense.getParentSenseId());
         exampleService.moveSenseExamplesToReview(senseId, targetReviewId);
-        senseRepository.moveToReview(senseId, targetReviewId);
+        sense.setReviewId(targetReviewId);
+        sense.setParentSenseId(null);
+        sense.setApproved(false);
+        sense.setOrderNo(null);
         return sense.getGloss(); // for the history
     }
 
@@ -396,7 +399,7 @@ public class SenseService {
     @Transactional(propagation = Propagation.MANDATORY)
     public void deleteSensesForReview(UUID reviewId) {
         // No access check: the calling service has already locked and checked the review.
-        senseRepository.deleteForReview(reviewId);
+        senseRepository.deleteAll(findSenses(reviewId));
     }
 
     private List<Sense> findSenses(UUID reviewId) {

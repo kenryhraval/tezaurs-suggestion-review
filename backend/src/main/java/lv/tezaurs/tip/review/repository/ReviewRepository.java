@@ -22,6 +22,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
     @Lock(LockModeType.PESSIMISTIC_WRITE)
     Optional<Review> findLockedById(UUID id);
 
+    // Exact matches first, then terms starting with the query, then the rest.
     @Query("""
             SELECT review FROM Review review
             WHERE (:excludedReviewId IS NULL OR review.id <> :excludedReviewId)
@@ -38,7 +39,9 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             @Param("excludedStatuses") List<ReviewStatus> excludedStatuses,
             @Param("query") String query, Pageable pageable);
 
-    String QUEUE_FILTERS = """
+    // The sort comes from the Pageable. The text search also looks in the lemma and gloss of the linked suggestions.
+    @Query("""
+            SELECT review FROM Review review
             WHERE (:status IS NULL OR review.status = :status)
               AND review.type IN :types
               AND (:assignee IS NULL OR review.assignee = :assignee)
@@ -51,9 +54,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
                          AND (LOWER(link.sourceSuggestion.lemma) LIKE CONCAT('%', LOWER(:query), '%')
                               OR LOWER(link.sourceSuggestion.gloss) LIKE CONCAT('%', LOWER(:query), '%'))
                    ))
-            """;
-
-    @Query("SELECT review FROM Review review " + QUEUE_FILTERS)
+            """)
     Page<Review> findForReviewQueue(
             @Param("status") ReviewStatus status,
             @Param("types") List<ReviewType> types,
@@ -61,19 +62,31 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
             @Param("query") String query,
             Pageable pageable);
 
+    // Words with the most reviews first (excluded statuses not counted), each word's reviews together, oldest first.
     @Query(value = """
             SELECT review FROM Review review
             LEFT JOIN (
-                SELECT LOWER(CAST(FUNCTION('normalize', TRIM(peer.reviewedTerm)) AS String)) AS lemma,
+                SELECT LOWER(TRIM(peer.reviewedTerm)) AS word,
                        COUNT(peer) AS groupSize
                 FROM Review peer
                 WHERE peer.status NOT IN (:excludedStatuses)
-                GROUP BY LOWER(CAST(FUNCTION('normalize', TRIM(peer.reviewedTerm)) AS String))
-            ) lemmaGroup ON lemmaGroup.lemma = LOWER(CAST(FUNCTION('normalize', TRIM(review.reviewedTerm)) AS String))
-            """ + QUEUE_FILTERS + """
-            ORDER BY COALESCE(lemmaGroup.groupSize, 0) DESC,
-                     LOWER(CAST(FUNCTION('normalize', TRIM(review.reviewedTerm)) AS String)), review.createdAt, review.id
-            """, countQuery = "SELECT COUNT(review) FROM Review review " + QUEUE_FILTERS)
+                GROUP BY LOWER(TRIM(peer.reviewedTerm))
+            ) wordGroup ON wordGroup.word = LOWER(TRIM(review.reviewedTerm))
+            WHERE (:status IS NULL OR review.status = :status)
+              AND review.type IN :types
+              AND (:assignee IS NULL OR review.assignee = :assignee)
+              AND (:query = ''
+                   OR LOWER(review.reviewedTerm) LIKE CONCAT('%', LOWER(:query), '%')
+                   OR EXISTS (
+                       SELECT link.sourceSuggestionId
+                       FROM ReviewSuggestion link
+                       WHERE link.review = review
+                         AND (LOWER(link.sourceSuggestion.lemma) LIKE CONCAT('%', LOWER(:query), '%')
+                              OR LOWER(link.sourceSuggestion.gloss) LIKE CONCAT('%', LOWER(:query), '%'))
+                   ))
+            ORDER BY COALESCE(wordGroup.groupSize, 0) DESC,
+                     LOWER(TRIM(review.reviewedTerm)), review.createdAt, review.id
+            """)
     Page<Review> findQueueByLemmaGroupSize(
             @Param("status") ReviewStatus status,
             @Param("types") List<ReviewType> types,

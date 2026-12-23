@@ -12,6 +12,7 @@ import java.util.Map;
 import lombok.AccessLevel;
 import lombok.Getter;
 import lombok.NoArgsConstructor;
+import org.hibernate.annotations.BatchSize;
 import org.hibernate.annotations.Immutable;
 import org.hibernate.annotations.JdbcTypeCode;
 import org.hibernate.type.SqlTypes;
@@ -50,4 +51,10 @@ public class TezaursEntry {
     @OneToMany(mappedBy = "entry")
     @OrderBy("orderNo ASC, id ASC")
     private List<TezaursLexeme> lexemes = new ArrayList<>();
+
+    // Loaded for several entries at once when a search returns more than one.
+    @OneToMany(mappedBy = "entry")
+    @OrderBy("orderNo ASC, id ASC")
+    @BatchSize(size = 20)
+    private List<TezaursSense> senses = new ArrayList<>();
 }
