@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -56,20 +57,20 @@ public class SenseService {
         reviewAccessService.requireCanEditDraft(review, username);
 
         List<Sense> senses = findSenses(reviewId);
-        ensureExistingSenseReferences(review, senses);
+        copyDictionarySenses(review, senses);
+        // Drafting was started before: own senses exist, so the suggested definitions are not added again.
         if (senses.stream().anyMatch(sense -> sense.getExistingSenseId() == null)) {
             return;
         }
 
+        // Each distinct suggested definition becomes an unapproved sense.
         Set<String> submittedDefinitions = new LinkedHashSet<>();
-        review.getSuggestions().stream()
-                .sorted(Comparator.comparing(link -> link.getSourceSuggestion().getId()))
-                .forEach(link -> {
-                    String gloss = link.getSourceSuggestion().getGloss();
-                    if (gloss != null && !gloss.isBlank()) {
-                        submittedDefinitions.add(gloss.trim());
-                    }
-                });
+        review.getSuggestions().forEach(link -> {
+            String gloss = link.getSourceSuggestion().getGloss();
+            if (gloss != null && !gloss.isBlank()) {
+                submittedDefinitions.add(gloss.trim());
+            }
+        });
 
         for (String gloss : submittedDefinitions) {
             Sense sense = new Sense(reviewId);
@@ -88,9 +89,9 @@ public class SenseService {
         List<Sense> senses = findSenses(reviewId);
         Sense sense = new Sense(reviewId);
         sense.setOrigin(SenseOrigin.MANUAL);
-        senses.add(sense);
 
-        saveSense(sense, request, senses);
+        applySenseChanges(sense, request, senses);
+        senses.add(senseRepository.save(sense));
         return toResponses(senses);
     }
 
@@ -106,7 +107,7 @@ public class SenseService {
             throw new ConflictException("Esošas Tēzaura nozīmes datus labo Tēzaura redaktorā.");
         }
 
-        saveSense(sense, request, senses);
+        applySenseChanges(sense, request, senses);
         return toResponses(senses);
     }
 
@@ -152,6 +153,7 @@ public class SenseService {
             throw new ConflictException("Pirms nozīmes apvienošanas pārvietojiet vai dzēsiet tās apakšnozīmes.");
         }
 
+        // Moving an example removes it from the source list, so iterate over a copy.
         List.copyOf(source.getExamples()).forEach(example -> ExampleService.assignToSense(example, target));
         senseRepository.delete(source);
         senses.remove(source);
@@ -182,6 +184,7 @@ public class SenseService {
         return sense.getGloss(); // for the history
     }
 
+    // Swaps two adjacent approved draft senses under the same parent.
     @Transactional
     public List<SenseResponse> move(UUID reviewId, UUID senseId, UUID adjacentSenseId, String username) {
         // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
@@ -208,7 +211,7 @@ public class SenseService {
         return toResponses(senses);
     }
 
-    private void saveSense(Sense sense, SaveSenseRequest request, List<Sense> senses) {
+    private void applySenseChanges(Sense sense, SaveSenseRequest request, List<Sense> senses) {
         if (request.gloss().isBlank()) {
             throw new ConflictException("Nozīmei jānorāda skaidrojums.");
         }
@@ -236,8 +239,6 @@ public class SenseService {
         if (leavesSiblings) {
             renumberSiblings(senses, previousParentId);
         }
-
-        senseRepository.save(sense);
     }
 
     private void validateParent(UUID senseId, SaveSenseRequest request, List<Sense> senses, boolean approved) {
@@ -285,20 +286,25 @@ public class SenseService {
         exampleService.findForReview(reviewId)
                 .forEach(example -> examplesById.put(example.getId(), example));
 
+        // Check the whole result first, so a stale one changes nothing.
         Set<UUID> reportedExampleIds = new HashSet<>();
         for (SenseCluster cluster : senseClusters) {
             if (cluster.senseId() != null && !savedSensesById.containsKey(cluster.senseId())) {
+                // Changes had been done between model call and this transaction.
                 throw new ConflictException("Nozīme vairs nav pieejama. Atkārtojiet klāsterēšanu.");
             }
             validateClusteringExamples(cluster.exampleIds(), examplesById, reportedExampleIds);
         }
 
+        // The model groups unassigned examples by reason.
         for (UnassignedExamples unassigned : unassignedExamples) {
             validateClusteringExamples(unassigned.exampleIds(), examplesById, reportedExampleIds);
         }
 
         for (SenseCluster cluster : senseClusters) {
             Sense targetSense = savedSensesById.get(cluster.senseId());
+
+            // A cluster without a sense id is a new sense proposed by the model.
             if (targetSense == null) {
                 Sense proposedSense = new Sense(UUID.randomUUID(), reviewId, cluster.description(), null, null);
                 proposedSense.setOrigin(SenseOrigin.CLUSTERED);
@@ -315,6 +321,7 @@ public class SenseService {
             }
         }
 
+        // Examples the model could not place keep its code and reason.
         for (UnassignedExamples unassigned : unassignedExamples) {
             for (UUID exampleId : unassigned.exampleIds()) {
                 examplesById.get(exampleId).setModelNoise(unassigned.code(), unassigned.reason());
@@ -324,44 +331,36 @@ public class SenseService {
         return toResponses(senses);
     }
 
+    // Each example must still exist, be unapproved and appear only once in the result.
     private void validateClusteringExamples(List<UUID> exampleIds, Map<UUID, Example> examplesById,
             Set<UUID> reportedExampleIds) {
         for (UUID exampleId : exampleIds) {
             Example example = examplesById.get(exampleId);
             if (example == null || example.isApproved() || !reportedExampleIds.add(exampleId)) {
-                throw new ConflictException("Piemēri mainījušies vai nepieder šim perēklim. Atkārtojiet klāsterēšanu.");
+                // Changes had been done between model call and this transaction.
+                throw new ConflictException("Piemēri vairs nepieder šim perēklim. Atkārtojiet klāsterēšanu.");
             }
         }
     }
 
-    private void ensureExistingSenseReferences(Review review, List<Sense> senses) {
-        if (review.getMatchedEntryId() == null) return;
-        Map<Integer, Sense> references = new HashMap<>();
-        senses.stream().filter(sense -> sense.getExistingSenseId() != null)
-                .forEach(sense -> references.put(sense.getExistingSenseId(), sense));
+    // Copies the chosen entry's dictionary senses into the draft once, keeping their tree and order.
+    private void copyDictionarySenses(Review review, List<Sense> senses) {
+        if (review.getMatchedEntryId() == null
+                || senses.stream().anyMatch(sense -> sense.getExistingSenseId() != null)) return;
+
         var dictionarySenses = tezaursService.listSensesForEntry(review.getMatchedEntryId());
-        List<Sense> added = new ArrayList<>();
-        for (var existing : dictionarySenses) {
-            if (references.containsKey(existing.id())) continue;
-
-            String gloss = existing.gloss();
-            if (gloss == null || gloss.isBlank()) gloss = "Skaidrojums nav norādīts.";
-            Sense reference = senseRepository.save(new Sense(UUID.randomUUID(), review.getId(), gloss, existing.id(), null));
-            senses.add(reference);
-            added.add(reference);
-            references.put(existing.id(), reference);
+        Map<Integer, Sense> copies = new LinkedHashMap<>();
+        for (var dictionarySense : dictionarySenses) {
+            copies.put(dictionarySense.id(), new Sense(UUID.randomUUID(), review.getId(), dictionarySense.gloss(),
+                    dictionarySense.id(), dictionarySense.orderNo()));
         }
-        for (var existing : dictionarySenses) {
-            Sense parent = references.get(existing.parentSenseId());
-            references.get(existing.id()).setParentSenseId(parent == null ? null : parent.getId());
+        for (var dictionarySense : dictionarySenses) {
+            Sense parent = copies.get(dictionarySense.parentSenseId());
+            copies.get(dictionarySense.id()).setParentSenseId(parent == null ? null : parent.getId());
         }
 
-        // Added in dictionary order, so appending keeps the order; renumbering then moves them
-        // before any new senses already approved under the same parent.
-        for (Sense reference : added) {
-            reference.setOrderNo(nextOrderNo(senses, reference.getParentSenseId()));
-        }
-        added.stream().map(Sense::getParentSenseId).distinct().forEach(parentId -> renumberSiblings(senses, parentId));
+        // The save order is unknown, so allow DEFERRABLE in schema check.
+        copies.values().forEach(copy -> senses.add(senseRepository.save(copy)));
     }
 
     // Numbers the draft senses under one parent 1, 2, 3… after every change.
@@ -405,7 +404,6 @@ public class SenseService {
     private List<Sense> findSenses(UUID reviewId) {
         return new ArrayList<>(senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId));
     }
-
 
     private Sense requireSense(UUID senseId, List<Sense> senses) {
         return senses.stream().filter(sense -> sense.getId().equals(senseId)).findFirst()

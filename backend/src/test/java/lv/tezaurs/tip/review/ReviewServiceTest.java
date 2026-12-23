@@ -663,6 +663,7 @@ class ReviewServiceTest {
         @Test
         void readsAndOtherStatusChangesDoNotCheckDraftReadiness() {
             Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
+            review.setStage(ReviewStage.DRAFTING);
             when(reviews.findByPublicId(review.getPublicId())).thenReturn(Optional.of(review));
 
             assertThat(service.findByPublicId(review.getPublicId(), "reviewer").id()).isEqualTo(review.getId());
@@ -675,6 +676,7 @@ class ReviewServiceTest {
         @Test
         void finishingSavesTheTrimmedCompletionNote() {
             Review review = stubReviewForCompletion(ReviewType.ENTRY, null);
+            review.setStage(ReviewStage.DRAFTING);
 
             service.changeStatus(review.getId(), new UpdateStatusRequest(ReviewStatus.NEEDS_EXPERT, " Vajag pārbaudīt. "), "reviewer");
 

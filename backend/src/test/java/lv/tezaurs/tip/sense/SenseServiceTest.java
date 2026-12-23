@@ -80,14 +80,15 @@ class SenseServiceTest {
 
         service.initializeDraftSenses(review.getId(), EDITOR_USERNAME);
 
-        assertThat(saved).extracting(Sense::getGloss).containsExactly("Pirmā nozīme", "Otra nozīme");
+        assertThat(saved).extracting(Sense::getGloss).containsExactlyInAnyOrder("Pirmā nozīme", "Otra nozīme");
         assertThat(saved).allSatisfy(sense -> {
             assertThat(sense.isApproved()).isFalse();
             assertThat(sense.getExistingSenseId()).isNull();
         });
-        saved.getFirst().setGloss("Redaktora labojums");
+        saved.stream().filter(sense -> sense.getGloss().equals("Pirmā nozīme")).findFirst().orElseThrow()
+                .setGloss("Redaktora labojums");
         service.initializeDraftSenses(review.getId(), EDITOR_USERNAME);
-        assertThat(saved).extracting(Sense::getGloss).containsExactly("Redaktora labojums", "Otra nozīme");
+        assertThat(saved).extracting(Sense::getGloss).containsExactlyInAnyOrder("Redaktora labojums", "Otra nozīme");
     }
 
     @Test

@@ -196,6 +196,9 @@ public class ReviewService {
         if (newStatus == ReviewStatus.COMPLETED) {
             validateCompletion(review);
         }
+        if (newStatus == ReviewStatus.NEEDS_EXPERT && review.getStage() != ReviewStage.DRAFTING) {
+            throw new ConflictException("Vispirms apstipriniet vārda lietojumu.");
+        }
 
         if (newStatus == ReviewStatus.GARBAGE) {
             deleteReviewWork(review);
