@@ -316,7 +316,7 @@ export function SenseDialog({
     />}
     {confirmingDefinition && selectedModel && <ConfirmationDialog
       title="Piedāvāt skaidrojumu"
-      message="Modelis izmantos līdz 10 šīs nozīmes apstiprinātajiem piemēriem un citu nozīmju skaidrojumus. Artūra modeļiem nosūta tikai piemērus ar skaidri atzīmētu meklēto vārdu."
+      message="Modelis izmantos līdz 10 šīs nozīmes apstiprinātajiem piemēriem un citu nozīmju skaidrojumus. Modelim nosūta tikai piemērus, kuros var atzīmēt meklēto vārdu."
       busy={saving}
       progressMessage="Veido skaidrojumu…"
       error={error}

@@ -9,7 +9,6 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import lv.tezaurs.tip.common.error.SenseModelException;
-import lv.tezaurs.tip.model.dto.DefinitionRequestForModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import org.junit.jupiter.api.AfterEach;
 import org.junit.jupiter.api.BeforeEach;
@@ -98,8 +97,7 @@ class CommercialModelHttpTest {
         responseBody = createCompletionResponse("stop", """
                 {"definition": "Precizēts skaidrojums"}
                 """);
-        var target = new DefinitionRequestForModel.Sense("Sākotnējais skaidrojums", List.of("Vārds teikumā."));
-        var input = new DefinitionRequestForModel("vārds", target, List.of());
+        var input = new SenseRequestForModel("vārds", List.of("«Vārds» teikumā."), List.of());
 
         var definition = service.define("groq-gpt-oss", input);
 
@@ -109,12 +107,9 @@ class CommercialModelHttpTest {
         var sentInput = json.readTree(receivedRequest.at("/messages/1/content").asString());
         assertThat(sentInput).isEqualTo(json.readTree("""
                 {
-                  "term": "vārds",
-                  "sense": {
-                    "description": "Sākotnējais skaidrojums",
-                    "examples": ["Vārds teikumā."]
-                  },
-                  "otherSenses": []
+                  "lemma": "vārds",
+                  "usages": ["«Vārds» teikumā."],
+                  "senses": []
                 }
                 """));
         assertThat(definition.definition()).isEqualTo("Precizēts skaidrojums");

@@ -10,7 +10,6 @@ import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.service.ExampleService;
-import lv.tezaurs.tip.model.dto.DefinitionRequestForModel;
 import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.CommercialModelService;
@@ -41,7 +40,9 @@ public class SenseDefinitionService {
         Review review = reviewAccessService.getReview(reviewId);
         reviewAccessService.requireCanEditExamplesAndSenses(review, username);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
-        Sense targetSense = findTargetSense(savedSenses, senseId);
+        if (savedSenses.stream().noneMatch(sense -> sense.getId().equals(senseId))) {
+            throw new NotFoundException("Nozīme netika atrasta.");
+        }
         List<Example> targetSenseExamples = approvedExamples(reviewId, senseId);
 
         if (targetSenseExamples.isEmpty()) {
@@ -52,9 +53,20 @@ public class SenseDefinitionService {
                 .filter(sense -> !sense.getId().equals(senseId))
                 .toList();
         String lemma = review.getReviewedTerm();
+        List<String> usages = targetSenseExamples.stream()
+                .map(example -> ModelSenseInputFormatter.markedUsage(example, lemma))
+                .filter(Objects::nonNull)
+                .limit(MAX_DEFINITION_USAGES)
+                .toList();
+        if (usages.isEmpty()) {
+            throw new ConflictException("Šīs nozīmes piemēros nevarēja atzīmēt meklēto vārdu.");
+        }
+
+        var context = ModelSenseInputFormatter.context(otherSenses, List.of(), lemma);
+        var modelRequest = new SenseRequestForModel(lemma, usages, context);
         DefinitionResponseFromModel modelResponse = tezaursModelService.hasModel(request.modelId())
-                ? defineWithTezaurs(request.modelId(), lemma, targetSenseExamples, otherSenses)
-                : defineWithCommercialModel(request.modelId(), lemma, targetSense, targetSenseExamples, otherSenses);
+                ? tezaursModelService.define(request.modelId(), modelRequest)
+                : commercialModelService.define(request.modelId(), modelRequest);
 
         String definition = modelResponse == null ? null : modelResponse.definition();
         if (definition == null || definition.isBlank() || definition.length() > 10000) {
@@ -65,49 +77,11 @@ public class SenseDefinitionService {
         return senseService.saveGeneratedDefinition(reviewId, senseId, definition.trim(), username);
     }
 
-    private Sense findTargetSense(List<Sense> senses, UUID senseId) {
-        return senses.stream()
-                .filter(sense -> sense.getId().equals(senseId))
-                .findFirst()
-                .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
-    }
-
     private List<Example> approvedExamples(UUID reviewId, UUID senseId) {
         return exampleService.findForReview(reviewId).stream()
                 .filter(Example::isApproved)
                 .filter(example -> belongsToSense(example, senseId))
                 .toList();
-    }
-
-    private DefinitionResponseFromModel defineWithCommercialModel(String modelId, String lemma,
-            Sense targetSense, List<Example> targetSenseExamples, List<Sense> otherSenses) {
-        List<String> targetExamples = targetSenseExamples.stream()
-                .map(example -> ModelSenseInputFormatter.formatUsage(example, lemma))
-                .limit(MAX_DEFINITION_USAGES)
-                .toList();
-        var target = new DefinitionRequestForModel.Sense(targetSense.getGloss(), targetExamples);
-        List<DefinitionRequestForModel.Sense> context = otherSenses.stream()
-                .map(sense -> new DefinitionRequestForModel.Sense(sense.getGloss(), List.of()))
-                .toList();
-
-        return commercialModelService.define(modelId, new DefinitionRequestForModel(lemma, target, context));
-    }
-
-    private DefinitionResponseFromModel defineWithTezaurs(String modelId, String lemma, List<Example> targetSenseExamples,
-            List<Sense> otherSenses) {
-        List<String> usages = targetSenseExamples.stream()
-                .map(example -> ModelSenseInputFormatter.markedUsage(example, lemma))
-                .filter(Objects::nonNull)
-                .limit(MAX_DEFINITION_USAGES)
-                .toList();
-
-        if (usages.isEmpty()) {
-            throw new ConflictException("Šīs nozīmes piemēros nevarēja atzīmēt meklēto vārdu.");
-        }
-
-        var context = ModelSenseInputFormatter.context(otherSenses, List.of(), lemma);
-
-        return tezaursModelService.define(modelId, new SenseRequestForModel(lemma, usages, context));
     }
 
     private static boolean belongsToSense(Example example, UUID senseId) {

@@ -63,9 +63,9 @@ class SenseClusteringServiceTest {
     void mapsAssignmentsAndExplicitNoiseToSavedExamples() {
         var existingMatch = example("Vārds tekstā.");
         var newMatch = example("Vārds citā tekstā.");
-        var noise = example("Nepietiek konteksta.");
+        var noise = example("Vārds bez konteksta.");
         when(examples.findForReview(review.getId()))
-                .thenReturn(List.of(existingMatch, newMatch, noise, example("Izlaists piemērs.")));
+                .thenReturn(List.of(example("Izlaists piemērs."), existingMatch, newMatch, noise));
         when(commercialModel.cluster(any(), any())).thenReturn(new ClusteringResponseFromModel(
                 List.of(senseCluster("S1", "existing", null, 1),
                         new ClusteringResponseFromModel.SenseCluster("J1", "new", "Jauna nozīme", List.of(2), "Cits lietojums", "pārnesta", 0.8)),
@@ -80,7 +80,7 @@ class SenseClusteringServiceTest {
         assertThat(service.clusterExamples(review.getId(), COMMERCIAL_REQUEST, "editor")).isEqualTo(updatedSenses);
 
         verify(commercialModel).cluster(null, new SenseRequestForModel("vārds",
-                List.of("«Vārds» tekstā.", "«Vārds» citā tekstā.", "Nepietiek konteksta.", "Izlaists piemērs."),
+                List.of("«Vārds» tekstā.", "«Vārds» citā tekstā.", "«Vārds» bez konteksta."),
                 List.of(new SenseContext("Esošā nozīme", null, List.of()))));
     }
 
@@ -139,8 +139,8 @@ class SenseClusteringServiceTest {
 
     @Test
     void keepsTheFirstAssignmentForDuplicateExampleNumbers() {
-        var first = example("Pirmais piemērs.");
-        var second = example("Otrais piemērs.");
+        var first = example("Vārds pirmajā piemērā.");
+        var second = example("Vārds otrajā piemērā.");
         when(examples.findForReview(review.getId())).thenReturn(List.of(first, second));
         when(commercialModel.cluster(any(), any())).thenReturn(clustering(
                 senseCluster("J1", "new", "Pirmā nozīme", 1, 1),
@@ -155,7 +155,7 @@ class SenseClusteringServiceTest {
 
     @Test
     void rejectsInvalidLabelsAndUsageNumbersBeforeSaving() {
-        when(examples.findForReview(review.getId())).thenReturn(List.of(example("Piemērs.")));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(example("Vārds piemērā.")));
 
         for (var invalidCluster : List.of(
                 senseCluster("J1", "new", "Nozīme", 2),

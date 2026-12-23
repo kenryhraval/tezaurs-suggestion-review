@@ -15,7 +15,6 @@ import lv.tezaurs.tip.common.error.SenseModelException;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
-import lv.tezaurs.tip.model.dto.DefinitionRequestForModel;
 import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel.SenseContext;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
@@ -64,19 +63,19 @@ class SenseDefinitionServiceTest {
 
     @Test
     void definesTheSenseFromItsApprovedExamplesAndOnlyTheGlossesOfOtherSenses() {
-        Example selected = createExample(target, "Šo vārdu lieto tekstā.", true);
+        Example selected = createExample(target, "Vārds lietots tekstā.", true);
+        Example unmarked = createExample(target, "Šo vārdu lieto tekstā.", true);
         Example unapproved = createExample(target, "Vārds ir neapstiprinātā piemērā.", false);
         Example dictionaryExample = createExample(dictionarySense, "Vārds ir lietots citā nozīmē.", true);
-        when(examples.findForReview(review.getId())).thenReturn(List.of(selected, unapproved, dictionaryExample));
+        when(examples.findForReview(review.getId())).thenReturn(List.of(unmarked, selected, unapproved, dictionaryExample));
         when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel(" Jaunais skaidrojums "));
 
         var response = definitions.generateSenseDefinition(review.getId(), target.getId(), request, "editor");
 
-        var targetInput = new DefinitionRequestForModel.Sense(target.getGloss(), List.of(selected.getCitation()));
         var context = List.of(
-                new DefinitionRequestForModel.Sense(other.getGloss(), List.of()),
-                new DefinitionRequestForModel.Sense(dictionarySense.getGloss(), List.of()));
-        verify(model).define(null, new DefinitionRequestForModel("vārds", targetInput, context));
+                new SenseContext(other.getGloss(), null, List.of()),
+                new SenseContext(dictionarySense.getGloss(), null, List.of()));
+        verify(model).define(null, new SenseRequestForModel("vārds", List.of("«Vārds» lietots tekstā."), context));
         assertThat(target.getGeneratedDefinition()).isEqualTo("Jaunais skaidrojums");
         assertThat(response.generatedDefinition()).isEqualTo(target.getGeneratedDefinition());
         assertThat(response.gloss()).isEqualTo("Jauna nozīme");
@@ -85,7 +84,7 @@ class SenseDefinitionServiceTest {
     @Test
     void reportsWhenTheSenseWasDeletedDuringGeneration() {
         when(examples.findForReview(review.getId()))
-                .thenReturn(List.of(createExample(target, "Šo vārdu lieto tekstā.", true)));
+                .thenReturn(List.of(createExample(target, "Vārds lietots tekstā.", true)));
         when(senseRepository.findByIdAndReviewId(target.getId(), review.getId())).thenReturn(Optional.empty());
         when(model.define(isNull(), any())).thenReturn(new DefinitionResponseFromModel("Jaunais skaidrojums"));
 

@@ -1,6 +1,7 @@
 # IDE settings
 .idea/
 *.iml
+/backend/htmlReport/
 
 # OS metadata
 .DS_Store

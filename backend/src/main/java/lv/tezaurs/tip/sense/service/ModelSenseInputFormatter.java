@@ -17,11 +17,6 @@ import lv.tezaurs.tip.sense.entity.Sense;
 final class ModelSenseInputFormatter {
     private static final String LETTER_OR_DIGIT = "[\\p{L}\\p{N}]";
 
-    static String formatUsage(Example example, String lemma) {
-        String markedCitation = markedUsage(example, lemma);
-        return markedCitation == null ? CorpusTextFormatter.format(example.getCitation()) : markedCitation;
-    }
-
     static String markedUsage(Example example, String lemma) {
         String citation = example.getCitation();
         String markedCitation = markStoredMatch(citation, example.getMatchStart(), example.getMatchEnd());

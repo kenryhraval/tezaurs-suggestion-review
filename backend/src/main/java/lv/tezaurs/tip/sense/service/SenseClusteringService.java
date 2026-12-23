@@ -48,21 +48,20 @@ public class SenseClusteringService {
     public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String username) {
         Review review = reviewAccessService.getReview(reviewId);
         reviewAccessService.requireCanEditExamplesAndSenses(review, username);
-        boolean usesTezaursModel = tezaursModelService.hasModel(request.modelId());
 
         List<Example> savedExamples = exampleService.findForReview(reviewId);
-        List<ModelExample> submittedExamples = prepareExamplesForClustering(review, savedExamples, usesTezaursModel);
+        String lemma = review.getReviewedTerm();
+        List<ModelExample> submittedExamples = prepareExamplesForClustering(lemma, savedExamples);
         if (submittedExamples.isEmpty()) {
             throw new ConflictException("Atlasiet vismaz vienu neapstiprinātu piemēru ar meklēto vārdu.");
         }
 
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
-        String lemma = review.getReviewedTerm();
         var context = ModelSenseInputFormatter.context(savedSenses, savedExamples, lemma);
         List<String> usages = submittedExamples.stream().map(ModelExample::formattedCitation).toList();
         var modelRequest = new SenseRequestForModel(lemma, usages, context);
 
-        ClusteringResponseFromModel modelResponse = usesTezaursModel
+        ClusteringResponseFromModel modelResponse = tezaursModelService.hasModel(request.modelId())
                 ? tezaursModelService.cluster(request.modelId(), modelRequest)
                 : commercialModelService.cluster(request.modelId(), modelRequest);
         List<SenseCluster> senseClusters = resolveSenseClusters(
@@ -177,16 +176,11 @@ public class SenseClusteringService {
         return List.copyOf(exampleIds);
     }
 
-    private List<ModelExample> prepareExamplesForClustering(Review review, List<Example> savedExamples,
-            boolean usesTezaursModel) {
-        String lemma = review.getReviewedTerm();
-
+    private List<ModelExample> prepareExamplesForClustering(String lemma, List<Example> savedExamples) {
         return savedExamples.stream()
                 .filter(example -> !example.isApproved())
                 .sorted(Comparator.comparing(SenseClusteringService::hasSenseOrNoiseLabel))
-                .map(example -> new ModelExample(example.getId(), usesTezaursModel
-                        ? ModelSenseInputFormatter.markedUsage(example, lemma)
-                        : ModelSenseInputFormatter.formatUsage(example, lemma)))
+                .map(example -> new ModelExample(example.getId(), ModelSenseInputFormatter.markedUsage(example, lemma)))
                 .filter(example -> example.formattedCitation() != null)
                 .limit(TezaursModelService.MAX_CLUSTERING_USAGES)
                 .toList();
