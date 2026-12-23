@@ -45,7 +45,7 @@ export function ExampleClustering({ reviewId, disabled, onRunningChange, onClust
       onClustered(await senseModelsApi.clusterExamples(reviewId, modelId))
       setConfirming(false)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās pabeigt klasterēšanu.')
+      setError(cause instanceof Error ? cause.message : 'Neizdevās pabeigt klāsterēšanu.')
     } finally {
       updateRunning(false)
     }
@@ -65,16 +65,16 @@ export function ExampleClustering({ reviewId, disabled, onRunningChange, onClust
           type="button"
           disabled={disabled || running || !modelId}
           onClick={() => { setError(''); setConfirming(true) }}
-        >Klasterēt piemērus</button>
+        >Klāsterēt piemērus</button>
       </div>
       {loadError && <p className="error" role="alert">{loadError}</p>}
     </div>
     {confirming && <ConfirmationDialog
       busy={running}
-      progressMessage="Klasterē piemērus…"
+      progressMessage="Klāsterē piemērus…"
       error={error}
-      title="Klasterēt piemērus"
-      message="Modelis klasterēs līdz 200 neapstiprinātiem piemēriem un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne modeļa atzīmes. Modelim nosūta tikai piemērus, kuros var atzīmēt meklēto vārdu."
+      title="Klāsterēt piemērus"
+      message="Modelis klāsterēs līdz 200 neapstiprinātiem piemēriem un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne modeļa atzīmes. Modelim nosūta tikai piemērus, kuros var atzīmēt meklēto vārdu."
       onConfirm={handleCluster}
       onCancel={() => { setConfirming(false); setError('') }}
     />}

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { ReviewSource } from '../../api/types'
 import unlinkIcon from '../../assets/icons/unlink.svg'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
+import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
 
 type Props = {
@@ -14,7 +15,7 @@ function AdditionalInformation({ source }: { source: ReviewSource }) {
 
   return (
     <details className="suggestion-additional">
-      <summary className="disclosure-toggle">Papildu informācija</summary>
+      <summary className="disclosure-toggle">Papildu informācija <Icon src={chevronDown} /></summary>
       {source.source && <div><strong>Avots:</strong> {source.source}</div>}
       {source.flagInfo && <div><strong>Joma/stils:</strong> {source.flagInfo}</div>}
       {source.notes && <div><strong>Piezīmes:</strong> {source.notes}</div>}
@@ -77,9 +78,9 @@ export function SuggestionSourcesList({ sources, onDetach }: Props) {
         ))}
       </ul>
       {sources.length > visibleCount && <button className="text-action disclosure-toggle" data-direction="down" type="button"
-        onClick={() => setVisibleCount((count) => count + suggestionsPerPage)}>Rādīt vēl</button>}
+        onClick={() => setVisibleCount((count) => count + suggestionsPerPage)}>Rādīt vēl <Icon src={chevronDown} /></button>}
       {visibleCount > suggestionsPerPage && sources.length > suggestionsPerPage && <button className="text-action disclosure-toggle" data-direction="up" type="button"
-        onClick={() => setVisibleCount(suggestionsPerPage)}>Rādīt mazāk</button>}
+        onClick={() => setVisibleCount(suggestionsPerPage)}>Rādīt mazāk <Icon src={chevronDown} /></button>}
       {detaching && (
         <ConfirmationDialog
           message={`Ieteikums “${detaching.submittedTerm}” tiks atdalīts un atgriezts sarakstā “Jauns”. Šī perēkļa stāvoklis un melnraksti paliks nemainīti un netiks kopēti līdzi.`}

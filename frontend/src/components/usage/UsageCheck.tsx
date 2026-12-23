@@ -1,4 +1,6 @@
 import { useState, type FormEvent } from 'react'
+import chevronDown from '../../assets/icons/chevron-down.svg'
+import { Icon } from '../shared/Icon'
 import * as examplesApi from '../../api/examples'
 import type { Review, SaveExample, SelectCorpusExamples, Sense, UsageDecision } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
@@ -133,7 +135,7 @@ export function UsageCheck({ review, senses, senseLoadState, examplesVersion, on
         <summary
           className="section-title"
         >
-          3. Lietojuma pārbaude
+          3. Lietojuma pārbaude <Icon src={chevronDown} />
         </summary>
         <h4 className="review-subheading">3.1. Piemēru meklēšana</h4>
         <CorpusSearch

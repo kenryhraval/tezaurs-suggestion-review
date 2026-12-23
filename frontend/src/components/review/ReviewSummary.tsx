@@ -154,7 +154,7 @@ export function ReviewSummary({
           title={lockConfirmation ? 'Aizslēgt perēkli' : 'Atslēgt perēkli'}
           message={lockConfirmation
             ? 'Perēkli varēsiet labot tikai jūs.'
-            : 'Perēkli varēs labot arī citi redaktori.'}
+            : 'Perēkli varēs labot arī citi valodnieki.'}
           busy={changingLock}
           error={lockError}
           onConfirm={handleLockChange}

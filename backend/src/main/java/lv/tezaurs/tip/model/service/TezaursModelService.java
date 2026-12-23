@@ -77,7 +77,7 @@ public class TezaursModelService {
 
     public ClusteringResponseFromModel cluster(String modelId, SenseRequestForModel input) {
         if (input.usages().size() > MAX_CLUSTERING_USAGES) {
-            throw new ConflictException("Tēzaura modelis vienā reizē var klasterēt līdz " + MAX_CLUSTERING_USAGES + " piemēriem.");
+            throw new ConflictException("Tēzaura modelis vienā reizē var klāsterēt līdz " + MAX_CLUSTERING_USAGES + " piemēriem.");
         }
 
         return send("/induce", modelPayload(modelId, input), ClusteringResponseFromModel.class, CLUSTERING_TIMEOUT);

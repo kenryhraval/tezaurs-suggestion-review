@@ -190,24 +190,6 @@ label.sense-examples-filter {
   color: #666;
 }
 
-.wide-dialog:has(.sense-dialog-tabs) {
-  overflow: hidden;
-}
-
-.wide-dialog:has(.sense-dialog-tabs) .modal-content {
-  max-height: calc(100dvh - 32px);
-}
-
-.wide-dialog:has(.sense-dialog-tabs) .modal-body {
-  display: flex;
-  flex-direction: column;
-  min-height: 0;
-}
-
-.wide-dialog:has(.sense-dialog-tabs) .modal-footer {
-  flex-shrink: 0;
-}
-
 .sense-dialog-fields {
   min-height: 0;
   overflow-y: auto;

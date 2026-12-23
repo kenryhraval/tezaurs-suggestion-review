@@ -90,7 +90,7 @@ export function MainPage() {
           ? { ...current, assignee: null, page: 0 }
           : current)
       } catch {
-        if (!controller.signal.aborted) setAssigneesError('Neizdevās ielādēt redaktorus.')
+        if (!controller.signal.aborted) setAssigneesError('Neizdevās ielādēt valodniekus.')
       }
     }
 

@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import chevronDown from '../../assets/icons/chevron-down.svg'
+import { Icon } from '../shared/Icon'
 import type { Review, ReviewStatus } from '../../api/types'
 import { reviewStatusLabels } from '../../review/statuses'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
@@ -55,7 +57,7 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
         <summary
           className="section-title"
         >
-          1. Ieteikuma pirmapstrāde
+          1. Ieteikuma pirmapstrāde <Icon src={chevronDown} />
         </summary>
         {suggestions}
         <h4 className="review-subheading">1.1. Pirmais skatiens</h4>

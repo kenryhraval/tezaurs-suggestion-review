@@ -56,7 +56,10 @@
 }
 
 .wide-dialog, .tall-dialog { max-width: 720px; }
-.tall-dialog .modal-content { max-height: calc(100dvh - 32px); }
+.wide-dialog.scroll-content-dialog { overflow: hidden; }
+.scroll-content-dialog .modal-content { max-height: calc(100dvh - 32px); }
+.scroll-content-dialog .modal-footer { flex-shrink: 0; }
+
 .wide-dialog .modal-header:has(.dialog-close-button),
 .tall-dialog .modal-header {
   position: relative;
@@ -79,7 +82,7 @@
   right: 12px;
 }
 
-.tall-dialog .modal-body {
+.scroll-content-dialog .modal-body {
   display: flex;
   flex-direction: column;
   min-height: 0;

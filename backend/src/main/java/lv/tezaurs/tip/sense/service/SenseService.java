@@ -235,7 +235,7 @@ public class SenseService {
             throw new ConflictException("Apakšnozīmi var pakārtot tikai pamatnozīmei. Atļauti divi nozīmju līmeņi.");
         }
         if (approved && !parent.isApprovedDraft() && parent.getExistingSenseId() == null) {
-            throw new ConflictException("Vispirms apstipriniet virsnozīmi.");
+            throw new ConflictException("Vispirms apstipriniet pamatnozīmi.");
         }
         if (senses.stream().anyMatch(child -> senseId.equals(child.getParentSenseId()))) {
             throw new ConflictException("Pamatnozīmi ar apakšnozīmēm nevar pārvērst par apakšnozīmi.");
@@ -268,7 +268,7 @@ public class SenseService {
         Set<UUID> reportedExampleIds = new HashSet<>();
         for (SenseCluster cluster : senseClusters) {
             if (cluster.senseId() != null && !savedSensesById.containsKey(cluster.senseId())) {
-                throw new ConflictException("Nozīme vairs nav pieejama. Atkārtojiet klasterēšanu.");
+                throw new ConflictException("Nozīme vairs nav pieejama. Atkārtojiet klāsterēšanu.");
             }
             validateClusteringExamples(cluster.exampleIds(), examplesById, reportedExampleIds);
         }
@@ -309,7 +309,7 @@ public class SenseService {
         for (UUID exampleId : exampleIds) {
             Example example = examplesById.get(exampleId);
             if (example == null || example.isApproved() || !reportedExampleIds.add(exampleId)) {
-                throw new ConflictException("Piemēri mainījušies vai nepieder šim perēklim. Atkārtojiet klasterēšanu.");
+                throw new ConflictException("Piemēri mainījušies vai nepieder šim perēklim. Atkārtojiet klāsterēšanu.");
             }
         }
     }

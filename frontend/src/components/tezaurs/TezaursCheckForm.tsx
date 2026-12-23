@@ -1,4 +1,6 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
+import chevronDown from '../../assets/icons/chevron-down.svg'
+import { Icon } from '../shared/Icon'
 import * as tezaursApi from '../../api/tezaurs'
 import type { TezaursEntryCandidate, ReviewType, SaveMeaningDecision, SaveReviewType } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
@@ -166,7 +168,7 @@ export function TezaursCheckForm({
     <section className={`tezaurs-check review-section${expanded ? ' is-open' : ''}`}>
       <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
         <summary className="section-title">
-          2. Pārbaude vārdnīcā
+          2. Pārbaude vārdnīcā <Icon src={chevronDown} />
         </summary>
 
         {serverError && !confirmation && <p className="error" role="alert">{serverError}</p>}

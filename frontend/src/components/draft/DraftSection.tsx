@@ -1,4 +1,6 @@
 import { useState, type ReactNode } from 'react'
+import chevronDown from '../../assets/icons/chevron-down.svg'
+import { Icon } from '../shared/Icon'
 import type { Review, SavedExampleCounts, Sense } from '../../api/types'
 import { ExampleClustering } from '../senses/ExampleClustering'
 import { SenseList } from '../senses/SenseList'
@@ -33,9 +35,9 @@ export function DraftSection({ review, senses, exampleCounts, exampleCountsError
 
   return <section className={`review-section draft-section${expanded ? ' is-open' : ''}`}>
     <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
-      <summary className="section-title">4. Nozīmes un melnraksts</summary>
+      <summary className="section-title">4. Nozīmes un melnraksts <Icon src={chevronDown} /></summary>
 
-      <h4 className="review-subheading">4.1. Piemēru klasterēšana</h4>
+      <h4 className="review-subheading">4.1. Piemēru klāsterēšana</h4>
       <p className="review-subtitle">Izvēlieties modeli, lai grupētu neapstiprinātos piemērus.</p>
       <ExampleClustering
         reviewId={review.id}

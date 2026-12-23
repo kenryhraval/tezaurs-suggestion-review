@@ -1,4 +1,6 @@
 import { useEffect, useState } from 'react'
+import chevronDown from '../../assets/icons/chevron-down.svg'
+import { Icon } from '../shared/Icon'
 import { getReviewHistory } from '../../api/reviews'
 import type { Review, ReviewHistoryItem, ReviewHistoryPage } from '../../api/types'
 
@@ -73,7 +75,7 @@ function describeChanges(item: ReviewHistoryItem) {
   if (assigneeChanged && item.newAssignee !== null) {
     changes.push('paņēma apstrādē')
   } else if (assigneeChanged && !statusChanged) {
-    changes.push('noņēma piesaisti redaktoram')
+    changes.push('noņēma piesaisti valodniekam')
   }
 
   if (item.newStage !== item.previousStage && !(statusChanged && item.newStatus !== 'IN_PROGRESS')) {
@@ -147,12 +149,12 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
     {error && <p className="error" role="alert">{error}</p>}
     {!pageRequest && history.nextBefore !== null && (
       <button className="text-action disclosure-toggle" data-direction="down" type="button" onClick={loadMore}>
-        Rādīt vēl
+        Rādīt vēl <Icon src={chevronDown} />
       </button>
     )}
     {!pageRequest && history.items.length > 1 && (
       <button className="text-action disclosure-toggle" data-direction="up" type="button" onClick={showLatest}>
-        Rādīt mazāk
+        Rādīt mazāk <Icon src={chevronDown} />
       </button>
     )}
   </section>

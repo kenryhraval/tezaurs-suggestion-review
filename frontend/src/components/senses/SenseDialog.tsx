@@ -153,6 +153,7 @@ export function SenseDialog({
     title={title}
     busy={busy}
     size="wide"
+    scrollContent
     showCloseButton
     headerActions={<div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
       {showSenseTab && <button
@@ -189,7 +190,7 @@ export function SenseDialog({
     >
       {!existing && <section className="sense-dialog-section" aria-labelledby={`${tabsId}-details`}>
         <h4 className="review-subheading" id={`${tabsId}-details`}>Nozīmes dati</h4>
-        <p className="review-subtitle">Precizējiet skaidrojumu un, ja vajadzīgs, izvēlieties virsnozīmi.</p>
+        <p className="review-subtitle">Precizējiet skaidrojumu un, ja vajadzīgs, izvēlieties pamatnozīmi.</p>
         <SenseFields
           gloss={gloss}
           parentSenseId={parentSenseId}
@@ -202,7 +203,7 @@ export function SenseDialog({
       </section>}
       {hasClusteringResult && (
         <section className="sense-dialog-section" aria-labelledby={`${tabsId}-clustering`}>
-          <h4 className="review-subheading" id={`${tabsId}-clustering`}>Klasterēšanas rezultāts</h4>
+          <h4 className="review-subheading" id={`${tabsId}-clustering`}>Klāsterēšanas rezultāts</h4>
           <p className="review-subtitle">Modeļa vērtējums, grupējot piemērus šai nozīmei.</p>
           {sense.modelReason && <p>Modeļa pamatojums: {sense.modelReason}</p>}
           {sense.modelSenseType && <p>Modeļa ieteiktais nozīmes veids: {sense.modelSenseType}</p>}

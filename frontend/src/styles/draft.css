@@ -13,19 +13,6 @@
   padding: 0;
 }
 
-.existing-record {
-  padding: 6px 8px;
-  border-radius: 3px;
-  background: #f3f3f3;
-  color: #616161;
-}
-
-.checkbox-label {
-  display: flex;
-  align-items: center;
-}
-
-.checkbox-label input { width: auto; }
 .edit-button, .review-lock-control { padding: 3px; }
 
 .sv_VR {

@@ -4,16 +4,18 @@ type Props = {
   title: ReactNode
   busy: boolean
   size?: 'wide' | 'tall'
+  scrollContent?: boolean
   showCloseButton?: boolean
   headerActions?: ReactNode
   onCancel: () => void
   children: ReactNode
 }
 
-export function Dialog({ title, busy, size, showCloseButton = false, headerActions, onCancel, children }: Props) {
+export function Dialog({ title, busy, size, scrollContent = false, showCloseButton = false, headerActions, onCancel, children }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
-  const dialogClassName = size ? `confirmation-dialog ${size}-dialog` : 'confirmation-dialog'
+  const sizeClass = size ? ` ${size}-dialog` : ''
+  const scrollClass = scrollContent || size === 'tall' ? ' scroll-content-dialog' : ''
 
   useEffect(() => {
     const dialog = dialogRef.current
@@ -30,7 +32,7 @@ export function Dialog({ title, busy, size, showCloseButton = false, headerActio
 
   return (
     <dialog
-      className={dialogClassName}
+      className={`confirmation-dialog${sizeClass}${scrollClass}`}
       ref={dialogRef}
       aria-labelledby={titleId}
       onCancel={handleCancel}

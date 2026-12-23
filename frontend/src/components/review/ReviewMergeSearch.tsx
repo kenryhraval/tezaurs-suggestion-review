@@ -6,6 +6,7 @@ import linkIcon from '../../assets/icons/link.svg'
 import { reviewPath } from '../../review/links'
 import { reviewStatusLabels } from '../../review/statuses'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
+import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
 import { SearchField } from '../shared/SearchField'
 
@@ -133,9 +134,10 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
                     const checked = event.target.checked
                     setSelectedIds((ids) => checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))
                   }} />
-                <span>{item.reviewedTerm}</span>
+                <span>
+                  {item.reviewedTerm} <span className={item.canBeMergeSource ? 'muted' : 'error'}>({reviewStatusLabels[item.status]})</span>
+                </span>
               </label>
-              <span className={item.canBeMergeSource ? undefined : 'error'}>{reviewStatusLabels[item.status]}</span>
               <span title="Ieteikumu skaits"><span className="sr-only">Ieteikumi: </span>{item.sourceCount}</span>
               <Link className="review-merge-link" to={reviewPath(item.publicId)} target="_blank" rel="noopener"
                 aria-label={`Atvērt perēkli “${item.reviewedTerm}” jaunā cilnē`}>
@@ -155,9 +157,9 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
         Apvienot
       </button>
       {(results.nextPage !== null || visibleCount < results.items.length) && <button className="text-action disclosure-toggle" data-direction="down" type="button" disabled={searching}
-        onClick={showMore}>{searching ? 'Ielādē…' : 'Rādīt vairāk'}</button>}
+        onClick={showMore}>{searching ? 'Ielādē…' : 'Rādīt vairāk'} <Icon src={chevronDown} /></button>}
       {visibleResults.length > pageSize && <button className="text-action disclosure-toggle" data-direction="up" type="button" disabled={searching}
-        onClick={showLess}>Rādīt mazāk</button>}
+        onClick={showLess}>Rādīt mazāk <Icon src={chevronDown} /></button>}
     </div>}
     {confirming && onMerge && <ConfirmationDialog
       title="Apvienot perēkļus"

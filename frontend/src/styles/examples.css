@@ -8,55 +8,15 @@
 .usage-example p { margin: 6px 0; }
 
 .example-scroll {
-  --example-scrollbar-width: 12px;
   --example-list-height: min(75dvh, 780px);
   min-height: 0;
   max-height: var(--example-list-height);
   overflow-y: auto;
-  scrollbar-color: #999 #e6e6e6;
+  margin: 10px 0;
 }
 .example-scroll:focus-visible {
   outline: 2px solid var(--theme-color-dark);
   outline-offset: 2px;
-}
-
-.example-scroll::-webkit-scrollbar { width: var(--example-scrollbar-width); }
-.example-scroll::-webkit-scrollbar-track { background: #e6e6e6; }
-.example-scroll::-webkit-scrollbar-thumb {
-  border: 3px solid #e6e6e6;
-  border-radius: 6px;
-  background: #999;
-}
-
-.example-scroll { margin: 10px 0; }
-
-.marked-examples {
-  border-color: #e7c69c;
-  background: #fff6e9;
-}
-
-.example-text {
-  display: flex;
-  align-items: flex-start;
-  gap: 8px;
-}
-
-.example-text p {
-  flex: 1;
-  min-width: 0;
-}
-
-.example-text > .icon-button {
-  flex-shrink: 0;
-  width: 24px;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-}
-
-.remove-example {
-  flex-shrink: 0;
-  color: #a32838;
 }
 
 .usage-source {

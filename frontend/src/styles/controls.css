@@ -60,12 +60,6 @@ small, .muted, .empty-group { color: #666; }
   outline-offset: 2px;
 }
 
-.tezaurs-answer-actions {
-  display: flex;
-  align-items: center;
-  gap: 6px;
-}
-
 .page-navigation .pagination {
   flex-wrap: wrap;
   justify-content: center;
@@ -135,12 +129,6 @@ small, .muted, .empty-group { color: #666; }
 }
 
 summary { cursor: pointer; }
-
-.tezaurs-answer-actions button[aria-pressed="true"] {
-  background: var(--theme-color-lite);
-  color: var(--theme-color-dark);
-  border-color: var(--theme-color-dark);
-}
 
 .text-action {
   border: 0;

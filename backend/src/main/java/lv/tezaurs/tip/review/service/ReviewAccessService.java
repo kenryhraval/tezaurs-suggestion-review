@@ -73,20 +73,20 @@ public class ReviewAccessService {
         if (!canChangeStatus(review, username)) {
             throw new ConflictException(nextStatus == ReviewStatus.IN_PROGRESS
                     ? "Perēklis jau ir paņemts apstrādē."
-                    : "Šo darbību var veikt tikai atbildīgais redaktors.");
+                    : "Šo darbību var veikt tikai atbildīgais valodnieks.");
         }
     }
 
     public void requireActiveAssignee(Review review, String username) {
         requireInProgress(review);
         if (!isAssignee(review, username)) {
-            throw new ConflictException("Šo darbību var veikt tikai atbildīgais redaktors.");
+            throw new ConflictException("Šo darbību var veikt tikai atbildīgais valodnieks.");
         }
     }
 
     public void requireEditLockAllowsChanges(Review review, String username) {
         if (!editLockAllowsChanges(review, username)) {
-            throw new ConflictException("Perēkli var labot tikai redaktors, kurš to slēdzis.");
+            throw new ConflictException("Perēkli var labot tikai valodnieks, kurš to slēdzis.");
         }
     }
 

@@ -1,4 +1,6 @@
 import { useState } from 'react'
+import chevronDown from '../../assets/icons/chevron-down.svg'
+import { Icon } from '../shared/Icon'
 import * as examplesApi from '../../api/examples'
 import * as sensesApi from '../../api/senses'
 import type { Review, SavedExampleCounts, Sense } from '../../api/types'
@@ -151,7 +153,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
 
   function renderParentReference(parent: Sense) {
     return <div className="sense-group-reference">
-      Virsnozīme {parent.orderNo}. <TezaursGloss gloss={parent.gloss} />
+      Pamatnozīme {parent.orderNo}. <TezaursGloss gloss={parent.gloss} />
     </div>
   }
 
@@ -175,7 +177,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
     {exampleCountsError && <p className="error" role="alert">{exampleCountsError}</p>}
 
     {review.type === 'SENSE' && <details className="sense-list-disclosure" open>
-      <summary className="text-action disclosure-toggle">Esošās nozīmes</summary>
+      <summary className="text-action disclosure-toggle">Esošās nozīmes <Icon src={chevronDown} /></summary>
       <div className="sense-groups">{existingRoots.map((sense) => <div className="sense-group" key={sense.id}>
         {renderSenseRow(sense)}
         {renderChildren(existingSenses.filter((child) => child.parentSenseId === sense.id))}
@@ -183,7 +185,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
     </details>}
 
     {approvedSenses.length > 0 && <details className="sense-list-disclosure" open>
-      <summary className="text-action disclosure-toggle">Apstiprinātās nozīmes</summary>
+      <summary className="text-action disclosure-toggle">Apstiprinātās nozīmes <Icon src={chevronDown} /></summary>
       <div className="sense-groups">
         {existingRoots.map((sense) => {
           const additions = approvedSenses.filter((child) => child.parentSenseId === sense.id)
@@ -203,7 +205,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
     {unapprovedSenses.length > 0 && <div className="sense-list-disclosure">
       <button type="button" className="text-action disclosure-toggle" aria-expanded={showUnapproved}
         onClick={() => setUnapprovedExpanded(!showUnapproved)}>
-        Neapstiprinātās nozīmes
+        Neapstiprinātās nozīmes <Icon src={chevronDown} />
       </button>
       {showUnapproved && <div className="sense-groups">
         {candidateParentIds.map((id) => {

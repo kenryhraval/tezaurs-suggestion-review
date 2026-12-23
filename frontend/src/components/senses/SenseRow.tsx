@@ -8,8 +8,8 @@ import { TezaursGloss } from '../tezaurs/TezaursGloss'
 
 const originLabels: Record<SenseOrigin, { label: string, title: string }> = {
   SUGGESTED: { label: 'Ieteiktā', title: 'Sākotnēji izveidota no iesniegtā skaidrojuma' },
-  CLUSTERED: { label: 'Klasterētā', title: 'Sākotnēji izveidota, klasterējot piemērus' },
-  MANUAL: { label: 'Manuālā', title: 'Sākotnēji pievienoja redaktors' },
+  CLUSTERED: { label: 'Klāsterētā', title: 'Sākotnēji izveidota, klāsterējot piemērus' },
+  MANUAL: { label: 'Manuālā', title: 'Sākotnēji pievienoja valodnieks' },
 }
 
 type Props = {

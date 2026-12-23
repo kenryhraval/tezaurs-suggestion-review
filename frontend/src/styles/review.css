@@ -106,26 +106,22 @@
 
 .disclosure-toggle:hover:not(:disabled) { opacity: .8; }
 
-summary.section-title::after, .disclosure-toggle::after {
-  content: '';
-  display: inline-block;
+summary.section-title > .svg-icon, .disclosure-toggle > .svg-icon {
   width: 1em;
   height: 1em;
   margin-inline-start: .4em;
   vertical-align: -.1em;
-  background: currentColor;
-  mask: url('../assets/icons/chevron-down.svg') center / contain no-repeat;
   transform: rotate(-90deg);
 }
 
-details[open] > summary.section-title::after,
-details[open] > summary.disclosure-toggle::after,
-.disclosure-toggle[aria-expanded="true"]::after,
-.disclosure-toggle[data-direction="down"]::after {
+details[open] > summary.section-title > .svg-icon,
+details[open] > summary.disclosure-toggle > .svg-icon,
+.disclosure-toggle[aria-expanded="true"] > .svg-icon,
+.disclosure-toggle[data-direction="down"] > .svg-icon {
   transform: none;
 }
 
-.disclosure-toggle[data-direction="up"]::after { transform: rotate(180deg); }
+.disclosure-toggle[data-direction="up"] > .svg-icon { transform: rotate(180deg); }
 
 .tezaurs-check,
 .meaning-existence-check,
@@ -282,7 +278,7 @@ details[open] > summary.disclosure-toggle::after,
 .review-merge-results > .text-action { margin-inline-end: 8px; }
 .review-merge-results .review-merge-columns {
   display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 30%) 3ch 24px;
+  grid-template-columns: minmax(0, 1fr) 3ch 24px;
   align-items: baseline;
   gap: 6px;
   padding: 5px 8px;
@@ -310,15 +306,19 @@ details[open] > summary.disclosure-toggle::after,
   margin: 8px 0;
 }
 .review-result {
-  position: relative;
+  anchor-scope: --review-result;
   border-bottom: 1px solid #e8e1e5;
 }
 .review-result[data-blocked="true"] { background: #fff3f3; }
 .review-result-row {
+  anchor-name: --review-result;
   display: flex;
   align-items: baseline;
   gap: 8px;
   padding: 5px 8px;
+}
+.review-result:not([data-blocked="true"]) > .review-result-row:hover:not(:disabled) {
+  background: var(--theme-color-lite);
 }
 .review-result-row label {
   flex: 1;
@@ -329,10 +329,13 @@ details[open] > summary.disclosure-toggle::after,
 .review-result-row .icon-button { flex-shrink: 0; }
 .review-result-preview {
   display: none;
-  position: absolute;
+  position: fixed;
+  position-anchor: --review-result;
+  position-area: bottom;
+  position-try-fallbacks: flip-block;
   z-index: 2;
-  inset-inline: 8px;
-  top: 100%;
+  width: calc(anchor-size(width) - 16px);
+  justify-self: anchor-center;
   max-height: min(14rem, 40vh);
   overflow: auto;
   overflow-wrap: anywhere;

@@ -156,7 +156,7 @@ export function CorpusSearch({
                 searchCurrentInput(showSavedExamples, includeForms)
               }}
             />
-            Meklēt arī citas vārda formas
+            Visas vārda formas
           </label>
         </div>
       </form>
@@ -172,31 +172,27 @@ export function CorpusSearch({
       {currentResult?.error && <p className="error" role="alert">{currentResult.error}</p>}
 
       {visibleSources.length > 0 && (
-        <div
-          className="corpus-selector-scroll"
-          role="region"
+        <ul
+          className="review-result-list corpus-result-list"
           tabIndex={0}
-          aria-label={showSavedExamples ? 'Atzīmēto piemēru avotu izvēle' : 'Korpusu izvēle'}
+          aria-label={showSavedExamples ? 'Atzīmēto piemēru avoti' : 'Korpusu meklēšanas rezultāti'}
         >
-          <ul
-            className="corpus-badges"
-            aria-label={showSavedExamples ? 'Atzīmēto piemēru avoti' : 'Korpusu meklēšanas rezultāti'}
-          >
-            {visibleSources.map((corpus) => (
-              <li key={String(corpus.id)}>
-                <button
-                  type="button"
-                  disabled={saving}
-                  aria-haspopup="dialog"
-                  title={showSavedExamples ? `${corpus.total} atzīmēti piemēri` : `${corpus.total} atrasti šajā meklēšanā`}
-                  onClick={() => setOpenedCorpus(corpus)}
-                >
-                  {corpus.label}<span>{corpus.total}</span>
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+          {visibleSources.map((corpus) => (
+            <li className="review-result" key={String(corpus.id)}>
+              <button
+                className="review-result-row corpus-result-button"
+                type="button"
+                disabled={saving}
+                aria-haspopup="dialog"
+                title={showSavedExamples ? `${corpus.total} atzīmēti piemēri` : `${corpus.total} atrasti šajā meklēšanā`}
+                onClick={() => setOpenedCorpus(corpus)}
+              >
+                <span>{corpus.label}</span>
+                <span className="corpus-result-count">{corpus.total}</span>
+              </button>
+            </li>
+          ))}
+        </ul>
       )}
 
       {currentResult && !currentResult.error && visibleSources.length === 0 && <p className="muted">{emptyMessage}</p>}

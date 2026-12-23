@@ -1,4 +1,6 @@
 import { reviewTypeLabels, reviewStatusLabels } from '../../review/statuses'
+import chevronDown from '../../assets/icons/chevron-down.svg'
+import { Icon } from '../shared/Icon'
 import type { ReviewType, ReviewListItem, ReviewSort, ReviewStatus } from '../../api/types'
 import { reviewPath } from '../../review/links'
 import { Link } from 'react-router'
@@ -61,7 +63,7 @@ export function SuggestionList({
       <details className="suggestion-filter-panel">
         <summary className="suggestion-count disclosure-toggle">
           <span role="status">{loading ? 'Ielādē...' : `${totalItems} atbilstoši ieraksti`}</span>
-          <span> ({status === null ? 'Visi' : reviewStatusLabels[status]}{assignee && ` · ${assignee}`})</span>
+          <span> ({status === null ? 'Visi' : reviewStatusLabels[status]}{assignee && ` · ${assignee}`})</span> <Icon src={chevronDown} />
         </summary>
         <div className="suggestion-filters">
           <select
@@ -101,12 +103,12 @@ export function SuggestionList({
           </select>
           <select
             className="custom-select custom-select-sm"
-            aria-label="Redaktors"
+            aria-label="Valodnieks"
             onChange={(event) => onAssigneeChange(event.target.value || null)}
             value={assignee ?? ''}
             disabled={assignees.length === 0}
           >
-            <option value="">Visi redaktori</option>
+            <option value="">Visi valodnieki</option>
             {assignees.map((username) => (
               <option key={username} value={username}>{username}</option>
             ))}

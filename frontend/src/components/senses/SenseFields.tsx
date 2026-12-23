@@ -27,7 +27,7 @@ export function SenseFields({ gloss, parentSenseId, parentOptions, busy, editabl
       />
     </label>
     {(parentOptions.length > 0 || parentSenseId) && <label>
-      Virsnozīme
+      Pamatnozīme
       <select
         className="custom-select custom-select-sm"
         value={parentSenseId}
