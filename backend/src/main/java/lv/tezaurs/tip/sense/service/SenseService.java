@@ -52,7 +52,7 @@ public class SenseService {
     @Transactional
     public void initializeDraftSenses(UUID reviewId, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         List<Sense> senses = findSenses(reviewId);
         ensureExistingSenseReferences(review, senses);
         if (senses.stream().anyMatch(sense -> sense.getExistingSenseId() == null)) {
@@ -80,34 +80,34 @@ public class SenseService {
     @Transactional
     public List<SenseResponse> create(UUID reviewId, SaveSenseRequest request, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = new Sense(reviewId);
         sense.setOrigin(SenseOrigin.MANUAL);
         senses.add(sense);
 
-        saveSense(review, sense, request, senses, username);
+        saveSense(sense, request, senses);
         return toResponses(senses);
     }
 
     @Transactional
     public List<SenseResponse> update(UUID reviewId, UUID senseId, SaveSenseRequest request, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
             throw new ConflictException("Esošas Tēzaura nozīmes datus labo Tēzaura redaktorā.");
         }
 
-        saveSense(review, sense, request, senses, username);
+        saveSense(sense, request, senses);
         return toResponses(senses);
     }
 
     @Transactional
     public List<SenseResponse> delete(UUID reviewId, UUID senseId, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
@@ -127,7 +127,7 @@ public class SenseService {
     @Transactional
     public List<SenseResponse> merge(UUID reviewId, UUID sourceSenseId, UUID targetSenseId, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         List<Sense> senses = findSenses(reviewId);
         Sense source = requireSense(sourceSenseId, senses);
         Sense target = requireSense(targetSenseId, senses);
@@ -171,7 +171,7 @@ public class SenseService {
     @Transactional
     public List<SenseResponse> move(UUID reviewId, UUID senseId, UUID adjacentSenseId, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditSenseDraft(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         Sense adjacent = requireSense(adjacentSenseId, senses);
@@ -192,16 +192,12 @@ public class SenseService {
         return toResponses(senses);
     }
 
-    private void saveSense(Review review, Sense sense, SaveSenseRequest request, List<Sense> senses,
-            String username) {
+    private void saveSense(Sense sense, SaveSenseRequest request, List<Sense> senses) {
         if (request.gloss().isBlank()) {
             throw new ConflictException("Nozīmei jānorāda skaidrojums.");
         }
         boolean approved = request.approved() == null ? sense.isApproved() : request.approved();
-        validateParent(review, sense.getId(), request, senses, approved);
-        if (approved) {
-            reviewAccessService.requireCanEditSenseDraft(review, username);
-        }
+        validateParent(sense.getId(), request, senses, approved);
         if (!approved && senses.stream().anyMatch(child -> child.isApprovedDraft()
                 && sense.getId().equals(child.getParentSenseId()))) {
             throw new ConflictException("Vispirms atceliet šīs pamatnozīmes apakšnozīmju apstiprinājumu.");
@@ -228,7 +224,7 @@ public class SenseService {
         senseRepository.save(sense);
     }
 
-    private void validateParent(Review review, UUID senseId, SaveSenseRequest request, List<Sense> senses, boolean approved) {
+    private void validateParent(UUID senseId, SaveSenseRequest request, List<Sense> senses, boolean approved) {
         if (senseId.equals(request.parentSenseId())) {
             throw new ConflictException("Nozīmi nevar pakārtot pašai sev.");
         }
@@ -249,7 +245,7 @@ public class SenseService {
     @Transactional
     public SenseResponse saveGeneratedDefinition(UUID reviewId, UUID senseId, String definition, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         Sense sense = senseRepository.findByIdAndReviewId(senseId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
         sense.setGeneratedDefinition(definition);
@@ -260,7 +256,7 @@ public class SenseService {
     public List<SenseResponse> applyClusteringResults(UUID reviewId, List<SenseCluster> senseClusters,
             List<UnassignedExamples> unassignedExamples, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         List<Sense> senses = findSenses(reviewId);
         Map<UUID, Sense> savedSensesById = new HashMap<>();
         senses.forEach(sense -> savedSensesById.put(sense.getId(), sense));

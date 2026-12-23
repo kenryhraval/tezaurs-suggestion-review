@@ -266,7 +266,7 @@ export function SenseDialog({
             >
               <option value="" disabled>Izvēlieties nozīmi</option>
               {mergeTargets.map((target) => <option key={target.id} value={target.id}>
-                {target.existingSenseId !== null ? 'Tēzaurā: ' : ''}{target.gloss}
+                {target.existingSenseId !== null ? 'Vārdnīcā: ' : ''}{target.gloss}
               </option>)}
             </select>
           </>

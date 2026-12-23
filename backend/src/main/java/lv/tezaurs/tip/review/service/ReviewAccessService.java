@@ -62,10 +62,10 @@ public class ReviewAccessService {
         }
     }
 
-    public void requireCanEditSenseDraft(Review review, String username) {
-        requireCanEditExamplesAndSenses(review, username);
+    public void requireCanEditDraft(Review review, String username) {
+        requireEditableReview(review, username);
         if (review.getStage() != ReviewStage.DRAFTING) {
-            throw new ConflictException("Šo darbību var veikt tikai nozīmju melnraksta stadijā.");
+            throw new ConflictException("Šo darbību var veikt tikai melnraksta sagatavošanas posmā.");
         }
     }
 
@@ -90,14 +90,11 @@ public class ReviewAccessService {
         }
     }
 
-    /**
-     * Checks the editor, workflow status, and review type. Model operations use
-     * it before sending data and again under the database lock before saving.
-     */
-    public void requireCanEditExamplesAndSenses(Review review, String username) {
-        requireEditLockAllowsChanges(review, username);
-        requireInProgress(review);
-        requireKnownType(review);
+    public void requireCanCollectExamples(Review review, String username) {
+        requireEditableReview(review, username);
+        if (review.getStage() != ReviewStage.CHECKING_USAGE && review.getStage() != ReviewStage.DRAFTING) {
+            throw new ConflictException("Vispirms pabeidziet pārbaudi vārdnīcā.");
+        }
     }
 
     // Predicates for workflow decisions and available actions in API responses.
@@ -138,9 +135,11 @@ public class ReviewAccessService {
         return username != null && username.equals(review.getAssignee());
     }
 
-    private void requireKnownType(Review review) {
+    private void requireEditableReview(Review review, String username) {
+        requireEditLockAllowsChanges(review, username);
+        requireInProgress(review);
         if (review.getType() == ReviewType.UNKNOWN) {
-            throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
+            throw new ConflictException("Vispirms veiciet pārbaudi vārdnīcā.");
         }
     }
 

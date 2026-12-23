@@ -137,7 +137,7 @@ public class ReviewService {
     @Transactional
     public List<SenseResponse> moveSenseToNewReview(UUID reviewId, UUID senseId, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditSenseDraft(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
 
         Review newReview = createReview(review.getReviewedTerm(), ReviewStatus.READY_FOR_REVIEW);
         newReview.setType(review.getType());
@@ -270,7 +270,7 @@ public class ReviewService {
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.requireActiveAssignee(review, username);
         if (review.getType() != ReviewType.SENSE || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId())) {
-            throw new ConflictException("Šķirkļa izvēle ir mainījusies. Atkārtojiet pārbaudi Tēzaurā.");
+            throw new ConflictException("Šķirkļa izvēle ir mainījusies. Atkārtojiet pārbaudi vārdnīcā.");
         }
         if (!request.meaningAlreadyExists()) {
             validateMatchingEntry(review.getType(), review.getMatchedEntryId());
@@ -298,7 +298,7 @@ public class ReviewService {
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
         if (review.getStage() == null || review.getStage() == ReviewStage.CHECKING_TEZAURS) {
-            throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
+            throw new ConflictException("Vispirms veiciet pārbaudi vārdnīcā.");
         }
 
         if (request.decision() == UsageDecision.NOT_CONFIRMED) {
@@ -405,7 +405,7 @@ public class ReviewService {
 
     private void validateCompletion(Review review) {
         if (review.getType() == ReviewType.UNKNOWN) {
-            throw new ConflictException("Vispirms veiciet pārbaudi Tēzaurā.");
+            throw new ConflictException("Vispirms veiciet pārbaudi vārdnīcā.");
         }
         if (review.getStage() != ReviewStage.DRAFTING) {
             throw new ConflictException("Vispirms apstipriniet vārda lietojumu.");

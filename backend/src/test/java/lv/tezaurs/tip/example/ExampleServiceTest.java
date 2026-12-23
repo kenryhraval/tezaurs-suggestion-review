@@ -19,6 +19,7 @@ import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
@@ -41,6 +42,7 @@ class ExampleServiceTest {
     void prepareReview() {
         review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setType(ReviewType.ENTRY);
+        review.setStage(ReviewStage.DRAFTING);
         review.setMatchedEntryId(null);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
         when(reviews.findLockedById(review.getId())).thenReturn(Optional.of(review));
@@ -48,7 +50,8 @@ class ExampleServiceTest {
     }
 
     @Test
-    void deletesUnapprovedExamplesFromTheChosenCorpus() {
+    void deletesUnapprovedExamplesFromTheChosenCorpusDuringUsageCheck() {
+        review.setStage(ReviewStage.CHECKING_USAGE);
         service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022, "editor");
 
         verify(exampleRepository).deleteUnapprovedBySource(review.getId(), ExampleSource.CORPUS, Corpus.LVK2022);
@@ -180,7 +183,18 @@ class ExampleServiceTest {
     }
 
     @Test
-    void canApproveAnExampleForAnExistingSense() {
+    void requiresTheDictionaryDecisionBeforeCollectingExamples() {
+        review.setType(ReviewType.SENSE);
+        review.setStage(ReviewStage.CHECKING_TEZAURS);
+
+        assertThatThrownBy(() -> service.deleteUnapprovedExamplesBySource(review.getId(), Corpus.LVK2022, "editor"))
+                .isInstanceOf(ConflictException.class);
+        verify(exampleRepository, never()).deleteUnapprovedBySource(any(), any(), any());
+    }
+
+    @Test
+    void canApproveAnExampleForAnExistingSenseDuringUsageCheck() {
+        review.setStage(ReviewStage.CHECKING_USAGE);
         Example example = savedExternalExample();
         Sense dictionarySense = new Sense(UUID.randomUUID(), review.getId(), "Esoša nozīme", 7, 1);
         when(senseRepository.findByIdAndReviewId(dictionarySense.getId(), review.getId()))

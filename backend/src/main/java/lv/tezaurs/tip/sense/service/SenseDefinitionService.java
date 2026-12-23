@@ -38,7 +38,7 @@ public class SenseDefinitionService {
 
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String username) {
         Review review = reviewAccessService.getReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
         if (savedSenses.stream().noneMatch(sense -> sense.getId().equals(senseId))) {
             throw new NotFoundException("Nozīme netika atrasta.");

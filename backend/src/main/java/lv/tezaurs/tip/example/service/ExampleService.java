@@ -141,7 +141,7 @@ public class ExampleService {
     public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String username) {
 
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanCollectExamples(review, username);
 
         long savedExampleCount = exampleRepository.countByReviewId(reviewId);
         List<ExampleResponse> savedExamples = new ArrayList<>(requests.size());
@@ -169,7 +169,7 @@ public class ExampleService {
     @Transactional
     public void deleteExample(UUID reviewId, UUID exampleId, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanCollectExamples(review, username);
         Example example = exampleRepository.findByIdAndReviewId(exampleId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Piemērs šajā perēklī netika atrasts."));
 
@@ -182,7 +182,7 @@ public class ExampleService {
     @Transactional
     public void deleteUnapprovedExamplesBySource(UUID reviewId, Corpus corpus, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanCollectExamples(review, username);
         ExampleSource source = corpus == null ? ExampleSource.EXTERNAL : ExampleSource.CORPUS;
 
         exampleRepository.deleteUnapprovedBySource(reviewId, source, corpus);
@@ -191,7 +191,7 @@ public class ExampleService {
     @Transactional
     public ExampleResponse updateExample(UUID reviewId, UUID exampleId, UpdateExampleRequest request, String username) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanCollectExamples(review, username);
         Example example = exampleRepository.findByIdAndReviewId(exampleId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Piemērs šajā perēklī netika atrasts."));
         UUID senseId = request.senseId();

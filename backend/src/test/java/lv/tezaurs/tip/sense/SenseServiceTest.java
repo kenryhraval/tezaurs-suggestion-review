@@ -363,13 +363,11 @@ class SenseServiceTest {
     }
 
     @Test
-    void newEntrySensesCanBeCreatedBeforeUsageConfirmationButApprovalCannot() {
+    void newEntrySensesCanOnlyBeCreatedAfterUsageConfirmation() {
         review.setType(ReviewType.ENTRY);
         review.setStage(ReviewStage.CHECKING_USAGE);
         review.setMatchedEntryId(null);
-        var created = service.create(review.getId(), createSenseRequest("Meaning", null, null), EDITOR_USERNAME).getFirst();
-        assertThat(created.approved()).isFalse();
-        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Meaning", null, true), EDITOR_USERNAME))
+        assertThatThrownBy(() -> service.create(review.getId(), createSenseRequest("Meaning", null, null), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
         review.setStage(ReviewStage.DRAFTING);
         assertThat(service.create(review.getId(), createSenseRequest("Meaning", null, true), EDITOR_USERNAME))

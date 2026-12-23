@@ -56,7 +56,7 @@ export function ExampleEditDialog({ example, senses, senseLoadState, onSave, onC
       >
         <option value="">Nav piesaistīts</option>
         {senses.map((sense) => <option key={sense.id} value={sense.id}>
-          {sense.existingSenseId !== null ? 'Tēzaurā: ' : ''}{sense.gloss}
+          {sense.existingSenseId !== null ? 'Vārdnīcā: ' : ''}{sense.gloss}
         </option>)}
       </select>
     </label>}

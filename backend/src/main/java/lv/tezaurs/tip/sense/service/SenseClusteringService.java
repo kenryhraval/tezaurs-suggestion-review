@@ -47,7 +47,7 @@ public class SenseClusteringService {
 
     public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String username) {
         Review review = reviewAccessService.getReview(reviewId);
-        reviewAccessService.requireCanEditExamplesAndSenses(review, username);
+        reviewAccessService.requireCanEditDraft(review, username);
 
         List<Example> savedExamples = exampleService.findForReview(reviewId);
         String lemma = review.getReviewedTerm();

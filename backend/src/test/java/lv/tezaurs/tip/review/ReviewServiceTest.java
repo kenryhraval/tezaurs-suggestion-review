@@ -612,7 +612,7 @@ class ReviewServiceTest {
         void requiresDictionaryCheckBeforeCompletion() {
             Review review = stubReviewForCompletion(ReviewType.UNKNOWN, null);
 
-            assertCompletionRejected(review, "Vispirms veiciet pārbaudi Tēzaurā.");
+            assertCompletionRejected(review, "Vispirms veiciet pārbaudi vārdnīcā.");
         }
 
         @Test

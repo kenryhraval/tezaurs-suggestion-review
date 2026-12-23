@@ -36,7 +36,7 @@ export function SenseFields({ gloss, parentSenseId, parentOptions, busy, editabl
       >
         <option value="">Nav – patstāvīga nozīme</option>
         {parentOptions.map((parent) => <option key={parent.id} value={parent.id}>
-          {parent.existingSenseId !== null ? 'Tēzaurā: ' : ''}{parent.gloss}
+          {parent.existingSenseId !== null ? 'Vārdnīcā: ' : ''}{parent.gloss}
         </option>)}
       </select>
     </label>}

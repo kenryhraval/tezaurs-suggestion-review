@@ -19,6 +19,7 @@ import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.CommercialModelService;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
@@ -53,6 +54,7 @@ class SenseClusteringServiceTest {
     @BeforeEach
     void prepareReview() {
         review.setType(ReviewType.SENSE);
+        review.setStage(ReviewStage.DRAFTING);
         review.setMatchedEntryId(100);
         when(reviews.findById(review.getId())).thenReturn(Optional.of(review));
         when(senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(review.getId()))

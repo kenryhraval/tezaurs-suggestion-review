@@ -73,7 +73,7 @@ export function TezaursCheckForm({
         if (!controller.signal.aborted) setCandidates(loaded)
       } catch (cause) {
         if (!controller.signal.aborted) {
-          setSearchError(cause instanceof Error ? cause.message : 'Neizdevās pārbaudīt Tēzauru.')
+          setSearchError(cause instanceof Error ? cause.message : 'Neizdevās pārbaudīt vārdnīcā.')
         }
       } finally {
         if (!controller.signal.aborted) setSearching(false)
@@ -166,7 +166,7 @@ export function TezaursCheckForm({
     <section className={`tezaurs-check review-section${expanded ? ' is-open' : ''}`}>
       <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
         <summary className="section-title">
-          2. Pārbaude Tēzaurā
+          2. Pārbaude vārdnīcā
         </summary>
 
         {serverError && !confirmation && <p className="error" role="alert">{serverError}</p>}
@@ -176,7 +176,7 @@ export function TezaursCheckForm({
           <h4 className="review-subheading">2.1. Šķirkļa izvēle</h4>
           <form onSubmit={handleSearch}>
             <label className="review-subtitle" htmlFor={searchId}>{readOnly
-              ? 'Meklējiet šķirkli Tēzaurā.'
+              ? 'Meklējiet šķirkli vārdnīcā.'
               : 'Izvēlieties atbilstošo šķirkli vai norādiet, ka tāda nav.'}</label>
             <SearchField
               id={searchId}
@@ -218,16 +218,16 @@ export function TezaursCheckForm({
               </li>
             ))}
           </ul>}
-          <div className="intake-choices tezaurs-entry-choice" role="group" aria-label="Vai šķirklis ir Tēzaurā?">
+          <div className="intake-choices tezaurs-entry-choice" role="group" aria-label="Vai šķirklis ir vārdnīcā?">
             <button type="button" data-tone="positive"
               aria-pressed={entryConfirmed && selectedEntryId !== null}
               disabled={readOnly || saving || loading || !pending}
               onClick={confirmEntry}>
-              Ir Tēzaurā
+              Ir vārdnīcā
             </button>
             <button type="button" data-tone="negative" aria-pressed={reviewType === 'ENTRY' && !pending}
               disabled={readOnly || saving || loading} onClick={selectNoMatchingEntry}>
-              Nav Tēzaurā
+              Nav vārdnīcā
             </button>
           </div>
 
