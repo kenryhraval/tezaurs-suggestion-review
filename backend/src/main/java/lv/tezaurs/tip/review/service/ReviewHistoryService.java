@@ -3,7 +3,8 @@ package lv.tezaurs.tip.review.service;
 import java.util.Objects;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.review.dto.ReviewHistoryPageResponse;
+import lv.tezaurs.tip.common.web.SliceResponse;
+import lv.tezaurs.tip.review.dto.ReviewHistoryItemResponse;
 import lv.tezaurs.tip.review.entity.Review;
 import lv.tezaurs.tip.review.entity.ReviewHistory;
 import lv.tezaurs.tip.review.entity.ReviewHistoryChanges;
@@ -21,18 +22,17 @@ import org.springframework.transaction.annotation.Transactional;
 @Service
 @RequiredArgsConstructor
 public class ReviewHistoryService {
-    private static final PageRequest FIRST_HISTORY_PAGE = PageRequest.ofSize(1);
-    private static final PageRequest HISTORY_PAGE = PageRequest.ofSize(5);
+    private static final int HISTORY_PAGE_SIZE = 5;
 
     private final ReviewHistoryRepository reviewHistoryRepository;
     private final ReviewAccessService reviewAccessService;
 
     @Transactional(readOnly = true)
-    public ReviewHistoryPageResponse getHistory(UUID reviewId, Long before) {
+    public SliceResponse<ReviewHistoryItemResponse> getHistory(UUID reviewId, int page) {
         reviewAccessService.getReview(reviewId);
-        return ReviewHistoryPageResponse.from(before == null
-                ? reviewHistoryRepository.findByReviewIdOrderByIdDesc(reviewId, FIRST_HISTORY_PAGE)
-                : reviewHistoryRepository.findByReviewIdAndIdLessThanOrderByIdDesc(reviewId, before, HISTORY_PAGE));
+        return SliceResponse.from(reviewHistoryRepository
+                .findByReviewIdOrderByIdDesc(reviewId, PageRequest.of(page, HISTORY_PAGE_SIZE))
+                .map(ReviewHistoryItemResponse::from));
     }
 
     @Transactional(propagation = Propagation.MANDATORY)

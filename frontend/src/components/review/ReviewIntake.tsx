@@ -8,6 +8,7 @@ import { can } from '../../review/permissions'
 import { errorMessage } from '../../api/request'
 import { ReviewSection } from './ReviewSection'
 import * as reviewsApi from '../../api/reviews'
+import { useRefreshReview } from '../../api/queryClient'
 
 // Each choice and the action that must be allowed for it
 const intakeChoices: { status: ReviewStatus, action: ReviewAction }[] = [
@@ -17,10 +18,10 @@ const intakeChoices: { status: ReviewStatus, action: ReviewAction }[] = [
 
 type Props = {
   review: Review
-  onReviewChanged: (review: Review) => void
 }
 
-export function ReviewIntake({ review, onReviewChanged }: Props) {
+export function ReviewIntake({ review }: Props) {
+  const refreshReview = useRefreshReview(review.id)
   const { status } = review
   const [confirmingTrash, setConfirmingTrash] = useState(false)
   const [saving, setSaving] = useState(false)
@@ -45,7 +46,8 @@ export function ReviewIntake({ review, onReviewChanged }: Props) {
     }
     setSaving(true)
     try {
-      onReviewChanged(await change(review.id))
+      await change(review.id)
+      await refreshReview()
       setConfirmingTrash(false)
     } catch (cause) {
       setError(errorMessage(cause, 'Neizdevās mainīt stāvokli.'))
@@ -55,11 +57,13 @@ export function ReviewIntake({ review, onReviewChanged }: Props) {
   }
 
   async function detachSuggestion(suggestionId: number) {
-    onReviewChanged(await reviewsApi.moveSuggestionToNewReview(review.id, suggestionId))
+    await reviewsApi.moveSuggestionToNewReview(review.id, suggestionId)
+    await refreshReview()
   }
 
   async function mergeReviews(sourceIds: string[]) {
-    onReviewChanged(await reviewsApi.mergeIntoReview(review.id, sourceIds))
+    await reviewsApi.mergeIntoReview(review.id, sourceIds)
+    await refreshReview()
   }
 
   const dialogs = <>

@@ -1,44 +1,30 @@
-import { useEffect, useState } from 'react'
-import * as modelsApi from '../../api/models'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import * as senseModelsApi from '../../api/senseModels'
-import type { ModelOptionResponse, Sense } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ModelSelector } from '../shared/ModelSelector'
 import { errorMessage } from '../../api/request'
+import { useRefreshReview } from '../../api/queryClient'
+import { queries } from '../../api/queries'
 
 type Props = {
   reviewId: string
   disabled: boolean
   onRunningChange: (running: boolean) => void
-  onClustered: (senses: Sense[]) => void
 }
 
 // Lets the editor pick a model that groups unapproved examples into senses.
-export function ExampleClustering({ reviewId, disabled, onRunningChange, onClustered }: Props) {
-  const [models, setModels] = useState<ModelOptionResponse[]>([])
-  const [modelId, setModelId] = useState('')
-  const [loadError, setLoadError] = useState('')
+export function ExampleClustering({ reviewId, disabled, onRunningChange }: Props) {
+  const modelsQuery = useQuery(queries.clusteringModels)
+  const models = modelsQuery.data ?? []
+  const loadError = modelsQuery.error ? errorMessage(modelsQuery.error, 'Neizdevās ielādēt modeļus.') : ''
+  const [chosenModelId, setModelId] = useState('')
+  // The first model is chosen until the editor picks another
+  const modelId = chosenModelId || (models[0]?.id ?? '')
+  const refreshReview = useRefreshReview(reviewId)
   const [confirming, setConfirming] = useState(false)
   const [running, setRunning] = useState(false)
   const [error, setError] = useState('')
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadModels() {
-      try {
-        const loaded = await modelsApi.getClusteringModels(controller.signal)
-        if (controller.signal.aborted) return
-        setModels(loaded)
-        setModelId(loaded[0]?.id ?? '')
-      } catch (cause) {
-        if (!controller.signal.aborted) setLoadError(errorMessage(cause, 'Neizdevās ielādēt modeļus.'))
-      }
-    }
-
-    void loadModels()
-    return () => controller.abort()
-  }, [])
 
   function updateRunning(value: boolean) {
     setRunning(value)
@@ -49,7 +35,8 @@ export function ExampleClustering({ reviewId, disabled, onRunningChange, onClust
     updateRunning(true)
     setError('')
     try {
-      onClustered(await senseModelsApi.clusterExamples(reviewId, modelId))
+      await senseModelsApi.clusterExamples(reviewId, modelId)
+      await refreshReview()
       setConfirming(false)
     } catch (cause) {
       setError(errorMessage(cause, 'Neizdevās pabeigt klāsterēšanu.'))

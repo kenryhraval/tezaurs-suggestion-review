@@ -1,7 +1,7 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import * as entriesApi from '../../api/entries'
-import * as tezaursApi from '../../api/tezaurs'
-import type { Entry, EntryType, Lexeme, SaveEntry, SaveLexeme, TezaursFormOptions } from '../../api/types'
+import type { EntryType, Lexeme, SaveEntry, SaveLexeme } from '../../api/types'
 import trashIcon from '../../assets/icons/trash.svg'
 import starIcon from '../../assets/icons/star.svg'
 import starFilledIcon from '../../assets/icons/star-filled.svg'
@@ -12,6 +12,8 @@ import { EntryEditDialog } from './EntryEditDialog'
 import { LexemeEditDialog } from './LexemeEditDialog'
 import { buildLexemeSaveRequest } from './formValues'
 import { errorMessage } from '../../api/request'
+import { useRefreshReview } from '../../api/queryClient'
+import { queries } from '../../api/queries'
 
 const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
   WORD: 'Vārds',
@@ -25,77 +27,34 @@ type Props = {
 }
 
 export function EntryForm({ reviewId, editable }: Props) {
-  const [entry, setEntry] = useState<Entry | null>(null)
-  const [loading, setLoading] = useState(true)
+  const entryQuery = useQuery(queries.entryDraft(reviewId))
+  const optionsQuery = useQuery(queries.formOptions)
+  const entry = entryQuery.data ?? null
+  const loading = entryQuery.isLoading
+  const options = optionsQuery.data ?? null
+  const optionsError = optionsQuery.error ? errorMessage(optionsQuery.error, 'Neizdevās ielādēt formas izvēlnes.') : ''
+  const refreshReview = useRefreshReview(reviewId)
+
   const [editingEntry, setEditingEntry] = useState(false)
   const [editingLexeme, setEditingLexeme] = useState<Lexeme | null>(null)
   const [deletingLexeme, setDeletingLexeme] = useState<Lexeme | null>(null)
   const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const [options, setOptions] = useState<TezaursFormOptions | null>(null)
-  const [optionsError, setOptionsError] = useState('')
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadOptions() {
-      try {
-        const loaded = await tezaursApi.getFormOptions(controller.signal)
-        if (!controller.signal.aborted) setOptions(loaded)
-      } catch (cause) {
-        if (!controller.signal.aborted) setOptionsError(errorMessage(cause, 'Neizdevās ielādēt formas izvēlnes.'))
-      }
-    }
-
-    void loadOptions()
-    return () => controller.abort()
-  }, [])
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadEntry() {
-      let savedEntry: Entry | null = null
-      let loadError: string | null = null
-
-      try {
-        savedEntry = await entriesApi.getEntry(reviewId, controller.signal)
-      } catch (cause) {
-        loadError = errorMessage(cause, 'Neizdevās ielādēt šķirkli.')
-      }
-
-      if (controller.signal.aborted) return
-
-      if (loadError === null) {
-        setEntry(savedEntry)
-      } else {
-        setError(loadError)
-      }
-      setLoading(false)
-    }
-
-    void loadEntry()
-    return () => controller.abort()
-  }, [reviewId])
-
-  function applySavedLexeme(saved: Lexeme) {
-    setEntry((current) => current ? { ...current,
-      lexemes: current.lexemes.some((lexeme) => lexeme.id === saved.id)
-        ? current.lexemes.map((lexeme) => lexeme.id === saved.id ? saved : { ...lexeme, primary: saved.primary ? false : lexeme.primary })
-        : [...current.lexemes.map((lexeme) => ({ ...lexeme, primary: saved.primary ? false : lexeme.primary })), saved],
-    } : current)
-  }
+  const [actionError, setError] = useState('')
+  const error = actionError || (entryQuery.error ? errorMessage(entryQuery.error, 'Neizdevās ielādēt šķirkli.') : '')
 
   async function handleSaveEntry(request: SaveEntry) {
-    setEntry(await entriesApi.updateEntry(reviewId, request))
+    await entriesApi.updateEntry(reviewId, request)
+    await refreshReview()
   }
 
   async function handleSaveLexeme(request: SaveLexeme) {
     if (!editingLexeme) return
-    const saved = editingLexeme.id
-      ? await entriesApi.updateLexeme(reviewId, editingLexeme.id, request)
-      : await entriesApi.createLexeme(reviewId, request)
-    applySavedLexeme(saved)
+    if (editingLexeme.id) {
+      await entriesApi.updateLexeme(reviewId, editingLexeme.id, request)
+    } else {
+      await entriesApi.createLexeme(reviewId, request)
+    }
+    await refreshReview()
   }
 
   async function handleSetPrimaryLexeme(id: string) {
@@ -104,7 +63,8 @@ export function EntryForm({ reviewId, editable }: Props) {
     setSaving(true)
     setError('')
     try {
-      applySavedLexeme(await entriesApi.updateLexeme(reviewId, id, buildLexemeSaveRequest({ ...lexeme, primary: true })))
+      await entriesApi.updateLexeme(reviewId, id, buildLexemeSaveRequest({ ...lexeme, primary: true }))
+      await refreshReview()
     } catch (cause) {
       setError(errorMessage(cause, 'Neizdevās mainīt galveno leksēmu.'))
     } finally {
@@ -131,7 +91,7 @@ export function EntryForm({ reviewId, editable }: Props) {
     setError('')
     try {
       await entriesApi.deleteLexeme(reviewId, deletingLexeme.id)
-      setEntry((current) => current ? { ...current, lexemes: current.lexemes.filter((lexeme) => lexeme.id !== deletingLexeme.id) } : current)
+      await refreshReview()
       setDeletingLexeme(null)
     } catch (cause) {
       setError(errorMessage(cause, 'Neizdevās dzēst leksēmu.'))

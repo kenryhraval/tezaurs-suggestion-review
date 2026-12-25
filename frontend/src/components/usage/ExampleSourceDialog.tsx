@@ -1,6 +1,7 @@
-import { useEffect, useRef, useState } from 'react'
+import { useRef, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import * as examplesApi from '../../api/examples'
-import type { CorpusExample, CorpusSearchResult, ExampleSourceCount, SavedExamplePage, Sense } from '../../api/types'
+import type { CorpusExample, CorpusSearchResult, ExampleSourceCount } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ExampleText } from '../shared/ExampleText'
 import { Dialog } from '../shared/Dialog'
@@ -8,6 +9,8 @@ import { ExampleEditDialog } from '../shared/ExampleEditDialog'
 import { Pagination } from '../shared/Pagination'
 import { CorpusExampleRow } from './CorpusExampleRow'
 import { errorMessage } from '../../api/request'
+import { useRefreshReview } from '../../api/queryClient'
+import { queries } from '../../api/queries'
 
 type ExampleView = 'corpus' | 'saved'
 
@@ -15,10 +18,6 @@ type Props = {
   reviewId: string
   source: ExampleSourceCount
 
-  examplesVersion: number
-  senses: Sense[]
-  sensesLoading: boolean
-  sensesError: string
   // Tab shown first: the corpus results or the examples already saved
   initialView: ExampleView
   query: string
@@ -26,23 +25,14 @@ type Props = {
 
   editable: boolean
 
-  onExamplesChanged: () => void
   onClose: () => void
 }
 
 const PAGE_SIZE = 25
 
-type PageRequest = { page: number }
-
-type LoadedPage<T> = {
-  request: PageRequest
-  examplesVersion: number
-  result: T | null
-  error?: string
-}
-
-export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses, sensesLoading, sensesError,
-  initialView, query, includeWordForms, editable, onExamplesChanged, onClose }: Props) {
+export function ExampleSourceDialog({ reviewId, source,
+  initialView, query, includeWordForms, editable, onClose }: Props) {
+  const refreshReview = useRefreshReview(reviewId)
   // The source's count is shown until the dialog loads its first page.
   const { id: corpusId, label, total: initialTotal } = source
   const canShowCorpusResults = corpusId !== null && query !== ''
@@ -52,10 +42,8 @@ export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses,
   const [view, setView] = useState<ExampleView>(startingView)
   const showingSavedExamples = view === 'saved'
 
-  const [corpusRequest, setCorpusRequest] = useState<PageRequest>({ page: 0 })
-  const [savedRequest, setSavedRequest] = useState<PageRequest>({ page: 0 })
-  const [loadedCorpusPage, setLoadedCorpusPage] = useState<LoadedPage<CorpusSearchResult> | null>(null)
-  const [loadedSavedPage, setLoadedSavedPage] = useState<LoadedPage<SavedExamplePage> | null>(null)
+  const [corpusPageNumber, setCorpusPageNumber] = useState(0)
+  const [savedPageNumber, setSavedPageNumber] = useState(0)
 
   const [requestedSampleSize, setRequestedSampleSize] = useState(50)
   const [saving, setSaving] = useState(false)
@@ -65,30 +53,40 @@ export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses,
   const [bulkAction, setBulkAction] = useState<{ message: string; run: () => Promise<unknown> } | null>(null)
   const exampleListRef = useRef<HTMLDivElement>(null)
 
-  // Each tab remembers its own requested page and last response.
-  const pageRequest = showingSavedExamples ? savedRequest : corpusRequest
-  const pageResponse = showingSavedExamples ? loadedSavedPage : loadedCorpusPage
+  // Both views reload independently of which view is open; the corpus results show which examples are saved.
+  // While a page reloads, its previous rows stay visible.
+  const corpusQuery = useQuery({
+    ...queries.corpusExamples(reviewId, corpusId, query, includeWordForms, corpusPageNumber),
+    placeholderData: keepPreviousData,
+  })
+  const savedQuery = useQuery({
+    ...queries.sourceExamples(reviewId, corpusId, query, savedPageNumber, PAGE_SIZE),
+    placeholderData: keepPreviousData,
+  })
 
-  // Paging, retrying, or editing examples refreshes the page while its previous rows remain visible.
-  const loading = pageResponse?.request !== pageRequest || pageResponse.examplesVersion !== examplesVersion
-  const pageError = loading ? undefined : pageResponse.error
-  const refreshing = loading && pageResponse?.result != null
+  // Each tab remembers its own page
+  const currentQuery = showingSavedExamples ? savedQuery : corpusQuery
+  const currentPageNumber = showingSavedExamples ? savedPageNumber : corpusPageNumber
+  const loading = currentQuery.isFetching
+  const pageError = loading || !currentQuery.error ? undefined : errorMessage(currentQuery.error,
+    showingSavedExamples ? 'Neizdevās ielādēt atzīmētos piemērus.' : 'Neizdevās ielādēt korpusa piemērus.')
+  const refreshing = loading && currentQuery.data != null
 
-  const corpusPage = showingSavedExamples ? null : loadedCorpusPage?.result
-  const savedPage = showingSavedExamples ? loadedSavedPage?.result : null
+  const corpusPage = showingSavedExamples ? null : corpusQuery.data
+  const savedPage = showingSavedExamples ? savedQuery.data : null
 
   // The source button supplies the count for the starting view until its first page loads.
-  const savedCount = loadedSavedPage?.result?.total ?? (startingView === 'saved' ? initialTotal : null)
-  const corpusMatchCount = loadedCorpusPage?.result?.total ?? (startingView === 'corpus' ? initialTotal : null)
+  const savedCount = savedQuery.data?.total ?? (startingView === 'saved' ? initialTotal : null)
+  const corpusMatchCount = corpusQuery.data?.total ?? (startingView === 'corpus' ? initialTotal : null)
   const randomSelectionCount = corpusMatchCount === null ? requestedSampleSize : Math.min(requestedSampleSize, corpusMatchCount)
   const totalPages = showingSavedExamples ? savedPage?.totalPages ?? 0
     : Math.ceil((corpusMatchCount ?? 0) / (corpusPage?.pageSize ?? PAGE_SIZE))
-  const displayedPage = savedPage?.page ?? corpusPage?.page ?? pageRequest.page
+  const displayedPage = savedPage?.page ?? corpusPage?.page ?? currentPageNumber
 
   const busy = saving || loading
   const canEditExamples = editable && !pageError
   const selectionDisabled = busy || !canEditExamples || !corpusMatchCount
-    || Boolean(loadedCorpusPage?.error)
+    || corpusQuery.isError
   const canRemoveAll = canShowCorpusResults || !query
   const noRemovableExamples = !query && savedPage != null && savedPage.total <= savedPage.approvedTotal
 
@@ -96,66 +94,11 @@ export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses,
   const title = canShowCorpusResults || savedCount === null ? sourceTitle : `${sourceTitle} (${savedCount})`
   const statusMessage = saving ? 'Saglabā piemērus…' : refreshing ? 'Atjaunina piemērus…' : ''
 
-  // Both views start at page one and reload independently of which view is open.
-  useEffect(() => {
-    if (corpusId === null || !query) return
-
-    const controller = new AbortController()
-
-    async function loadCorpusPage(corpus: string) {
-      try {
-        const result = await examplesApi.searchCorpus(reviewId, query, corpus, corpusRequest.page, includeWordForms, controller.signal)
-        if (!controller.signal.aborted) setLoadedCorpusPage({ request: corpusRequest, examplesVersion, result })
-      } catch (cause) {
-        const error = errorMessage(cause, 'Neizdevās ielādēt korpusa piemērus.')
-        if (!controller.signal.aborted) {
-          setLoadedCorpusPage((previous) => ({
-            request: corpusRequest,
-            examplesVersion,
-            result: previous?.result ?? null,
-            error,
-          }))
-        }
-      }
-    }
-
-    void loadCorpusPage(corpusId)
-    return () => controller.abort()
-  }, [reviewId, query, corpusId, includeWordForms, corpusRequest, examplesVersion])
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadSavedPage() {
-      try {
-        const result = await examplesApi.getExamplesPage(reviewId, savedRequest.page, PAGE_SIZE, {
-          corpus: corpusId ?? undefined,
-          source: corpusId === null ? 'EXTERNAL' : undefined,
-          query,
-        }, controller.signal)
-        if (!controller.signal.aborted) setLoadedSavedPage({ request: savedRequest, examplesVersion, result })
-      } catch (cause) {
-        const error = errorMessage(cause, 'Neizdevās ielādēt atzīmētos piemērus.')
-        if (!controller.signal.aborted) {
-          setLoadedSavedPage((previous) => ({
-            request: savedRequest,
-            examplesVersion,
-            result: previous?.result ?? null,
-            error,
-          }))
-        }
-      }
-    }
-
-    void loadSavedPage()
-    return () => controller.abort()
-  }, [reviewId, query, corpusId, savedRequest, examplesVersion])
-
   function requestPage(page: number) {
     if (showingSavedExamples) {
-      setSavedRequest({ page })
+      setSavedPageNumber(page)
     } else {
-      setCorpusRequest({ page })
+      setCorpusPageNumber(page)
     }
   }
 
@@ -172,13 +115,13 @@ export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses,
     exampleListRef.current?.scrollTo({ top: 0 })
   }
 
-  // Runs a change to the review's examples, then lets every section reload them.
+  // Runs a change to the review's examples, then every section reloads them.
   async function runAction(action: () => Promise<unknown>) {
     setSaving(true)
     setActionError('')
     try {
       await action()
-      onExamplesChanged()
+      await refreshReview()
     } catch (cause) {
       setActionError(errorMessage(cause, 'Darbību neizdevās saglabāt.'))
     } finally {
@@ -206,7 +149,7 @@ export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses,
     if (!editingExample) return
 
     await examplesApi.updateExample(reviewId, editingExample.id, senseId, approved)
-    onExamplesChanged()
+    await refreshReview()
     setEditingExample(null)
   }
 
@@ -253,7 +196,7 @@ export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses,
           className="btn btn-sm btn-outline-secondary"
           type="button"
           disabled={saving}
-          onClick={() => requestPage(pageRequest.page)}
+          onClick={() => void currentQuery.refetch()}
         >Atkārtot</button>
       </p>}
       <div
@@ -357,9 +300,7 @@ export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses,
     </Dialog>
     {editingExample && <ExampleEditDialog
       example={editingExample}
-      senses={senses}
-      sensesLoading={sensesLoading}
-      sensesError={sensesError}
+      reviewId={reviewId}
       onSave={handleSaveExampleSense}
       onClose={() => setEditingExample(null)}
     />}

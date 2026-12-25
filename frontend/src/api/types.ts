@@ -90,9 +90,10 @@ export type ReviewHistoryItem = {
   } | null
 }
 
-export type ReviewHistoryPage = {
-  items: ReviewHistoryItem[]
-  nextBefore: number | null
+// One page of a "show more" list: its items and whether another page follows
+export type SlicePage<T> = {
+  items: T[]
+  hasNext: boolean
 }
 
 export type ReviewSource = {

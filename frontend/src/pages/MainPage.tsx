@@ -1,11 +1,11 @@
-import { useCallback, useEffect, useState } from 'react'
+import { useCallback, useState } from 'react'
+import { keepPreviousData, useQuery } from '@tanstack/react-query'
 import { Navigate, Outlet, useLocation, useRouteLoaderData, useNavigation } from 'react-router'
-import * as reviewsApi from '../api/reviews'
-import type { ReviewPageContext } from './ReviewPage'
 import { ReviewLoading } from '../components/review/ReviewLoading'
 import { SuggestionList } from '../components/review/SuggestionList'
 import { AppHeader } from '../components/layout/AppHeader'
 import type { ReviewType, Review, ReviewPageResponse, ReviewSort, ReviewStatus } from '../api/types'
+import { queries } from '../api/queries'
 import { reviewPath } from '../review/links'
 import { errorMessage } from '../api/request'
 
@@ -20,12 +20,6 @@ type QueueFilters = {
   page: number
 }
 
-type QueueResult = {
-  data: ReviewPageResponse
-  filters: QueueFilters | null
-  error: string
-}
-
 const EMPTY_QUEUE: ReviewPageResponse = { items: [], page: 0, totalPages: 0, totalItems: 0 }
 const DEFAULT_FILTERS: QueueFilters = {
   status: 'NEW', typeFilter: null, assignee: null, sort: 'LEMMA_GROUP_SIZE', query: '', page: 0,
@@ -37,67 +31,30 @@ export function MainPage() {
   const navigation = useNavigation()
 
   const [queueFilters, setQueueFilters] = useState<QueueFilters>(DEFAULT_FILTERS)
-  const [queue, setQueue] = useState<QueueResult>({ data: EMPTY_QUEUE, filters: null, error: '' })
-  const [queueVersion, setQueueVersion] = useState(0)
-  const [assignees, setAssignees] = useState<string[]>([])
-  const [assigneesError, setAssigneesError] = useState('')
-
   const { status, typeFilter, assignee, sort, query, page } = queueFilters
 
-  // Each response keeps the filter state that started its request.
-  const loading = queue.filters !== queueFilters
-  const { items, totalPages, totalItems } = queue.data
+  const queue = useQuery({
+    ...queries.queue({ ...queueFilters, size: PAGE_SIZE }),
+    // Keep showing the previous list while the next filters load
+    placeholderData: keepPreviousData,
+  })
+  const assigneesQuery = useQuery(queries.assignees)
 
-  useEffect(() => {
-    const controller = new AbortController()
-    async function loadQueue() {
-      try {
-        const result = await reviewsApi.listReviews({ ...queueFilters, size: PAGE_SIZE }, controller.signal)
-        if (controller.signal.aborted) return
+  const loading = queue.isLoading || queue.isPlaceholderData
+  const { items, totalPages, totalItems } = queue.data ?? EMPTY_QUEUE
+  const queueError = queue.error ? errorMessage(queue.error, 'Neizdevās ielādēt ieteikumus.') : ''
+  const assignees = assigneesQuery.data ?? []
+  const assigneesError = assigneesQuery.error ? errorMessage(assigneesQuery.error, 'Neizdevās ielādēt valodniekus.') : ''
 
-        // Queue updates can leave the current page beyond the last page.
-        if (result.totalPages > 0 && queueFilters.page >= result.totalPages) {
-          setQueueFilters({ ...queueFilters, page: result.totalPages - 1 })
-          return
-        }
-
-        setQueue({ data: result, filters: queueFilters, error: '' })
-      } catch (cause) {
-        if (!controller.signal.aborted) {
-          setQueue({
-            data: EMPTY_QUEUE,
-            filters: queueFilters,
-            error: errorMessage(cause, 'Neizdevās ielādēt ieteikumus.'),
-          })
-        }
-      }
-    }
-
-    void loadQueue()
-    return () => controller.abort()
-  }, [queueFilters, queueVersion])
-
-  useEffect(() => {
-    const controller = new AbortController()
-
-    async function loadAssignees() {
-      try {
-        const users = await reviewsApi.listAssignees(controller.signal)
-        if (controller.signal.aborted) return
-
-        setAssignees(users)
-        setAssigneesError('')
-        setQueueFilters((current) => current.assignee !== null && !users.includes(current.assignee)
-          ? { ...current, assignee: null, page: 0 }
-          : current)
-      } catch (cause) {
-        if (!controller.signal.aborted) setAssigneesError(errorMessage(cause, 'Neizdevās ielādēt valodniekus.'))
-      }
-    }
-
-    void loadAssignees()
-    return () => controller.abort()
-  }, [queueVersion])
+  // The loaded data can make the filters outdated; they are corrected while rendering, before the next request.
+  // Queue updates can leave the current page beyond the last page.
+  if (!queue.isPlaceholderData && totalPages > 0 && page >= totalPages) {
+    setQueueFilters({ ...queueFilters, page: totalPages - 1 })
+  }
+  // A selected assignee who no longer has reviews is dropped from the filter.
+  if (assignee !== null && assigneesQuery.data && !assigneesQuery.data.includes(assignee)) {
+    setQueueFilters({ ...queueFilters, assignee: null, page: 0 })
+  }
 
   function handleStatusFilterChange(status: ReviewStatus | null) {
     setQueueFilters((current) => {
@@ -129,23 +86,16 @@ export function MainPage() {
     setQueueFilters(DEFAULT_FILTERS)
   }
 
-  function reloadQueue() {
-    setQueueVersion((version) => version + 1)
-  }
-
   function renderReviewContent() {
     if (navigation.state === 'loading') {
       return <ReviewLoading />
     }
 
     if (location.pathname !== '/') {
-      const context: ReviewPageContext = {
-        onQueueOutdated: reloadQueue,
-      }
-      return <Outlet context={context} />
+      return <Outlet />
     }
 
-    if (loading || queue.error) {
+    if (loading || queueError) {
       return null
     }
 
@@ -160,9 +110,9 @@ export function MainPage() {
 
   return (
     <main className="app-shell">
-      <AppHeader queueVersion={queueVersion} query={query} onSearch={handleSearch} onHome={resetQueue} />
+      <AppHeader query={query} onSearch={handleSearch} onHome={resetQueue} />
 
-      {queue.error && <p className="error" role="alert">{queue.error}</p>}
+      {queueError && <p className="error" role="alert">{queueError}</p>}
 
       <div className="layout">
         <SuggestionList

@@ -1,5 +1,5 @@
-import { useEffect, useId, useState, type FormEvent } from 'react'
-import * as tezaursApi from '../../api/tezaurs'
+import { useId, useState, type FormEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import type { Review, TezaursEntryCandidate, SaveMeaningDecision, SaveReviewType } from '../../api/types'
 import { can } from '../../review/permissions'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
@@ -7,12 +7,13 @@ import { SearchField } from '../shared/SearchField'
 import { TezaursEntryLink } from './TezaursEntryLink'
 import { TezaursSensePreview } from './TezaursSensePreview'
 import { errorMessage } from '../../api/request'
+import { useRefreshReview } from '../../api/queryClient'
+import { queries } from '../../api/queries'
 import { ReviewSection } from '../review/ReviewSection'
 import * as reviewsApi from '../../api/reviews'
 
 type Props = {
   review: Review
-  onReviewChanged: (review: Review) => void
 }
 
 type Confirmation =
@@ -21,24 +22,25 @@ type Confirmation =
 
 export function TezaursCheckForm({
   review,
-  onReviewChanged,
 }: Props) {
+  const refreshReview = useRefreshReview(review.id)
   const { reviewedTerm, type: reviewType, matchedEntryId } = review
   // Imported "Jau ir" perēkļi have no saved decision; their status alone means the meaning exists.
   const savedMeaningExists = review.status === 'ALREADY_EXISTS' ? true : review.meaningAlreadyExists ?? null
   const editable = can(review, 'DECIDE_DICTIONARY')
-  const [candidates, setCandidates] = useState<TezaursEntryCandidate[]>([])
-  const [loadedEntry, setLoadedEntry] = useState<{ id: number, entry: TezaursEntryCandidate | null, error: string } | null>(null)
-  const matched = loadedEntry?.id === matchedEntryId ? loadedEntry : null
-  const matchedEntry = matched?.entry ?? null
-  const loading = matchedEntryId !== null && matched === null
+  const matched = useQuery(queries.tezaursEntry(matchedEntryId))
+  const matchedEntry = matched.data ?? null
+  const matchedError = matched.error ? errorMessage(matched.error, 'Neizdevās ielādēt Tēzaura šķirkli.') : ''
+  const loading = matched.isLoading
   const [serverError, setServerError] = useState('')
   const [pendingEntry, setPendingEntry] = useState<TezaursEntryCandidate | null>(null)
   const searchId = useId()
-  const [submittedSearch, setSubmittedSearch] = useState<{ term: string } | null>(null)
+  const [submittedTerm, setSubmittedTerm] = useState<string | null>(null)
   const [query, setQuery] = useState(reviewedTerm)
-  const [searching, setSearching] = useState(false)
-  const [searchError, setSearchError] = useState('')
+  const search = useQuery(queries.tezaursSearch(submittedTerm))
+  const candidates = search.data ?? []
+  const searching = search.isLoading
+  const searchError = search.error ? errorMessage(search.error, 'Neizdevās pārbaudīt vārdnīcā.') : ''
   const [saving, setSaving] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
   const pending = editable ? pendingEntry : null
@@ -50,56 +52,14 @@ export function TezaursCheckForm({
   const displayedCandidates = selectedCandidate && !candidateInResults
     ? [selectedCandidate, ...candidates] : candidates
 
-  useEffect(() => {
-    if (matchedEntryId === null) return
-    const entryId = matchedEntryId
-    const controller = new AbortController()
-
-    async function loadMatchedEntry() {
-      try {
-        const entry = await tezaursApi.getEntry(entryId, controller.signal)
-        if (!controller.signal.aborted) setLoadedEntry({ id: entryId, entry, error: '' })
-      } catch (cause) {
-        if (controller.signal.aborted) return
-        setLoadedEntry({ id: entryId, entry: null, error: errorMessage(cause, 'Neizdevās ielādēt Tēzaura šķirkli.') })
-      }
-    }
-
-    void loadMatchedEntry()
-    return () => controller.abort()
-  }, [matchedEntryId])
-
-  useEffect(() => {
-    if (!submittedSearch) return
-
-    const controller = new AbortController()
-
-    async function searchEntries(term: string) {
-      try {
-        const loaded = await tezaursApi.searchEntries(term, controller.signal)
-        if (!controller.signal.aborted) setCandidates(loaded)
-      } catch (cause) {
-        if (!controller.signal.aborted) {
-          setSearchError(errorMessage(cause, 'Neizdevās pārbaudīt vārdnīcā.'))
-        }
-      } finally {
-        if (!controller.signal.aborted) setSearching(false)
-      }
-    }
-
-    void searchEntries(submittedSearch.term)
-    return () => controller.abort()
-  }, [submittedSearch])
-
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const term = query.trim()
     if (!term) return
 
-    setCandidates([])
-    setSearchError('')
-    setSearching(true)
-    setSubmittedSearch({ term })
+    // Searching the same word again loads it again (for example, after an error)
+    if (term === submittedTerm) void search.refetch()
+    setSubmittedTerm(term)
   }
 
   function cancelConfirmation() {
@@ -127,11 +87,13 @@ export function TezaursCheckForm({
   }
 
   async function saveSelection(selection: SaveReviewType) {
-    onReviewChanged(await reviewsApi.changeReviewType(review.id, selection))
+    await reviewsApi.changeReviewType(review.id, selection)
+    await refreshReview()
   }
 
   async function saveMeaningDecision(decision: SaveMeaningDecision) {
-    onReviewChanged(await reviewsApi.recordTezaursMeaningCheck(review.id, decision))
+    await reviewsApi.recordTezaursMeaningCheck(review.id, decision)
+    await refreshReview()
   }
 
   function selectMeaningMatch(meaningExists: boolean) {
@@ -198,7 +160,7 @@ export function TezaursCheckForm({
 
       {serverError && !confirmation && <p className="error" role="alert">{serverError}</p>}
       {loading && <p className="muted" role="status">Ielādē izvēlēto šķirkli…</p>}
-      {matched?.error && <p className="error" role="alert">{matched.error}</p>}
+      {matchedError && <p className="error" role="alert">{matchedError}</p>}
 
       <fieldset className="review-controls">
         <h4 className="review-subheading">2.1. Šķirkļa izvēle</h4>
@@ -215,16 +177,13 @@ export function TezaursCheckForm({
             searching={searching}
             onChange={(value) => {
               setQuery(value)
-              setSubmittedSearch(null)
-              setCandidates([])
-              setSearchError('')
-              setSearching(false)
+              setSubmittedTerm(null)
             }}
           />
         </form>
         {searching && <p className="muted" role="status">Meklē šķirkļus…</p>}
         {searchError && <p className="error" role="alert">{searchError}</p>}
-        {submittedSearch && !searching && !searchError && candidates.length === 0 && (
+        {submittedTerm !== null && !searching && !searchError && candidates.length === 0 && (
           <p className="muted">Atbilstoši šķirkļi netika atrasti.</p>
         )}
         {displayedCandidates.length > 0 && <ul className="review-result-list">

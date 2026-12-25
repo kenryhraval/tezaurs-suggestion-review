@@ -1,16 +1,18 @@
 import { useState } from 'react'
-import type { Sense } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
 import { SenseFields } from './SenseFields'
+import { useQuery } from '@tanstack/react-query'
+import { queries } from '../../api/queries'
 import { errorMessage } from '../../api/request'
 
 type Props = {
-  senses: Sense[]
+  reviewId: string
   onSave: (gloss: string, parentSenseId: string | null) => Promise<void>
   onClose: () => void
 }
 
-export function CreateSenseDialog({ senses, onSave, onClose }: Props) {
+export function CreateSenseDialog({ reviewId, onSave, onClose }: Props) {
+  const { data: senses = [] } = useQuery(queries.senses(reviewId))
   const [gloss, setGloss] = useState('')
   const [parentSenseId, setParentSenseId] = useState('')
   const [saving, setSaving] = useState(false)

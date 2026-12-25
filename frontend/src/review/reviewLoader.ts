@@ -1,6 +1,8 @@
 import { replace, type LoaderFunctionArgs } from 'react-router'
 import * as reviewsApi from '../api/reviews'
 import { reviewPath, parseReviewPublicId } from './links'
+import { queryClient } from '../api/queryClient'
+import { queries } from '../api/queries'
 
 export async function loadReview({ request, params }: LoaderFunctionArgs) {
   const publicId = parseReviewPublicId(params.publicId)
@@ -14,7 +16,10 @@ export async function loadReview({ request, params }: LoaderFunctionArgs) {
     return replace(canonicalPath)
   }
 
-  return reviewsApi.getReviewByPublicId(publicId, request.signal)
+  // Opening a perēklis always shows it fresh; the page then reads and updates it in the cache
+  const review = await reviewsApi.getReviewByPublicId(publicId, request.signal)
+  queryClient.setQueryData(queries.review(review).queryKey, review)
+  return review
 }
 
 export function rejectUnknownReviewPath() {

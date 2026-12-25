@@ -3,17 +3,18 @@ import type {
   CompletionStatus,
   DuplicateReviewCandidate,
   Review,
-  ReviewHistoryPage,
+  ReviewHistoryItem,
   ReviewPageResponse,
   ReviewSort,
   ReviewStatus,
   ReviewType,
   SaveMeaningDecision,
   SaveReviewType,
+  SlicePage,
   UsageDecision,
 } from './types'
 
-type ReviewQueueRequest = {
+export type ReviewQueueRequest = {
   status: ReviewStatus | null
   typeFilter: ReviewType | null
   assignee: string | null
@@ -65,10 +66,9 @@ export async function getReviewByPublicId(publicId: string, signal?: AbortSignal
 }
 
 export async function getReviewHistory(
-  reviewId: string, before: number | null, signal?: AbortSignal,
-): Promise<ReviewHistoryPage> {
-  const page = before === null ? '' : `?before=${before}`
-  const response = await request(`/api/reviews/${reviewId}/history${page}`, { signal })
+  reviewId: string, page: number, signal?: AbortSignal,
+): Promise<SlicePage<ReviewHistoryItem>> {
+  const response = await request(`/api/reviews/${reviewId}/history?page=${page}`, { signal })
   return response.json()
 }
 
@@ -77,7 +77,7 @@ export async function getDuplicateReviewCandidates(
   excludedReviewId: string,
   page: number,
   signal?: AbortSignal,
-): Promise<DuplicateReviewCandidate[]> {
+): Promise<SlicePage<DuplicateReviewCandidate>> {
   const parameters = new URLSearchParams({ query, excludedReviewId, page: String(page) })
   const response = await request(`/api/reviews/duplicate-candidates?${parameters}`, { signal })
   return response.json()

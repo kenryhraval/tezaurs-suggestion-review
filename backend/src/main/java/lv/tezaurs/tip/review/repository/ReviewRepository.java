@@ -9,6 +9,7 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import org.springframework.data.domain.Page;
 import org.springframework.data.domain.Pageable;
+import org.springframework.data.domain.Slice;
 import org.springframework.data.jpa.repository.JpaRepository;
 import org.springframework.data.jpa.repository.Lock;
 import org.springframework.data.jpa.repository.Query;
@@ -34,7 +35,7 @@ public interface ReviewRepository extends JpaRepository<Review, UUID> {
                 ELSE 2
             END, review.reviewedTerm, review.id
             """)
-    List<Review> findDuplicateCandidates(
+    Slice<Review> findDuplicateCandidates(
             @Param("excludedReviewId") UUID excludedReviewId,
             @Param("excludedStatuses") List<ReviewStatus> excludedStatuses,
             @Param("query") String query, Pageable pageable);

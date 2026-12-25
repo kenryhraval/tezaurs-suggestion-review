@@ -10,14 +10,14 @@ import { EditButton } from '../shared/EditButton'
 import { can } from '../../review/permissions'
 import { errorMessage } from '../../api/request'
 import * as reviewsApi from '../../api/reviews'
+import { useRefreshReview } from '../../api/queryClient'
 
 type Props = {
   review: Review
-  historyVersion: number
-  onReviewChanged: (review: Review) => void
 }
 
-export function ReviewSummary({ review, historyVersion, onReviewChanged }: Props) {
+export function ReviewSummary({ review }: Props) {
+  const refreshReview = useRefreshReview(review.id)
   const [changingAssignment, setChangingAssignment] = useState(false)
   const [assignmentError, setAssignmentError] = useState('')
   const [changingLock, setChangingLock] = useState(false)
@@ -38,7 +38,8 @@ export function ReviewSummary({ review, historyVersion, onReviewChanged }: Props
     setAssignmentError('')
     setChangingAssignment(true)
     try {
-      onReviewChanged(await change(review.id))
+      await change(review.id)
+      await refreshReview()
     } catch (cause) {
       setAssignmentError(errorMessage(cause, 'Neizdevās mainīt apstrādi.'))
     } finally {
@@ -52,7 +53,8 @@ export function ReviewSummary({ review, historyVersion, onReviewChanged }: Props
     setLockError('')
     setChangingLock(true)
     try {
-      onReviewChanged(await reviewsApi.changeReviewLock(review.id, lockConfirmation))
+      await reviewsApi.changeReviewLock(review.id, lockConfirmation)
+      await refreshReview()
       setLockConfirmation(null)
     } catch (cause) {
       setLockError(errorMessage(cause, 'Neizdevās mainīt piekļuvi perēklim.'))
@@ -73,7 +75,8 @@ export function ReviewSummary({ review, historyVersion, onReviewChanged }: Props
     setSavingTitle(true)
     setTitleError('')
     try {
-      onReviewChanged(await reviewsApi.updateReviewTitle(review.id, correctedTitle))
+      await reviewsApi.updateReviewTitle(review.id, correctedTitle)
+      await refreshReview()
       setEditingTitle(false)
     } catch (cause) {
       setTitleError(errorMessage(cause, 'Neizdevās labot nosaukumu.'))
@@ -147,7 +150,7 @@ export function ReviewSummary({ review, historyVersion, onReviewChanged }: Props
       )}
       {review.type !== 'UNKNOWN' && <div className="review-summary-type">{reviewTypeLabels[review.type]}</div>}
       {assignmentError && <p className="error" role="alert">{assignmentError}</p>}
-      <ReviewHistory review={review} version={historyVersion} />
+      <ReviewHistory review={review} />
       {lockConfirmation !== null && (
         <ConfirmationDialog
           title={lockConfirmation ? 'Aizslēgt perēkli' : 'Atslēgt perēkli'}

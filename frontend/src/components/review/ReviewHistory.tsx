@@ -1,9 +1,13 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
-import * as reviewsApi from '../../api/reviews'
-import type { Review, ReviewHistoryItem, ReviewHistoryPage } from '../../api/types'
+import type { Review, ReviewHistoryItem } from '../../api/types'
 import { errorMessage } from '../../api/request'
+import { queries } from '../../api/queries'
+
+// Entries per page, as the server returns them
+const PAGE_SIZE = 5
 
 const historyDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short', timeStyle: 'short' })
 const submissionDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short' })
@@ -95,55 +99,27 @@ function describeChanges(item: ReviewHistoryItem) {
   return historyActions.format(changes)
 }
 
-function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
-  const [history, setHistory] = useState<ReviewHistoryPage>({ items: [], nextBefore: null })
-  const [pageRequest, setPageRequest] = useState<{ before: number | null } | null>({ before: null })
-  const [error, setError] = useState('')
+export function ReviewHistory({ review }: { review: Review }) {
+  const history = useInfiniteQuery(queries.history(review.id))
+  // Only the latest entry is shown at first; "Rādīt vēl" shows older ones, loading pages as needed
+  const [visibleCount, setVisibleCount] = useState(1)
+  const loadedItems = history.data?.pages.flatMap((page) => page.items) ?? []
+  const items = loadedItems.slice(0, visibleCount)
+  const error = history.error ? errorMessage(history.error, 'Neizdevās ielādēt vēsturi.') : ''
+  const loading = history.isLoading || history.isFetchingNextPage
+  const hasMore = visibleCount < loadedItems.length || history.hasNextPage
 
-  useEffect(() => {
-    if (!pageRequest) return
-    const controller = new AbortController()
-
-    const before = pageRequest.before
-
-    async function loadHistory() {
-      try {
-        const page = await reviewsApi.getReviewHistory(reviewId, before, controller.signal)
-        if (controller.signal.aborted) return
-        setHistory((previous) => ({
-          items: [...previous.items, ...page.items],
-          nextBefore: page.nextBefore,
-        }))
-      } catch (cause) {
-        if (!controller.signal.aborted) setError(errorMessage(cause, 'Neizdevās ielādēt vēsturi.'))
-      } finally {
-        if (!controller.signal.aborted) setPageRequest(null)
-      }
-    }
-
-    void loadHistory()
-    return () => controller.abort()
-  }, [reviewId, pageRequest])
-
-  function loadMore() {
-    setError('')
-    setPageRequest({ before: history.nextBefore })
+  function showMore() {
+    if (visibleCount + PAGE_SIZE > loadedItems.length && history.hasNextPage) void history.fetchNextPage()
+    setVisibleCount((count) => count + PAGE_SIZE)
   }
 
-  function showLatest() {
-    const latest = history.items[0]
-    if (!latest) return
-
-    setError('')
-    setHistory({ items: [latest], nextBefore: latest.id })
-  }
-
-  if (!pageRequest && !error && history.items.length === 0) return null
+  if (!loading && !error && items.length === 0) return null
 
   return <section className="review-history" aria-label="Apstrādes vēsture">
-    {history.items.length > 0 && (
+    {items.length > 0 && (
       <ol className="review-history-list">
-        {history.items.map((item) => (
+        {items.map((item) => (
           <li key={item.id}>
             <time dateTime={item.changedAt}>{historyDate.format(new Date(item.changedAt))}</time>
             {' '}{item.changedBy} {describeChanges(item)}.
@@ -151,22 +127,18 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
         ))}
       </ol>
     )}
-    {pageRequest && <p className="muted" role="status">Ielādē vēsturi…</p>}
+    {loading && <p className="muted" role="status">Ielādē vēsturi…</p>}
     {error && <p className="error" role="alert">{error}</p>}
-    {!pageRequest && history.nextBefore !== null && (
-      <button className="text-action disclosure-toggle" data-direction="down" type="button" onClick={loadMore}>
+    {!loading && hasMore && (
+      <button className="text-action disclosure-toggle" data-direction="down" type="button" onClick={showMore}>
         Rādīt vēl <Icon src={chevronDown} />
       </button>
     )}
-    {!pageRequest && history.items.length > 1 && (
-      <button className="text-action disclosure-toggle" data-direction="up" type="button" onClick={showLatest}>
+    {!loading && visibleCount > 1 && (
+      <button className="text-action disclosure-toggle" data-direction="up" type="button"
+        onClick={() => setVisibleCount(1)}>
         Rādīt mazāk <Icon src={chevronDown} />
       </button>
     )}
   </section>
-}
-
-// Reloads the entries whenever the version changes
-export function ReviewHistory({ review, version }: { review: Review, version: number }) {
-  return <ReviewHistoryEntries key={`${review.id}-${version}`} reviewId={review.id} />
 }

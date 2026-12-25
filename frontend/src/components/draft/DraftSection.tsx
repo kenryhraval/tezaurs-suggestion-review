@@ -1,5 +1,7 @@
 import { useState } from 'react'
-import type { Review, Sense } from '../../api/types'
+import type { Review } from '../../api/types'
+import { useQuery } from '@tanstack/react-query'
+import { queries } from '../../api/queries'
 import { can } from '../../review/permissions'
 import { ReviewCompletion } from '../review/ReviewCompletion'
 import { EntryForm } from './EntryForm'
@@ -9,25 +11,14 @@ import { ReviewSection } from '../review/ReviewSection'
 
 type Props = {
   review: Review
-  senses: Sense[]
-  sensesLoading: boolean
-  examplesVersion: number
-  onSensesChanged: (senses: Sense[]) => void
-  onExamplesChanged: () => void
-  onSenseMovedToNewReview: () => void
-  onReviewChanged: (review: Review) => void
 }
 
 // Step 4 of a review: cluster examples, prepare senses, then the entry draft and completion.
-export function DraftSection({ review, senses, sensesLoading, examplesVersion, onSensesChanged,
-  onExamplesChanged, onSenseMovedToNewReview, onReviewChanged }: Props) {
+export function DraftSection({ review }: Props) {
+  // Clustering changes the senses; it waits until they are loaded
+  const { isLoading: sensesLoading } = useQuery(queries.senses(review.id))
   const editable = can(review, 'EDIT_DRAFT')
   const [clustering, setClustering] = useState(false)
-
-  function handleClustered(updatedSenses: Sense[]) {
-    onSensesChanged(updatedSenses)
-    onExamplesChanged()
-  }
 
   return <ReviewSection className="draft-section" title="4. Nozīmes un melnraksts">
     <h4 className="review-subheading">4.1. Piemēru klāsterēšana</h4>
@@ -36,21 +27,14 @@ export function DraftSection({ review, senses, sensesLoading, examplesVersion, o
       reviewId={review.id}
       disabled={!editable || sensesLoading}
       onRunningChange={setClustering}
-      onClustered={handleClustered}
     />
 
     <h4 className="review-subheading">4.2. Nozīmju sagatavošana</h4>
     <p className="review-subtitle">Apstipriniet nozīmes, ko iekļaut melnrakstā.</p>
     <SenseList
       review={review}
-      senses={senses}
-      sensesLoading={sensesLoading}
-      examplesVersion={examplesVersion}
       editable={editable}
       busy={clustering}
-      onSensesChanged={onSensesChanged}
-      onExamplesChanged={onExamplesChanged}
-      onSenseMovedToNewReview={onSenseMovedToNewReview}
     />
 
     {review.type === 'ENTRY' && <>
@@ -61,7 +45,6 @@ export function DraftSection({ review, senses, sensesLoading, examplesVersion, o
     <ReviewCompletion
       review={review}
       sectionNumber={review.type === 'ENTRY' ? '4.4.' : '4.3.'}
-      onReviewChanged={onReviewChanged}
     />
   </ReviewSection>
 }

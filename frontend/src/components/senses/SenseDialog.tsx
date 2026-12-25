@@ -1,7 +1,8 @@
-import { useEffect, useId, useState, type KeyboardEvent } from 'react'
-import * as modelsApi from '../../api/models'
+import { useId, useState, type KeyboardEvent } from 'react'
+import { useQuery } from '@tanstack/react-query'
 import * as senseModelsApi from '../../api/senseModels'
-import type { Example, ModelOptionResponse, Sense } from '../../api/types'
+import * as sensesApi from '../../api/senses'
+import type { Sense } from '../../api/types'
 import { Dialog } from '../shared/Dialog'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ModelSelector } from '../shared/ModelSelector'
@@ -9,30 +10,22 @@ import { TezaursGloss } from '../tezaurs/TezaursGloss'
 import { SenseFields } from './SenseFields'
 import { SenseExamples } from './SenseExamples'
 import { errorMessage } from '../../api/request'
-
-type DefinitionCatalog = {
-  models: ModelOptionResponse[]
-  error?: string
-}
+import { useRefreshReview } from '../../api/queryClient'
+import { queries } from '../../api/queries'
 
 type Props = {
   reviewId: string
   sense: Sense
-  examplesVersion: number
-  exampleCount: number | null
-  senses: Sense[]
-  loading: boolean
+  // The sense list is busy (loading, moving, clustering); the dialog waits meanwhile
+  busy: boolean
   editable: boolean
-  onSave: (gloss: string, approved: boolean, parentSenseId: string | null) => Promise<void>
-  onDelete: () => Promise<void>
-  onMerge: (targetSenseId: string) => Promise<void>
-  onUpdateExample: (exampleId: string, senseId: string | null, approved: boolean) => Promise<void>
-  onDefinitionGenerated: (sense: Sense) => void
   onClose: () => void
 }
 
-export function SenseDialog({ reviewId, sense, examplesVersion, exampleCount, senses, loading,
-  editable: reviewEditable, onSave, onDelete, onMerge, onUpdateExample, onDefinitionGenerated, onClose }: Props) {
+export function SenseDialog({ reviewId, sense, busy: listBusy,
+  editable: reviewEditable, onClose }: Props) {
+  const refreshReview = useRefreshReview(reviewId)
+  const { data: senses = [] } = useQuery(queries.senses(reviewId))
   const [selectedTab, setTab] = useState<'sense' | 'examples'>('sense')
   const tabsId = useId()
   const [gloss, setGloss] = useState(sense.gloss)
@@ -42,43 +35,26 @@ export function SenseDialog({ reviewId, sense, examplesVersion, exampleCount, se
   const [error, setError] = useState('')
   const [confirmingDeletion, setConfirmingDeletion] = useState(false)
   const [confirmingDefinition, setConfirmingDefinition] = useState(false)
-  const [definitionCatalog, setDefinitionCatalog] = useState<DefinitionCatalog | null>(null)
+  const modelsQuery = useQuery({ ...queries.definitionModels, enabled: reviewEditable })
+  const definitionModelsError = modelsQuery.error ? errorMessage(modelsQuery.error, 'Neizdevās ielādēt modeļus.') : ''
   const [definitionModelId, setDefinitionModelId] = useState('')
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null)
   const existing = sense.existingSenseId !== null
   const hasClusteringResult = Boolean(sense.modelReason || sense.modelSenseType || sense.modelConfidence !== null)
   const showSenseTab = !existing || reviewEditable || Boolean(generatedDefinition) || hasClusteringResult
   const tab = showSenseTab ? selectedTab : 'examples'
-  const definitionModels = definitionCatalog?.models
+  const definitionModels = modelsQuery.data
   const selectedModel = definitionModels?.find((model) => model.id === definitionModelId)
     ?? definitionModels?.[0]
-  const busy = saving || loading
+  const busy = saving || listBusy
+  const { data: exampleCounts } = useQuery(queries.exampleCountsBySense(reviewId))
+  const exampleCount = exampleCounts ? exampleCounts.bySense[sense.id] ?? 0 : null
   const mergeTargets = senses.filter((item) => item.id !== sense.id)
   const hasSubsenses = senses.some((item) => item.parentSenseId === sense.id)
   const mergeTarget = hasSubsenses ? undefined : mergeTargets.find((item) => item.id === mergeTargetId)
   const parentOptions = senses.filter((item) => item.id !== sense.id
     && item.parentSenseId === null)
   const title = existing ? <TezaursGloss gloss={sense.gloss} /> : sense.gloss
-
-  useEffect(() => {
-    if (!reviewEditable) return
-
-    const controller = new AbortController()
-
-    async function loadModels() {
-      try {
-        const models = await modelsApi.getDefinitionModels(controller.signal)
-        if (!controller.signal.aborted) setDefinitionCatalog({ models })
-      } catch (cause) {
-        if (!controller.signal.aborted) {
-          setDefinitionCatalog({ models: [], error: errorMessage(cause, 'Neizdevās ielādēt modeļus.') })
-        }
-      }
-    }
-
-    void loadModels()
-    return () => controller.abort()
-  }, [reviewEditable])
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (!showSenseTab) return
@@ -113,17 +89,20 @@ export function SenseDialog({ reviewId, sense, examplesVersion, exampleCount, se
       setError('Norādiet skaidrojumu.')
       return
     }
-    await onSave(gloss.trim(), sense.approved, parentSenseId || null)
+    await sensesApi.saveSense(reviewId, {
+      id: sense.id,
+      gloss: gloss.trim(),
+      approved: sense.approved,
+      parentSenseId: parentSenseId || null,
+    })
+    await refreshReview()
     onClose()
-  }
-
-  function handleApprovalChange(example: Example, approved: boolean) {
-    return runAction(() => onUpdateExample(example.id, example.senseId, approved))
   }
 
   function handleDelete() {
     return runAction(async () => {
-      await onDelete()
+      await sensesApi.deleteSense(reviewId, sense.id)
+      await refreshReview()
       onClose()
     })
   }
@@ -131,7 +110,8 @@ export function SenseDialog({ reviewId, sense, examplesVersion, exampleCount, se
   function handleMerge() {
     if (!mergeTarget) return
     return runAction(async () => {
-      await onMerge(mergeTarget.id)
+      await sensesApi.mergeSenses(reviewId, sense.id, mergeTarget.id)
+      await refreshReview()
       onClose()
     })
   }
@@ -140,8 +120,8 @@ export function SenseDialog({ reviewId, sense, examplesVersion, exampleCount, se
     if (!selectedModel) return
 
     return runAction(async () => {
-      const updated = await senseModelsApi.generateSenseDefinition(reviewId, sense.id, selectedModel.id)
-      onDefinitionGenerated(updated)
+      await senseModelsApi.generateSenseDefinition(reviewId, sense.id, selectedModel.id)
+      await refreshReview()
       setConfirmingDefinition(false)
     })
   }
@@ -222,7 +202,7 @@ export function SenseDialog({ reviewId, sense, examplesVersion, exampleCount, se
             disabled={busy || !selectedModel}
             onChange={setDefinitionModelId}
           />
-          {definitionCatalog?.error && <span className="error" role="alert">{definitionCatalog.error}</span>}
+          {definitionModelsError && <span className="error" role="alert">{definitionModelsError}</span>}
           <div className="model-buttons">
             <button
               className="text-action"
@@ -285,14 +265,10 @@ export function SenseDialog({ reviewId, sense, examplesVersion, exampleCount, se
     >
       <SenseExamples
         reviewId={reviewId}
-        examplesVersion={examplesVersion}
         senseId={sense.id}
-        senses={senses}
         active={tab === 'examples'}
         busy={busy}
         editable={reviewEditable}
-        onApprovalChange={handleApprovalChange}
-        onUpdateExample={onUpdateExample}
       />
     </div>
     {error && !confirmingDeletion && !confirmingDefinition && !mergeTarget && <p className="error" role="alert">{error}</p>}

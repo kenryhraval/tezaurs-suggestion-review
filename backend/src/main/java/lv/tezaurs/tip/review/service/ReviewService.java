@@ -27,6 +27,7 @@ import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.review.repository.ReviewSuggestionRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
+import lv.tezaurs.tip.common.web.SliceResponse;
 import lv.tezaurs.tip.entry.service.EntryService;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -44,6 +45,7 @@ import org.springframework.transaction.annotation.Transactional;
 public class ReviewService {
     private static final String PUBLIC_ID_ALPHABET = "abcdefghijklmnopqrstuvwxyz0123456789";
     private static final int PUBLIC_ID_LENGTH = 6;
+    private static final int DUPLICATE_PAGE_SIZE = 10;
 
     private final ReviewRepository reviewRepository;
     private final ReviewHistoryService reviewHistoryService;
@@ -117,18 +119,17 @@ public class ReviewService {
     }
 
     @Transactional(readOnly = true)
-    public List<DuplicateReviewCandidateResponse> findDuplicateCandidates(String query, UUID excludedReviewId, int page) {
+    public SliceResponse<DuplicateReviewCandidateResponse> findDuplicateCandidates(
+            String query, UUID excludedReviewId, int page) {
         if (query == null || query.isBlank()) {
-            return List.of();
+            return SliceResponse.empty();
         }
 
-        return reviewRepository.findDuplicateCandidates(
+        return SliceResponse.from(reviewRepository.findDuplicateCandidates(
                         excludedReviewId, List.of(ReviewStatus.COMPLETED), query.trim(),
-                        PageRequest.of(page, 10))
-                .stream()
+                        PageRequest.of(page, DUPLICATE_PAGE_SIZE))
                 .map(review -> DuplicateReviewCandidateResponse.from(
-                        review, isMergeSource(review.getStatus())))
-                .toList();
+                        review, isMergeSource(review.getStatus()))));
     }
 
     // ---- Status, lock and title ----

@@ -3,7 +3,6 @@ package lv.tezaurs.tip.review.service;
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.tuple;
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
@@ -21,6 +20,7 @@ import lv.tezaurs.tip.review.repository.ReviewHistoryRepository;
 import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
 import org.junit.jupiter.api.Test;
 import org.mockito.ArgumentCaptor;
+import org.springframework.data.domain.PageRequest;
 import org.springframework.data.domain.SliceImpl;
 
 class ReviewHistoryServiceTest {
@@ -104,16 +104,12 @@ class ReviewHistoryServiceTest {
     }
 
     @Test
-    void readsFirstPageOrPageBeforeGivenId() {
+    void readsRequestedPage() {
         when(repository.findByReviewIdOrderByIdDesc(eq(review.getId()), any()))
                 .thenReturn(new SliceImpl<>(List.of()));
-        when(repository.findByReviewIdAndIdLessThanOrderByIdDesc(eq(review.getId()), anyLong(), any()))
-                .thenReturn(new SliceImpl<>(List.of()));
 
-        service.getHistory(review.getId(), null);
-        service.getHistory(review.getId(), 10L);
+        service.getHistory(review.getId(), 2);
 
-        verify(repository).findByReviewIdOrderByIdDesc(eq(review.getId()), any());
-        verify(repository).findByReviewIdAndIdLessThanOrderByIdDesc(eq(review.getId()), eq(10L), any());
+        verify(repository).findByReviewIdOrderByIdDesc(review.getId(), PageRequest.of(2, 5));
     }
 }

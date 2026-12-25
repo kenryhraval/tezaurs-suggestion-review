@@ -10,9 +10,10 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
+import lv.tezaurs.tip.common.web.SliceResponse;
 import lv.tezaurs.tip.review.dto.CompletionRequest;
 import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
-import lv.tezaurs.tip.review.dto.ReviewHistoryPageResponse;
+import lv.tezaurs.tip.review.dto.ReviewHistoryItemResponse;
 import lv.tezaurs.tip.review.dto.ReviewPageResponse;
 import lv.tezaurs.tip.review.dto.ReviewResponse;
 import lv.tezaurs.tip.review.dto.ReviewSort;
@@ -70,8 +71,9 @@ public class ReviewController {
     }
 
     @GetMapping("/{reviewId}/history")
-    ReviewHistoryPageResponse getHistory(@PathVariable UUID reviewId, @RequestParam(required = false) @Min(1) Long before) {
-        return reviewHistoryService.getHistory(reviewId, before);
+    SliceResponse<ReviewHistoryItemResponse> getHistory(
+            @PathVariable UUID reviewId, @RequestParam(defaultValue = "0") @Min(0) int page) {
+        return reviewHistoryService.getHistory(reviewId, page);
     }
 
     @PostMapping("/{reviewId}/mark-ready")
@@ -125,7 +127,7 @@ public class ReviewController {
     }
 
     @GetMapping("/duplicate-candidates")
-    List<DuplicateReviewCandidateResponse> findDuplicateCandidates(
+    SliceResponse<DuplicateReviewCandidateResponse> findDuplicateCandidates(
             @RequestParam String query, @RequestParam(value = "excludedReviewId", required = false) UUID excludedReviewId,
             @RequestParam(defaultValue = "0") @Min(0) int page) {
         return reviewService.findDuplicateCandidates(query, excludedReviewId, page);

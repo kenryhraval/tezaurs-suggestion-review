@@ -4,14 +4,15 @@ import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { can } from '../../review/permissions'
 import { errorMessage } from '../../api/request'
 import * as reviewsApi from '../../api/reviews'
+import { useRefreshReview } from '../../api/queryClient'
 
 type Props = {
   review: Review
   sectionNumber: string
-  onReviewChanged: (review: Review) => void
 }
 
-export function ReviewCompletion({ review, sectionNumber, onReviewChanged }: Props) {
+export function ReviewCompletion({ review, sectionNumber }: Props) {
+  const refreshReview = useRefreshReview(review.id)
   const [statusAwaitingConfirmation, setStatusAwaitingConfirmation] = useState<CompletionStatus | null>(null)
   const [note, setNote] = useState(review.completionNote ?? '')
   const [saving, setSaving] = useState(false)
@@ -35,7 +36,8 @@ export function ReviewCompletion({ review, sectionNumber, onReviewChanged }: Pro
     setSaving(true)
     setError('')
     try {
-      onReviewChanged(await reviewsApi.completeReview(review.id, statusAwaitingConfirmation, note))
+      await reviewsApi.completeReview(review.id, statusAwaitingConfirmation, note)
+      await refreshReview()
       setStatusAwaitingConfirmation(null)
     } catch (cause) {
       setError(errorMessage(cause, 'Neizdevās mainīt stāvokli.'))

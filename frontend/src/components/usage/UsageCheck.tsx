@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import * as examplesApi from '../../api/examples'
-import type { Review, Sense, UsageDecision } from '../../api/types'
+import type { Review, UsageDecision } from '../../api/types'
+import { useRefreshReview } from '../../api/queryClient'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { CorpusSearch } from './CorpusSearch'
 import { EditDialog } from '../shared/EditDialog'
@@ -11,16 +12,10 @@ import * as reviewsApi from '../../api/reviews'
 
 type Props = {
   review: Review
-  senses: Sense[]
-  sensesLoading: boolean
-  sensesError: string
-  examplesVersion: number
-  onExamplesChanged: () => void
-  onReviewChanged: (review: Review) => void
 }
 
-export function UsageCheck({ review, senses, sensesLoading, sensesError, examplesVersion, onExamplesChanged,
-  onReviewChanged }: Props) {
+export function UsageCheck({ review }: Props) {
+  const refreshReview = useRefreshReview(review.id)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   const [addingSource, setAddingSource] = useState(false)
@@ -44,7 +39,7 @@ export function UsageCheck({ review, senses, sensesLoading, sensesError, example
         url: String(data.get('url')),
         reference: null,
       })
-      onExamplesChanged()
+      await refreshReview()
       setAddingSource(false)
     } catch (cause) {
       setError(errorMessage(cause, 'Neizdevās saglabāt avotu.'))
@@ -60,7 +55,8 @@ export function UsageCheck({ review, senses, sensesLoading, sensesError, example
     setSaving(true)
     setError('')
     try {
-      onReviewChanged(await reviewsApi.recordUsageDecision(review.id, decision))
+      await reviewsApi.recordUsageDecision(review.id, decision)
+      await refreshReview()
       setPendingDecision(null)
     } catch (cause) {
       setError(errorMessage(cause, 'Neizdevās saglabāt izvēli.'))
@@ -136,12 +132,7 @@ export function UsageCheck({ review, senses, sensesLoading, sensesError, example
         key={review.reviewedTerm}
         reviewId={review.id}
         initialQuery={review.reviewedTerm}
-        senses={senses}
-        sensesLoading={sensesLoading}
-        sensesError={sensesError}
-        examplesVersion={examplesVersion}
         editable={editable}
-        onExamplesChanged={onExamplesChanged}
       />
       <div className="corpus-footer">
         <button

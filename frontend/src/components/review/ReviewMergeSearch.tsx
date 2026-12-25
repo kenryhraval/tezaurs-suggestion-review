@@ -1,7 +1,7 @@
-import { useEffect, useState, useId, type FormEvent } from 'react'
+import { useState, useId, type FormEvent } from 'react'
+import { useInfiniteQuery } from '@tanstack/react-query'
 import { Link } from 'react-router'
-import * as reviewsApi from '../../api/reviews'
-import type { DuplicateReviewCandidate, Review } from '../../api/types'
+import type { Review } from '../../api/types'
 import linkIcon from '../../assets/icons/link.svg'
 import { reviewPath } from '../../review/links'
 import { reviewStatusLabels } from '../../review/statuses'
@@ -10,8 +10,10 @@ import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
 import { SearchField } from '../shared/SearchField'
 import { errorMessage } from '../../api/request'
+import { queries } from '../../api/queries'
 
-const pageSize = 10
+// Candidates per page, as the server returns them
+const PAGE_SIZE = 10
 
 type Props = {
   review: Review
@@ -22,74 +24,46 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
   const searchId = useId()
   const initialQuery = review.reviewedTerm.slice(0, 255)
   const [query, setQuery] = useState(initialQuery)
-  const [visibleCount, setVisibleCount] = useState(pageSize)
-  const [results, setResults] = useState<{ items: DuplicateReviewCandidate[], nextPage: number | null } | null>(null)
+  const [submittedQuery, setSubmittedQuery] = useState<string | null>(() => initialQuery.trim().length >= 2 ? initialQuery.trim() : null)
+  const candidates = useInfiniteQuery(queries.duplicates(review.id, submittedQuery))
+  const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
-  const [pendingPage, setPendingPage] = useState<number | null>(() => initialQuery.trim().length >= 2 ? 0 : null)
-  const searching = pendingPage !== null
   const [confirming, setConfirming] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
-  const visibleResults = results?.items.slice(0, visibleCount) ?? []
-
-  useEffect(() => {
-    if (pendingPage === null) return
-    const controller = new AbortController()
-
-    const page = pendingPage
-
-    async function loadCandidates() {
-      try {
-        const matches = await reviewsApi.getDuplicateReviewCandidates(query.trim(), review.id, page, controller.signal)
-        if (controller.signal.aborted) return
-        setResults((previous) => ({
-          items: page === 0 ? matches : [...(previous?.items ?? []), ...matches],
-          nextPage: matches.length === pageSize ? page + 1 : null,
-        }))
-        if (page > 0) setVisibleCount((count) => count + pageSize)
-      } catch (cause) {
-        if (!controller.signal.aborted) setError(errorMessage(cause, 'Neizdevās atrast perēkļus.'))
-      } finally {
-        if (!controller.signal.aborted) setPendingPage(null)
-      }
-    }
-
-    void loadCandidates()
-
-    return () => controller.abort()
-  }, [pendingPage, query, review.id])
+  const results = candidates.data?.pages.flatMap((page) => page.items)
+  const visibleResults = results?.slice(0, visibleCount) ?? []
+  // Not while the shown candidates reload in the background after a change
+  const searching = candidates.isLoading || candidates.isFetchingNextPage
+  const loadError = candidates.error ? errorMessage(candidates.error, 'Neizdevās atrast perēkļus.') : ''
 
   function showLess() {
-    setVisibleCount(pageSize)
-    const firstPageIds = visibleResults.slice(0, pageSize).map((item) => item.id)
+    setVisibleCount(PAGE_SIZE)
+    const firstPageIds = visibleResults.slice(0, PAGE_SIZE).map((item) => item.id)
     setSelectedIds((ids) => ids.filter((id) => firstPageIds.includes(id)))
   }
 
   function showMore() {
     if (!results) return
-    if (visibleCount < results.items.length) {
-      setVisibleCount((count) => count + pageSize)
-    } else {
-      setError('')
-      setPendingPage(results.nextPage)
-    }
+    if (visibleCount + PAGE_SIZE > results.length && candidates.hasNextPage) void candidates.fetchNextPage()
+    setVisibleCount((count) => count + PAGE_SIZE)
   }
 
   function clearResults() {
-    setVisibleCount(pageSize)
-    setResults(null)
+    setVisibleCount(PAGE_SIZE)
+    setSubmittedQuery(null)
     setSelectedIds([])
     setError('')
   }
 
-  function searchFirstPage() {
-    clearResults()
-    setPendingPage(0)
-  }
-
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    if (!searching && query.trim().length >= 2) searchFirstPage()
+    const term = query.trim()
+    if (searching || term.length < 2) return
+    // Searching the same text again loads it again (for example, after an error)
+    if (term === submittedQuery) void candidates.refetch()
+    clearResults()
+    setSubmittedQuery(term)
   }
 
   async function handleMerge() {
@@ -98,9 +72,11 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
     setSaving(true)
     setError('')
     try {
+      // The candidates reload with the rest of the perēklis
       await onMerge(selectedIds)
       setConfirming(false)
-      searchFirstPage()
+      setSelectedIds([])
+      setVisibleCount(PAGE_SIZE)
     } catch (cause) {
       setError(errorMessage(cause, 'Neizdevās apvienot perēkļus.'))
     } finally {
@@ -125,9 +101,9 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
         }}
       />
     </form>
-    {searching && results === null && <p className="muted" role="status">Meklē perēkļus…</p>}
-    {error && !confirming && <p className="error" role="alert">{error}</p>}
-    {results?.items.length === 0 && <p className="muted">Atbilstoši perēkļi netika atrasti.</p>}
+    {searching && !results && <p className="muted" role="status">Meklē perēkļus…</p>}
+    {(error || loadError) && !confirming && <p className="error" role="alert">{error || loadError}</p>}
+    {results?.length === 0 && <p className="muted">Atbilstoši perēkļi netika atrasti.</p>}
     {results && visibleResults.length > 0 && <div className="review-merge-results">
       <ul className="review-result-list">
         {visibleResults.map((item) => {
@@ -162,9 +138,9 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
         onClick={() => { setError(''); setConfirming(true) }}>
         Apvienot
       </button>
-      {(results.nextPage !== null || visibleCount < results.items.length) && <button className="text-action disclosure-toggle" data-direction="down" type="button" disabled={searching}
+      {(candidates.hasNextPage || visibleCount < results.length) && <button className="text-action disclosure-toggle" data-direction="down" type="button" disabled={searching}
         onClick={showMore}>{searching ? 'Ielādē…' : 'Rādīt vairāk'} <Icon src={chevronDown} /></button>}
-      {visibleResults.length > pageSize && <button className="text-action disclosure-toggle" data-direction="up" type="button" disabled={searching}
+      {visibleResults.length > PAGE_SIZE && <button className="text-action disclosure-toggle" data-direction="up" type="button" disabled={searching}
         onClick={showLess}>Rādīt mazāk <Icon src={chevronDown} /></button>}
     </div>}
     {confirming && onMerge && <ConfirmationDialog

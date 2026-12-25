@@ -8,6 +8,4 @@ import org.springframework.data.jpa.repository.JpaRepository;
 
 public interface ReviewHistoryRepository extends JpaRepository<ReviewHistory, Long> {
     Slice<ReviewHistory> findByReviewIdOrderByIdDesc(UUID reviewId, Pageable page);
-
-    Slice<ReviewHistory> findByReviewIdAndIdLessThanOrderByIdDesc(UUID reviewId, long before, Pageable page);
 }
