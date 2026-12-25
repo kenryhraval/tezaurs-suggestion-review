@@ -4,20 +4,26 @@ import { useQuery } from '@tanstack/react-query'
 import { queries } from '../../api/queries'
 import { EditDialog } from './EditDialog'
 import { errorMessage } from '../../api/request'
+import * as examplesApi from '../../api/examples'
+import { useReviewMutation } from '../../api/queryClient'
 
 type Props = {
-  example: Pick<Example, 'senseId' | 'approved'>
+  example: Pick<Example, 'id' | 'senseId' | 'approved'>
   reviewId: string
-  onSave: (senseId: string | null, approved: boolean) => Promise<void>
   onClose: () => void
 }
 
-export function ExampleEditDialog({ example, reviewId, onSave, onClose }: Props) {
-  const { data: senses = [], isLoading: sensesLoading, isError: sensesFailed } = useQuery(queries.senses(reviewId))
+export function ExampleEditDialog({ example, reviewId, onClose }: Props) {
   const [senseId, setSenseId] = useState(example.senseId ?? '')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+
+  const { data: senses = [], isLoading: sensesLoading, isError: sensesFailed } = useQuery(queries.senses(reviewId))
+
+  const save = useReviewMutation(reviewId, (targetSenseId: string | null) =>
+    // Moving an example to another sense removes its approval
+    examplesApi.updateExample(reviewId, example.id, targetSenseId, targetSenseId === example.senseId && example.approved))
+
   let readOnlyMessage = ''
+
   if (sensesLoading) {
     readOnlyMessage = 'Ielādē nozīmes…'
   } else if (sensesFailed) {
@@ -26,24 +32,14 @@ export function ExampleEditDialog({ example, reviewId, onSave, onClose }: Props)
     readOnlyMessage = 'Vispirms pievienojiet nozīmi sadaļā “Nozīmju izpēte”. Tā pieejama pēc lietojuma atzīšanas.'
   }
 
-  async function handleSave() {
-    setSaving(true)
-    setError('')
-    try {
-      const targetSenseId = senseId || null
-      const approved = targetSenseId === example.senseId && example.approved
-      await onSave(targetSenseId, approved)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās pārvietot piemēru.'))
-    } finally {
-      setSaving(false)
-    }
+  function handleSave() {
+    save.mutate(senseId || null, { onSuccess: onClose })
   }
 
   return <EditDialog
     title="Piemēra nozīme"
-    error={error}
-    busy={saving}
+    error={errorMessage(save.error)}
+    busy={save.isPending}
     wide={false}
     editable={!readOnlyMessage}
     onSubmit={handleSave}
@@ -54,7 +50,7 @@ export function ExampleEditDialog({ example, reviewId, onSave, onClose }: Props)
       <select
         className="custom-select custom-select-sm"
         value={senseId}
-        disabled={saving}
+        disabled={save.isPending}
         onChange={(event) => setSenseId(event.target.value)}
       >
         <option value="">Nav piesaistīts</option>

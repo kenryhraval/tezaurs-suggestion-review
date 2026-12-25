@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as entriesApi from '../../api/entries'
-import type { EntryType, Lexeme, SaveEntry, SaveLexeme } from '../../api/types'
+import type { EntryType, Lexeme } from '../../api/types'
 import trashIcon from '../../assets/icons/trash.svg'
 import starIcon from '../../assets/icons/star.svg'
 import starFilledIcon from '../../assets/icons/star-filled.svg'
@@ -10,9 +10,8 @@ import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { Icon } from '../shared/Icon'
 import { EntryEditDialog } from './EntryEditDialog'
 import { LexemeEditDialog } from './LexemeEditDialog'
-import { buildLexemeSaveRequest } from './formValues'
 import { errorMessage } from '../../api/request'
-import { useRefreshReview } from '../../api/queryClient'
+import { useReviewMutation } from '../../api/queryClient'
 import { queries } from '../../api/queries'
 
 const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
@@ -27,49 +26,28 @@ type Props = {
 }
 
 export function EntryForm({ reviewId, editable }: Props) {
-  const entryQuery = useQuery(queries.entryDraft(reviewId))
-  const optionsQuery = useQuery(queries.formOptions)
-  const entry = entryQuery.data ?? null
-  const loading = entryQuery.isLoading
-  const options = optionsQuery.data ?? null
-  const optionsError = optionsQuery.error ? errorMessage(optionsQuery.error, 'Neizdevās ielādēt formas izvēlnes.') : ''
-  const refreshReview = useRefreshReview(reviewId)
-
   const [editingEntry, setEditingEntry] = useState(false)
   const [editingLexeme, setEditingLexeme] = useState<Lexeme | null>(null)
   const [deletingLexeme, setDeletingLexeme] = useState<Lexeme | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [actionError, setError] = useState('')
-  const error = actionError || (entryQuery.error ? errorMessage(entryQuery.error, 'Neizdevās ielādēt šķirkli.') : '')
 
-  async function handleSaveEntry(request: SaveEntry) {
-    await entriesApi.updateEntry(reviewId, request)
-    await refreshReview()
-  }
+  const entryQuery = useQuery(queries.entryDraft(reviewId))
+  const optionsQuery = useQuery(queries.formOptions)
 
-  async function handleSaveLexeme(request: SaveLexeme) {
-    if (!editingLexeme) return
-    if (editingLexeme.id) {
-      await entriesApi.updateLexeme(reviewId, editingLexeme.id, request)
-    } else {
-      await entriesApi.createLexeme(reviewId, request)
-    }
-    await refreshReview()
-  }
+  const setPrimary = useReviewMutation(reviewId, (lexeme: Lexeme & { id: string }) =>
+    entriesApi.updateLexeme(reviewId, lexeme.id, { ...lexeme, primary: true }))
+  const removeLexeme = useReviewMutation(reviewId, (lexemeId: string) => entriesApi.deleteLexeme(reviewId, lexemeId))
 
-  async function handleSetPrimaryLexeme(id: string) {
+  const entry = entryQuery.data ?? null
+  const loading = entryQuery.isLoading
+  const options = optionsQuery.data ?? null
+  const saving = setPrimary.isPending || removeLexeme.isPending
+  // The deletion error is shown in its confirmation
+  const error = errorMessage(entryQuery.error) || errorMessage(setPrimary.error)
+
+  function handleSetPrimaryLexeme(id: string) {
     const lexeme = entry?.lexemes.find((item) => item.id === id)
-    if (!lexeme || lexeme.primary) return
-    setSaving(true)
-    setError('')
-    try {
-      await entriesApi.updateLexeme(reviewId, id, buildLexemeSaveRequest({ ...lexeme, primary: true }))
-      await refreshReview()
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās mainīt galveno leksēmu.'))
-    } finally {
-      setSaving(false)
-    }
+    if (!lexeme?.id || lexeme.primary) return
+    setPrimary.mutate({ ...lexeme, id: lexeme.id })
   }
 
   // Short grammar summary, e.g. "verbs · 15: …"; empty when nothing is set.
@@ -85,26 +63,16 @@ export function EntryForm({ reviewId, editable }: Props) {
       paradigmId: null, stem1: null, stem2: null, stem3: null })
   }
 
-  async function handleDeleteLexeme() {
+  function handleDeleteLexeme() {
     if (!deletingLexeme?.id) return
-    setSaving(true)
-    setError('')
-    try {
-      await entriesApi.deleteLexeme(reviewId, deletingLexeme.id)
-      await refreshReview()
-      setDeletingLexeme(null)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās dzēst leksēmu.'))
-    } finally {
-      setSaving(false)
-    }
+    removeLexeme.mutate(deletingLexeme.id, { onSuccess: () => setDeletingLexeme(null) })
   }
 
   return <>
     {loading && <p className="muted" role="status">Ielādē šķirkli…</p>}
     {!loading && !entry && !error && <p className="muted">Šķirkļa melnraksts vēl nav izveidots.</p>}
-    {error && !deletingLexeme && <p className="error" role="alert">{error}</p>}
-    {optionsError && <p className="error" role="alert">{optionsError}</p>}
+    {error && <p className="error" role="alert">{error}</p>}
+    {optionsQuery.error && <p className="error" role="alert">{errorMessage(optionsQuery.error)}</p>}
     {/* Same rows as the sense list in 4.2: the entry, with its lexemes nested below like subsenses. */}
     {entry && <div className="sense-groups">
       <div className="sense-group">
@@ -147,7 +115,7 @@ export function EntryForm({ reviewId, editable }: Props) {
               aria-label={`Dzēst leksēmu “${lexeme.lemma}”`}
               aria-haspopup="dialog"
               disabled={!editable || saving || lexeme.primary}
-              onClick={() => { setError(''); setDeletingLexeme(lexeme) }}
+              onClick={() => { removeLexeme.reset(); setDeletingLexeme(lexeme) }}
             ><Icon src={trashIcon} /></button>
           </div>)}
         </div>
@@ -158,21 +126,21 @@ export function EntryForm({ reviewId, editable }: Props) {
         onClick={openNewLexemeForm}>Pievienot leksēmu</button>
     </div>}
     {editingEntry && entry && <EntryEditDialog
+      reviewId={reviewId}
       entry={entry}
       editable={editable}
-      onSave={handleSaveEntry}
       onClose={() => setEditingEntry(false)}
     />}
     {editingLexeme && options && <LexemeEditDialog
+      reviewId={reviewId}
       initialLexeme={editingLexeme}
       options={options}
       editable={editable}
-      onSave={handleSaveLexeme}
       onClose={() => setEditingLexeme(null)}
     />}
     {deletingLexeme && <ConfirmationDialog
       message={`Dzēst leksēmu “${deletingLexeme.lemma}” no melnraksta?`}
-      error={error}
+      error={errorMessage(removeLexeme.error)}
       busy={saving}
       onConfirm={handleDeleteLexeme}
       onCancel={() => setDeletingLexeme(null)}

@@ -1,14 +1,15 @@
 import { useState } from 'react'
 import type { Lexeme, SaveLexeme, TezaursFormOptions } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
-import { buildLexemeSaveRequest } from './formValues'
 import { errorMessage } from '../../api/request'
+import * as entriesApi from '../../api/entries'
+import { useReviewMutation } from '../../api/queryClient'
 
 type Props = {
+  reviewId: string
   initialLexeme: Lexeme
   options: TezaursFormOptions
   editable: boolean
-  onSave: (request: SaveLexeme) => Promise<void>
   onClose: () => void
 }
 
@@ -18,29 +19,24 @@ const stemFields = [
   { name: 'stem3', label: 'Pagātnes celms' },
 ] as const
 
-export function LexemeEditDialog({ initialLexeme, options, editable, onSave, onClose }: Props) {
+export function LexemeEditDialog({ reviewId, initialLexeme, options, editable, onClose }: Props) {
   const [lexeme, setLexeme] = useState(initialLexeme)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+
+  // A lexeme without an id is new
+  const save = useReviewMutation(reviewId, (request: SaveLexeme) => initialLexeme.id
+    ? entriesApi.updateLexeme(reviewId, initialLexeme.id, request)
+    : entriesApi.createLexeme(reviewId, request))
+
   const paradigm = options.paradigms.find((item) => item.id === lexeme.paradigmId)
 
-  async function handleSave() {
-    setSaving(true)
-    setError('')
-    try {
-      await onSave(buildLexemeSaveRequest(lexeme))
-      onClose()
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās saglabāt leksēmu.'))
-    } finally {
-      setSaving(false)
-    }
+  function handleSave() {
+    save.mutate(lexeme, { onSuccess: onClose })
   }
 
   return <EditDialog
     title={editable ? (initialLexeme.id ? 'Labot leksēmu' : 'Pievienot leksēmu') : 'Leksēmas dati'}
-    error={error}
-    busy={saving}
+    error={errorMessage(save.error)}
+    busy={save.isPending}
     editable={editable}
     onSubmit={handleSave}
     onCancel={onClose}

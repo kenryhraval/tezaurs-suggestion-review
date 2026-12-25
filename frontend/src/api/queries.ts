@@ -12,7 +12,7 @@ import type { Review, SlicePage } from './types'
 // Every kind of loaded data: its cache key and how to load it, defined once.
 // Everything the request uses is part of the key. A null input means there is nothing to load yet (skipToken).
 // Everything belonging to one perēklis starts with ['review', id] and the queue data with ['queue'],
-// so either can be marked stale at once (useRefreshReview).
+// so either can be marked stale at once (useReviewMutation).
 
 export const queueKey = ['queue'] as const
 export const reviewKey = (reviewId: string) => ['review', reviewId] as const

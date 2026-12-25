@@ -2,6 +2,7 @@ import { isRouteErrorResponse, Link, useRouteError } from 'react-router'
 
 export function ReviewErrorPage() {
   const routeError = useRouteError()
+
   let errorMessage = 'Neizdevās atvērt perēkli.'
 
   if (isRouteErrorResponse(routeError) && typeof routeError.data === 'string') {

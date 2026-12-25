@@ -1,8 +1,15 @@
 export async function request(path: string, options?: RequestInit): Promise<Response> {
-  const response = await fetch(path, {
-    headers: { 'Content-Type': 'application/json' },
-    ...options,
-  })
+  let response: Response
+  try {
+    response = await fetch(path, {
+      headers: { 'Content-Type': 'application/json' },
+      ...options,
+    })
+  } catch (cause) {
+    // A cancelled request is not an error to show
+    if (cause instanceof DOMException && cause.name === 'AbortError') throw cause
+    throw new Error('Neizdevās sazināties ar serveri. Pārbaudiet savienojumu un mēģiniet vēlreiz.', { cause })
+  }
 
   if (!response.ok) {
     const error = await response.json().catch(() => null)
@@ -25,18 +32,14 @@ export async function request(path: string, options?: RequestInit): Promise<Resp
       }
     }
 
-    if (Array.isArray(error?.fieldErrors) && error.fieldErrors.length > 0) {
-      const fields = error.fieldErrors.map((violation: { field: string }) => violation.field).join(', ')
-      message += ` Neatbilstošie lauki: ${fields}.`
-    }
-
     throw new Error(message)
   }
 
   return response
 }
 
-// The server's message for a failed request, or the fallback for any other error.
-export function errorMessage(cause: unknown, fallback: string): string {
-  return cause instanceof Error ? cause.message : fallback
+// The message to show for a failed request (the server's own message, see request); empty when nothing failed.
+export function errorMessage(cause: unknown): string {
+  if (cause === null || cause === undefined) return ''
+  return cause instanceof Error ? cause.message : 'Radās neparedzēta kļūda.'
 }

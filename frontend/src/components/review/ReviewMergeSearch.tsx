@@ -11,31 +11,41 @@ import { Icon } from '../shared/Icon'
 import { SearchField } from '../shared/SearchField'
 import { errorMessage } from '../../api/request'
 import { queries } from '../../api/queries'
+import * as reviewsApi from '../../api/reviews'
+import { useReviewMutation } from '../../api/queryClient'
+import { can } from '../../review/permissions'
 
 // Candidates per page, as the server returns them
 const PAGE_SIZE = 10
 
 type Props = {
   review: Review
-  onMerge?: (sourceIds: string[]) => Promise<void>
 }
 
-export function ReviewMergeSearch({ review, onMerge }: Props) {
+// The text to search for, or null when it is too short
+function searchTerm(text: string) {
+  const term = text.trim()
+  return term.length >= 2 ? term : null
+}
+
+export function ReviewMergeSearch({ review }: Props) {
   const searchId = useId()
-  const initialQuery = review.reviewedTerm.slice(0, 255)
-  const [query, setQuery] = useState(initialQuery)
-  const [submittedQuery, setSubmittedQuery] = useState<string | null>(() => initialQuery.trim().length >= 2 ? initialQuery.trim() : null)
-  const candidates = useInfiniteQuery(queries.duplicates(review.id, submittedQuery))
   const [visibleCount, setVisibleCount] = useState(PAGE_SIZE)
   const [selectedIds, setSelectedIds] = useState<string[]>([])
   const [confirming, setConfirming] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [query, setQuery] = useState(review.reviewedTerm)
+  // The perēklis's own term is searched at once
+  const [submittedQuery, setSubmittedQuery] = useState(() => searchTerm(review.reviewedTerm))
+
+  const candidates = useInfiniteQuery(queries.duplicates(review.id, submittedQuery))
+
+  const merge = useReviewMutation(review.id, (sourceIds: string[]) => reviewsApi.mergeIntoReview(review.id, sourceIds))
+
+  const canMerge = can(review, 'MERGE')
   const results = candidates.data?.pages.flatMap((page) => page.items)
   const visibleResults = results?.slice(0, visibleCount) ?? []
   // Not while the shown candidates reload in the background after a change
   const searching = candidates.isLoading || candidates.isFetchingNextPage
-  const loadError = candidates.error ? errorMessage(candidates.error, 'Neizdevās atrast perēkļus.') : ''
 
   function showLess() {
     setVisibleCount(PAGE_SIZE)
@@ -53,35 +63,29 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
     setVisibleCount(PAGE_SIZE)
     setSubmittedQuery(null)
     setSelectedIds([])
-    setError('')
+    merge.reset()
   }
 
   function handleSearch(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
-    const term = query.trim()
-    if (searching || term.length < 2) return
+    const term = searchTerm(query)
+    if (searching || term === null) return
     // Searching the same text again loads it again (for example, after an error)
     if (term === submittedQuery) void candidates.refetch()
     clearResults()
     setSubmittedQuery(term)
   }
 
-  async function handleMerge() {
-    if (!onMerge || saving) return
-
-    setSaving(true)
-    setError('')
-    try {
-      // The candidates reload with the rest of the perēklis
-      await onMerge(selectedIds)
-      setConfirming(false)
-      setSelectedIds([])
-      setVisibleCount(PAGE_SIZE)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās apvienot perēkļus.'))
-    } finally {
-      setSaving(false)
-    }
+  function handleMerge() {
+    if (!canMerge) return
+    // The candidates reload with the rest of the perēklis
+    merge.mutate(selectedIds, {
+      onSuccess: () => {
+        setConfirming(false)
+        setSelectedIds([])
+        setVisibleCount(PAGE_SIZE)
+      },
+    })
   }
 
   return <>
@@ -94,7 +98,7 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
         minLength={2}
         maxLength={255}
         required
-        disabled={searching || saving}
+        disabled={searching || merge.isPending}
         onChange={(value) => {
           setQuery(value)
           clearResults()
@@ -102,7 +106,7 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
       />
     </form>
     {searching && !results && <p className="muted" role="status">Meklē perēkļus…</p>}
-    {(error || loadError) && !confirming && <p className="error" role="alert">{error || loadError}</p>}
+    {candidates.error && <p className="error" role="alert">{errorMessage(candidates.error)}</p>}
     {results?.length === 0 && <p className="muted">Atbilstoši perēkļi netika atrasti.</p>}
     {results && visibleResults.length > 0 && <div className="review-merge-results">
       <ul className="review-result-list">
@@ -111,7 +115,7 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
           return <li className="review-result" data-blocked={!item.canBeMergeSource} key={item.id}>
             <div className="review-result-row review-merge-columns">
               <label>
-                <input type="checkbox" disabled={!onMerge || !item.canBeMergeSource || saving} checked={selectedIds.includes(item.id)}
+                <input type="checkbox" disabled={!canMerge || !item.canBeMergeSource || merge.isPending} checked={selectedIds.includes(item.id)}
                   onChange={(event) => {
                     const checked = event.target.checked
                     setSelectedIds((ids) => checked ? [...ids, item.id] : ids.filter((id) => id !== item.id))
@@ -134,8 +138,8 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
           </li>
         })}
       </ul>
-      <button className="text-action" type="button" disabled={!onMerge || searching || selectedIds.length === 0}
-        onClick={() => { setError(''); setConfirming(true) }}>
+      <button className="text-action" type="button" disabled={!canMerge || searching || selectedIds.length === 0}
+        onClick={() => { merge.reset(); setConfirming(true) }}>
         Apvienot
       </button>
       {(candidates.hasNextPage || visibleCount < results.length) && <button className="text-action disclosure-toggle" data-direction="down" type="button" disabled={searching}
@@ -143,13 +147,13 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
       {visibleResults.length > PAGE_SIZE && <button className="text-action disclosure-toggle" data-direction="up" type="button" disabled={searching}
         onClick={showLess}>Rādīt mazāk <Icon src={chevronDown} /></button>}
     </div>}
-    {confirming && onMerge && <ConfirmationDialog
+    {confirming && canMerge && <ConfirmationDialog
       title="Apvienot perēkļus"
       message={`Atlasīto perēkļu ieteikumi tiks pievienoti perēklim “${review.reviewedTerm}”. Atlasītie perēkļi, to atradumi un melnraksti tiks dzēsti.`}
-      error={error}
-      busy={saving}
+      error={errorMessage(merge.error)}
+      busy={merge.isPending}
       onConfirm={handleMerge}
-      onCancel={() => { setError(''); setConfirming(false) }}
+      onCancel={() => setConfirming(false)}
     />}
   </>
 }

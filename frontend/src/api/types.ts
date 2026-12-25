@@ -196,10 +196,9 @@ export type Sense = {
 }
 
 export type SaveSense = {
-  id?: string
   gloss: string
-  approved?: boolean
-  parentSenseId?: string | null
+  parentSenseId: string | null
+  approved: boolean
 }
 
 export type TezaursOption = {
@@ -222,19 +221,32 @@ export type TezaursFormOptions = {
 
 export type UsageDecision = 'USED' | 'NOT_CONFIRMED' | 'INVENTED'
 
-export type SaveExample = {
+export type SaveCorpusExample = {
+  corpus: string
+  tokenNumber: number
+  query: string
+  citation: string
+  matchStart: number
+  matchEnd: number
+  reference: string | null
+}
+
+export type SaveExternalExample = {
+  query: string
+  citation: string
+  url: string
+}
+
+export type Example = {
   source: 'CORPUS' | 'EXTERNAL'
   corpus: string | null
   tokenNumber: number | null
   query: string
   citation: string
-  matchStart?: number | null
-  matchEnd?: number | null
+  matchStart: number | null
+  matchEnd: number | null
   url: string | null
   reference: string | null
-}
-
-export type Example = SaveExample & {
   senseId: string | null
   modelNoiseCode: string | null
   modelNoiseReason: string | null

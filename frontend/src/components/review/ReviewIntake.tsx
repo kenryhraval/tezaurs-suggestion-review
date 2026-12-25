@@ -8,7 +8,7 @@ import { can } from '../../review/permissions'
 import { errorMessage } from '../../api/request'
 import { ReviewSection } from './ReviewSection'
 import * as reviewsApi from '../../api/reviews'
-import { useRefreshReview } from '../../api/queryClient'
+import { useReviewMutation } from '../../api/queryClient'
 
 // Each choice and the action that must be allowed for it
 const intakeChoices: { status: ReviewStatus, action: ReviewAction }[] = [
@@ -21,49 +21,25 @@ type Props = {
 }
 
 export function ReviewIntake({ review }: Props) {
-  const refreshReview = useRefreshReview(review.id)
-  const { status } = review
   const [confirmingTrash, setConfirmingTrash] = useState(false)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+
+  const markReady = useReviewMutation(review.id, () => reviewsApi.markReady(review.id))
+  const discard = useReviewMutation(review.id, () => reviewsApi.discard(review.id))
+
+  const saving = markReady.isPending || discard.isPending
+  const { status } = review
   // make button selected also in other states after READY_FOR_REVIEW
   const selectedStatus = status === 'NEW' ? null
     : status === 'GARBAGE' ? 'GARBAGE'
     : 'READY_FOR_REVIEW'
 
   function handleStatusSelection(nextStatus: ReviewStatus) {
-    setError('')
     if (nextStatus === 'GARBAGE') {
+      discard.reset()
       setConfirmingTrash(true)
     } else {
-      saveReviewStatus(reviewsApi.markReady)
+      markReady.mutate()
     }
-  }
-
-  async function saveReviewStatus(change: (reviewId: string) => Promise<Review>) {
-    if (saving) {
-      return
-    }
-    setSaving(true)
-    try {
-      await change(review.id)
-      await refreshReview()
-      setConfirmingTrash(false)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās mainīt stāvokli.'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function detachSuggestion(suggestionId: number) {
-    await reviewsApi.moveSuggestionToNewReview(review.id, suggestionId)
-    await refreshReview()
-  }
-
-  async function mergeReviews(sourceIds: string[]) {
-    await reviewsApi.mergeIntoReview(review.id, sourceIds)
-    await refreshReview()
   }
 
   const dialogs = <>
@@ -71,10 +47,10 @@ export function ReviewIntake({ review }: Props) {
       <ConfirmationDialog
         title="Pārvietot uz atkritumiem"
         message="Pārvietojot perēkli uz atkritumiem, viss saglabātais darbs tiks dzēsts."
-        error={error}
-        busy={saving}
+        error={errorMessage(discard.error)}
+        busy={discard.isPending}
         destructive
-        onConfirm={() => saveReviewStatus(reviewsApi.discard)}
+        onConfirm={() => discard.mutate(undefined, { onSuccess: () => setConfirmingTrash(false) })}
         onCancel={() => setConfirmingTrash(false)}
       />
     )}
@@ -82,7 +58,7 @@ export function ReviewIntake({ review }: Props) {
 
   return (
     <ReviewSection className="initial-review" title="1. Ieteikuma pirmapstrāde" dialogs={dialogs}>
-      <SuggestionSourcesList sources={review.sources} onDetach={can(review, 'DETACH_SUGGESTION') ? detachSuggestion : undefined} />
+      <SuggestionSourcesList review={review} />
       <h4 className="review-subheading">1.1. Pirmais skatiens</h4>
       <p id="intake-question" className="review-subtitle">Vai ieteikumu virzīt izskatīšanai?</p>
       <fieldset className="review-controls" aria-labelledby="intake-question">
@@ -103,7 +79,7 @@ export function ReviewIntake({ review }: Props) {
       </fieldset>
       <div className="intake-merge">
         <h4 className="review-subheading">1.2. Pievienot citus perēkļus</h4>
-        <ReviewMergeSearch key={review.reviewedTerm} review={review} onMerge={can(review, 'MERGE') ? mergeReviews : undefined} />
+        <ReviewMergeSearch key={review.reviewedTerm} review={review} />
       </div>
       {status === 'READY_FOR_REVIEW' && can(review, 'TAKE') && (
         <>
@@ -111,7 +87,7 @@ export function ReviewIntake({ review }: Props) {
           <p className="review-subtitle">Lai sāktu apstrādi, nospiediet “Paņemt”.</p>
         </>
       )}
-      {error && !confirmingTrash && <p className="error" role="alert">{error}</p>}
+      {markReady.error && <p className="error" role="alert">{errorMessage(markReady.error)}</p>}
     </ReviewSection>
   )
 }

@@ -100,12 +100,13 @@ function describeChanges(item: ReviewHistoryItem) {
 }
 
 export function ReviewHistory({ review }: { review: Review }) {
-  const history = useInfiniteQuery(queries.history(review.id))
   // Only the latest entry is shown at first; "Rādīt vēl" shows older ones, loading pages as needed
   const [visibleCount, setVisibleCount] = useState(1)
+
+  const history = useInfiniteQuery(queries.history(review.id))
+
   const loadedItems = history.data?.pages.flatMap((page) => page.items) ?? []
   const items = loadedItems.slice(0, visibleCount)
-  const error = history.error ? errorMessage(history.error, 'Neizdevās ielādēt vēsturi.') : ''
   const loading = history.isLoading || history.isFetchingNextPage
   const hasMore = visibleCount < loadedItems.length || history.hasNextPage
 
@@ -114,7 +115,7 @@ export function ReviewHistory({ review }: { review: Review }) {
     setVisibleCount((count) => count + PAGE_SIZE)
   }
 
-  if (!loading && !error && items.length === 0) return null
+  if (!loading && !history.error && items.length === 0) return null
 
   return <section className="review-history" aria-label="Apstrādes vēsture">
     {items.length > 0 && (
@@ -128,7 +129,7 @@ export function ReviewHistory({ review }: { review: Review }) {
       </ol>
     )}
     {loading && <p className="muted" role="status">Ielādē vēsturi…</p>}
-    {error && <p className="error" role="alert">{error}</p>}
+    {history.error && <p className="error" role="alert">{errorMessage(history.error)}</p>}
     {!loading && hasMore && (
       <button className="text-action disclosure-toggle" data-direction="down" type="button" onClick={showMore}>
         Rādīt vēl <Icon src={chevronDown} />

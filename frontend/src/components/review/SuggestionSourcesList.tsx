@@ -1,5 +1,8 @@
 import { useState } from 'react'
-import type { ReviewSource } from '../../api/types'
+import type { Review, ReviewSource } from '../../api/types'
+import * as reviewsApi from '../../api/reviews'
+import { useReviewMutation } from '../../api/queryClient'
+import { can } from '../../review/permissions'
 import unlinkIcon from '../../assets/icons/unlink.svg'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import chevronDown from '../../assets/icons/chevron-down.svg'
@@ -7,8 +10,7 @@ import { Icon } from '../shared/Icon'
 import { errorMessage } from '../../api/request'
 
 type Props = {
-  sources: ReviewSource[]
-  onDetach?: (suggestionId: number) => Promise<void>
+  review: Review
 }
 
 function AdditionalInformation({ source }: { source: ReviewSource }) {
@@ -27,27 +29,24 @@ function AdditionalInformation({ source }: { source: ReviewSource }) {
 
 const suggestionsPerPage = 3
 
-export function SuggestionSourcesList({ sources, onDetach }: Props) {
+export function SuggestionSourcesList({ review }: Props) {
   const [visibleCount, setVisibleCount] = useState(suggestionsPerPage)
   const [detaching, setDetaching] = useState<ReviewSource | null>(null)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
-  const canDetach = sources.length > 1 && onDetach !== undefined
 
-  async function handleDetach() {
-    if (!detaching || !onDetach || saving) {
-      return
-    }
-    setSaving(true)
-    setError('')
-    try {
-      await onDetach(detaching.id)
-      setDetaching(null)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās atdalīt ieteikumu.'))
-    } finally {
-      setSaving(false)
-    }
+  const detach = useReviewMutation(review.id, (suggestionId: number) =>
+    reviewsApi.moveSuggestionToNewReview(review.id, suggestionId))
+
+  const { sources } = review
+  const canDetach = sources.length > 1 && can(review, 'DETACH_SUGGESTION')
+
+  function handleDetach() {
+    if (!detaching) return
+    detach.mutate(detaching.id, { onSuccess: () => setDetaching(null) })
+  }
+
+  function openDetach(source: ReviewSource) {
+    detach.reset()
+    setDetaching(source)
   }
 
   // A perēklis made from a moved sense has no suggestions
@@ -71,10 +70,10 @@ export function SuggestionSourcesList({ sources, onDetach }: Props) {
             {canDetach && <button
               type="button"
               className="icon-button"
-              disabled={saving}
+              disabled={detach.isPending}
               title="Atdalīt ieteikumu"
               aria-label={`Atdalīt ieteikumu “${source.submittedTerm}”`}
-              onClick={() => { setError(''); setDetaching(source) }}
+              onClick={() => openDetach(source)}
             >
               <Icon src={unlinkIcon} large />
             </button>}
@@ -88,8 +87,8 @@ export function SuggestionSourcesList({ sources, onDetach }: Props) {
       {detaching && (
         <ConfirmationDialog
           message={`Ieteikums “${detaching.submittedTerm}” tiks atdalīts un atgriezts sarakstā “Jauns”. Šī perēkļa stāvoklis un melnraksti paliks nemainīti un netiks kopēti līdzi.`}
-          error={error}
-          busy={saving}
+          error={errorMessage(detach.error)}
+          busy={detach.isPending}
           onConfirm={() => handleDetach()}
           onCancel={() => setDetaching(null)}
         />

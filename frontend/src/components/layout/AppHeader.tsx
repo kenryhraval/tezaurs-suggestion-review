@@ -13,6 +13,7 @@ type Props = {
 
 export function AppHeader({ query, onSearch, onHome }: Props) {
   const [searchVersion, setSearchVersion] = useState(0)
+
   // The counts are only informative; the header works without them.
   const { data: counts } = useQuery(queries.suggestionCounts)
 

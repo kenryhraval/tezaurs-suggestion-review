@@ -11,34 +11,35 @@ import { SenseDialog } from './SenseDialog'
 import { SenseRow } from './SenseRow'
 import { UnassignedExamplesDialog } from './UnassignedExamplesDialog'
 import { errorMessage } from '../../api/request'
-import { useRefreshReview } from '../../api/queryClient'
+import { useReviewMutation } from '../../api/queryClient'
 import { queries } from '../../api/queries'
 
 type Props = {
   review: Review
   editable: boolean
-  // Another action (like clustering) is running; the list is read-only meanwhile.
-  busy: boolean
 }
 
 type OpenDialog = { kind: 'sense'; senseId: string } | { kind: 'create' } | { kind: 'unassigned' }
 
 // The review's senses: existing Tēzaurs senses, approved new senses (the draft) and unapproved candidates.
-export function SenseList({ review, editable, busy }: Props) {
+export function SenseList({ review, editable }: Props) {
+  const [unapprovedExpanded, setUnapprovedExpanded] = useState<boolean | null>(null)
+  const [dialog, setDialog] = useState<OpenDialog | null>(null)
+  const [detaching, setDetaching] = useState<Sense | null>(null)
+
   const sensesQuery = useQuery(queries.senses(review.id))
+  const countsQuery = useQuery(queries.exampleCountsBySense(review.id))
+
+  const move = useReviewMutation(review.id, ({ sense, adjacent }: { sense: Sense, adjacent: Sense }) =>
+    sensesApi.moveSense(review.id, sense.id, adjacent.id))
+  const toggleApproval = useReviewMutation(review.id, (sense: Sense) =>
+    sensesApi.updateSense(review.id, sense.id, { ...sense, approved: !sense.approved }))
+  const detach = useReviewMutation(review.id, (sense: Sense) => sensesApi.detachSense(review.id, sense.id))
+
   const senses = sensesQuery.data ?? []
   const sensesLoading = sensesQuery.isLoading
-  const sensesError = sensesQuery.error ? errorMessage(sensesQuery.error, 'Neizdevās ielādēt nozīmes.') : ''
-  const refreshReview = useRefreshReview(review.id)
-  const [unapprovedExpanded, setUnapprovedExpanded] = useState<boolean | null>(null)
   const showUnapproved = unapprovedExpanded ?? editable
-  const [moving, setMoving] = useState(false)
-  const [dialog, setDialog] = useState<OpenDialog | null>(null)
-  const [savingApproval, setSavingApproval] = useState(false)
-  const [error, setError] = useState('')
-  const [detaching, setDetaching] = useState<Sense | null>(null)
-  const [detachError, setDetachError] = useState('')
-
+  const listError = errorMessage(move.error ?? toggleApproval.error)
   const selectedSense = dialog?.kind === 'sense'
     ? senses.find((sense) => sense.id === dialog.senseId) ?? null
     : null
@@ -46,73 +47,31 @@ export function SenseList({ review, editable, busy }: Props) {
   const newSenses = senses.filter((sense) => sense.existingSenseId === null)
   const approvedSenses = newSenses.filter((sense) => sense.approved)
   const unapprovedSenses = newSenses.filter((sense) => !sense.approved)
-
-  const countsQuery = useQuery(queries.exampleCountsBySense(review.id))
+  const existingRoots = existingSenses.filter((sense) => sense.parentSenseId === null)
+  const approvedRoots = approvedSenses.filter((sense) => sense.parentSenseId === null)
+  const candidateParentIds = [...new Set(unapprovedSenses.map((sense) => sense.parentSenseId ?? sense.id))]
   const exampleCounts = countsQuery.data ?? null
-  const exampleCountsError = countsQuery.error ? errorMessage(countsQuery.error, 'Neizdevās ielādēt piemēru skaitu.') : ''
+  const canInteract = !sensesLoading && !move.isPending && !toggleApproval.isPending && !detach.isPending
 
   function countSenseExamples(sense: Sense) {
     return exampleCounts ? exampleCounts.bySense[sense.id] ?? 0 : null
   }
 
-  async function handleCreateSense(gloss: string, parentSenseId: string | null) {
-    await sensesApi.saveSense(review.id, { gloss, approved: false, parentSenseId })
-    await refreshReview()
-    // New senses start unapproved; show them
-    setUnapprovedExpanded(true)
+  function handleMoveSense(sense: Sense, adjacent: Sense) {
+    toggleApproval.reset()
+    move.mutate({ sense, adjacent })
   }
 
-  async function handleMoveSense(sense: Sense, adjacent: Sense) {
-    setMoving(true)
-    setError('')
-    try {
-      await sensesApi.moveSense(review.id, sense.id, adjacent.id)
-      await refreshReview()
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās mainīt nozīmju secību.'))
-    } finally {
-      setMoving(false)
-    }
+  function handleToggleSenseApproval(sense: Sense) {
+    move.reset()
+    // An unapproved sense moves to the unapproved list; show it there
+    toggleApproval.mutate(sense, { onSuccess: () => { if (sense.approved) setUnapprovedExpanded(true) } })
   }
 
-  async function handleToggleSenseApproval(sense: Sense) {
-    setSavingApproval(true)
-    setError('')
-    try {
-      await sensesApi.saveSense(review.id, {
-        id: sense.id,
-        gloss: sense.gloss,
-        parentSenseId: sense.parentSenseId,
-        approved: !sense.approved,
-      })
-      await refreshReview()
-      if (sense.approved) setUnapprovedExpanded(true)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās mainīt nozīmes apstiprinājumu.'))
-    } finally {
-      setSavingApproval(false)
-    }
-  }
-
-  async function handleDetachSense() {
+  function handleDetachSense() {
     if (!detaching) return
-    setSavingApproval(true)
-    setDetachError('')
-    try {
-      await sensesApi.detachSense(review.id, detaching.id)
-      await refreshReview()
-      setDetaching(null)
-    } catch (cause) {
-      setDetachError(errorMessage(cause, 'Neizdevās atdalīt nozīmi.'))
-    } finally {
-      setSavingApproval(false)
-    }
+    detach.mutate(detaching, { onSuccess: () => setDetaching(null) })
   }
-
-  const existingRoots = existingSenses.filter((sense) => sense.parentSenseId === null)
-  const approvedRoots = approvedSenses.filter((sense) => sense.parentSenseId === null)
-  const candidateParentIds = [...new Set(unapprovedSenses.map((sense) => sense.parentSenseId ?? sense.id))]
-  const canInteract = !sensesLoading && !busy && !savingApproval && !moving
 
   function renderSenseRow(sense: Sense, previous?: Sense, next?: Sense) {
     return <SenseRow
@@ -128,7 +87,7 @@ export function SenseList({ review, editable, busy }: Props) {
       onOpen={() => setDialog({ kind: 'sense', senseId: sense.id })}
       onMove={(adjacent) => handleMoveSense(sense, adjacent)}
       onToggleApproval={() => handleToggleSenseApproval(sense)}
-      onDetach={() => { setDetachError(''); setDetaching(sense) }}
+      onDetach={() => { detach.reset(); setDetaching(sense) }}
     />
   }
 
@@ -154,8 +113,8 @@ export function SenseList({ review, editable, busy }: Props) {
 
   return <>
     {sensesLoading && <p className="muted" role="status">Ielādē nozīmes…</p>}
-    {sensesError && <p className="error" role="alert">{sensesError}</p>}
-    {exampleCountsError && <p className="error" role="alert">{exampleCountsError}</p>}
+    {sensesQuery.error && <p className="error" role="alert">{errorMessage(sensesQuery.error)}</p>}
+    {countsQuery.error && <p className="error" role="alert">{errorMessage(countsQuery.error)}</p>}
 
     {review.type === 'SENSE' && <details className="sense-list-disclosure" open>
       <summary className="text-action disclosure-toggle">Esošās nozīmes <Icon src={chevronDown} /></summary>
@@ -211,27 +170,27 @@ export function SenseList({ review, editable, busy }: Props) {
         disabled={!editable || !canInteract}
         onClick={() => setDialog({ kind: 'create' })}
       >Pievienot nozīmi</button>
-      {((exampleCounts?.unassigned ?? 0) > 0 || exampleCountsError) && <button
+      {((exampleCounts?.unassigned ?? 0) > 0 || countsQuery.error) && <button
         type="button"
         className="text-action"
-        disabled={sensesLoading || busy}
+        disabled={sensesLoading}
         onClick={() => setDialog({ kind: 'unassigned' })}
       >
         Nepiesaistītie piemēri
       </button>}
     </div>
-    {error && <p className="error" role="alert">{error}</p>}
+    {listError && <p className="error" role="alert">{listError}</p>}
     {dialog?.kind === 'create' && <CreateSenseDialog
       reviewId={review.id}
-      onSave={handleCreateSense}
+      onCreated={() => setUnapprovedExpanded(true)}
       onClose={() => setDialog(null)}
     />}
     {detaching && <ConfirmationDialog
       title="Atdalīt nozīmi"
       message={`Nozīme “${detaching.gloss}” un tās piemēri tiks pārvietoti uz jaunu perēkli “${review.reviewedTerm}” `
         + 'stāvoklī “Skatāms”.'}
-      error={detachError}
-      busy={savingApproval}
+      error={errorMessage(detach.error)}
+      busy={detach.isPending}
       onConfirm={handleDetachSense}
       onCancel={() => setDetaching(null)}
     />}
@@ -245,7 +204,7 @@ export function SenseList({ review, editable, busy }: Props) {
     />}
     {dialog?.kind === 'unassigned' && <UnassignedExamplesDialog
       reviewId={review.id}
-      busy={sensesLoading || busy}
+      busy={sensesLoading}
       editable={editable}
       onClose={() => setDialog(null)}
     />}

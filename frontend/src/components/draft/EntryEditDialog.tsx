@@ -2,38 +2,29 @@ import { useState } from 'react'
 import type { Entry, EntryType, SaveEntry } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
 import { errorMessage } from '../../api/request'
+import * as entriesApi from '../../api/entries'
+import { useReviewMutation } from '../../api/queryClient'
 
 type Props = {
+  reviewId: string
   entry: Entry
   editable: boolean
-  onSave: (request: SaveEntry) => Promise<void>
   onClose: () => void
 }
 
-export function EntryEditDialog({ entry, editable, onSave, onClose }: Props) {
-  const [form, setForm] = useState<SaveEntry>({ heading: entry.heading, type: entry.type,
-    etymology: entry.etymology, normativeComment: entry.normativeComment, scientificName: entry.scientificName,
-    source: entry.source, notes: entry.notes })
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+export function EntryEditDialog({ reviewId, entry, editable, onClose }: Props) {
+  const [form, setForm] = useState<SaveEntry>(entry)
 
-  async function handleSave() {
-    setSaving(true)
-    setError('')
-    try {
-      await onSave(form)
-      onClose()
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās saglabāt šķirkli.'))
-    } finally {
-      setSaving(false)
-    }
+  const save = useReviewMutation(reviewId, (request: SaveEntry) => entriesApi.updateEntry(reviewId, request))
+
+  function handleSave() {
+    save.mutate(form, { onSuccess: onClose })
   }
 
   return <EditDialog
     title={editable ? 'Labot šķirkli' : 'Šķirkļa dati'}
-    error={error}
-    busy={saving}
+    error={errorMessage(save.error)}
+    busy={save.isPending}
     editable={editable}
     onSubmit={handleSave}
     onCancel={onClose}

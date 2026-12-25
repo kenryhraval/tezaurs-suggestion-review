@@ -4,7 +4,7 @@ import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { can } from '../../review/permissions'
 import { errorMessage } from '../../api/request'
 import * as reviewsApi from '../../api/reviews'
-import { useRefreshReview } from '../../api/queryClient'
+import { useReviewMutation } from '../../api/queryClient'
 
 type Props = {
   review: Review
@@ -12,38 +12,22 @@ type Props = {
 }
 
 export function ReviewCompletion({ review, sectionNumber }: Props) {
-  const refreshReview = useRefreshReview(review.id)
   const [statusAwaitingConfirmation, setStatusAwaitingConfirmation] = useState<CompletionStatus | null>(null)
   const [note, setNote] = useState(review.completionNote ?? '')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+
+  const complete = useReviewMutation(review.id, (status: CompletionStatus) =>
+    reviewsApi.completeReview(review.id, status, note))
+
   const selectedStatus = statusAwaitingConfirmation ?? review.status
 
   function requestStatusChange(nextStatus: CompletionStatus) {
-    setError('')
+    complete.reset()
     setStatusAwaitingConfirmation(nextStatus)
   }
 
-  function handleCancel() {
-    setStatusAwaitingConfirmation(null)
-    setError('')
-  }
-
-  async function handleConfirm() {
-    if (!statusAwaitingConfirmation || saving) {
-      return
-    }
-    setSaving(true)
-    setError('')
-    try {
-      await reviewsApi.completeReview(review.id, statusAwaitingConfirmation, note)
-      await refreshReview()
-      setStatusAwaitingConfirmation(null)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās mainīt stāvokli.'))
-    } finally {
-      setSaving(false)
-    }
+  function handleConfirm() {
+    if (!statusAwaitingConfirmation) return
+    complete.mutate(statusAwaitingConfirmation, { onSuccess: () => setStatusAwaitingConfirmation(null) })
   }
 
   return (
@@ -54,7 +38,7 @@ export function ReviewCompletion({ review, sectionNumber }: Props) {
           className="form-control form-control-sm"
           rows={2}
           maxLength={10000}
-          disabled={saving || !can(review, 'COMPLETE')}
+          disabled={complete.isPending || !can(review, 'COMPLETE')}
           value={note}
           onChange={(event) => setNote(event.target.value)}
         />
@@ -65,14 +49,14 @@ export function ReviewCompletion({ review, sectionNumber }: Props) {
           data-tone="positive"
           aria-pressed={selectedStatus === 'COMPLETED'}
           type="button"
-          disabled={saving || !can(review, 'COMPLETE')}
+          disabled={complete.isPending || !can(review, 'COMPLETE')}
           onClick={() => requestStatusChange('COMPLETED')}
         >Nē, nevajag</button>
         <button
           data-tone="negative"
           aria-pressed={selectedStatus === 'NEEDS_EXPERT'}
           type="button"
-          disabled={saving || !can(review, 'COMPLETE')}
+          disabled={complete.isPending || !can(review, 'COMPLETE')}
           onClick={() => requestStatusChange('NEEDS_EXPERT')}
         >Jā, vajag</button>
       </div>
@@ -80,10 +64,10 @@ export function ReviewCompletion({ review, sectionNumber }: Props) {
         message={statusAwaitingConfirmation === 'NEEDS_EXPERT'
           ? 'Perēklis pāries stāvoklī “Vajag ekspertu”. Saglabātais melnraksts paliks pieejams.'
           : 'Perēklis tiks pabeigts un atzīmēts kā “Gatavs”.'}
-        error={error}
-        busy={saving}
+        error={errorMessage(complete.error)}
+        busy={complete.isPending}
         onConfirm={handleConfirm}
-        onCancel={handleCancel}
+        onCancel={() => setStatusAwaitingConfirmation(null)}
       />}
     </>
   )

@@ -83,28 +83,28 @@ export async function getDuplicateReviewCandidates(
   return response.json()
 }
 
-export async function markReady(id: string): Promise<Review> {
-  const response = await request(`/api/reviews/${id}/mark-ready`, { method: 'POST' })
+export async function markReady(reviewId: string): Promise<Review> {
+  const response = await request(`/api/reviews/${reviewId}/mark-ready`, { method: 'POST' })
   return response.json()
 }
 
-export async function discard(id: string): Promise<Review> {
-  const response = await request(`/api/reviews/${id}/discard`, { method: 'POST' })
+export async function discard(reviewId: string): Promise<Review> {
+  const response = await request(`/api/reviews/${reviewId}/discard`, { method: 'POST' })
   return response.json()
 }
 
-export async function take(id: string): Promise<Review> {
-  const response = await request(`/api/reviews/${id}/take`, { method: 'POST' })
+export async function take(reviewId: string): Promise<Review> {
+  const response = await request(`/api/reviews/${reviewId}/take`, { method: 'POST' })
   return response.json()
 }
 
-export async function release(id: string): Promise<Review> {
-  const response = await request(`/api/reviews/${id}/release`, { method: 'POST' })
+export async function release(reviewId: string): Promise<Review> {
+  const response = await request(`/api/reviews/${reviewId}/release`, { method: 'POST' })
   return response.json()
 }
 
-export async function completeReview(id: string, status: CompletionStatus, completionNote: string): Promise<Review> {
-  const response = await request(`/api/reviews/${id}/completion`, {
+export async function completeReview(reviewId: string, status: CompletionStatus, completionNote: string): Promise<Review> {
+  const response = await request(`/api/reviews/${reviewId}/completion`, {
     method: 'POST',
     body: JSON.stringify({ status, completionNote }),
   })

@@ -8,6 +8,7 @@ type Props = {
 
 export function UsageSourceLink({ label, sourceUrl, corpusLabel }: Props) {
   const sourceText = label ?? sourceUrl
+
   if (!sourceText && !corpusLabel) return null
 
   return <small className="usage-source">

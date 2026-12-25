@@ -17,6 +17,7 @@ type Props = {
 export function CorpusExampleRow({ selected, sourceLabel, sourceUrl, corpusExampleUrl, exampleText, busy, onToggle,
   onEditSense }: Props) {
   let actionLabel = selected ? 'Noņemt piemēra atzīmi' : 'Atzīmēt piemēru'
+
   if (selected && !onToggle) actionLabel = 'Atzīmēts piemērs'
 
   return <article className="corpus-example-row">

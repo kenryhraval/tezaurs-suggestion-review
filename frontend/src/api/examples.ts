@@ -3,7 +3,8 @@ import type {
   CorpusSearchResult,
   Example,
   ExampleSourceCount,
-  SaveExample,
+  SaveCorpusExample,
+  SaveExternalExample,
   SavedExamplePage,
   SelectCorpusExamples,
 } from './types'
@@ -37,9 +38,20 @@ export async function getExampleCountsBySource(reviewId: string, query: string, 
   return response.json()
 }
 
-export async function saveExample(reviewId: string, example: SaveExample): Promise<Example> {
+// Both kinds of example are saved through one endpoint; the source tells them apart
+export async function saveCorpusExample(reviewId: string, example: SaveCorpusExample): Promise<Example> {
+  const { corpus, tokenNumber, query, citation, matchStart, matchEnd, reference } = example
   const response = await request(`/api/reviews/${reviewId}/examples`, {
-    method: 'POST', body: JSON.stringify(example),
+    method: 'POST',
+    body: JSON.stringify({ source: 'CORPUS', corpus, tokenNumber, query, citation, matchStart, matchEnd, reference }),
+  })
+  return response.json()
+}
+
+export async function saveExternalExample(reviewId: string, example: SaveExternalExample): Promise<Example> {
+  const { query, citation, url } = example
+  const response = await request(`/api/reviews/${reviewId}/examples`, {
+    method: 'POST', body: JSON.stringify({ source: 'EXTERNAL', query, citation, url }),
   })
   return response.json()
 }
@@ -60,7 +72,7 @@ export async function deleteExamplesBySource(reviewId: string, corpus: string | 
   await request(`/api/reviews/${reviewId}/examples?${parameters}`, { method: 'DELETE' })
 }
 
-export async function saveCorpusExamples(reviewId: string, selection: SelectCorpusExamples): Promise<void> {
+export async function selectCorpusExamples(reviewId: string, selection: SelectCorpusExamples): Promise<void> {
   const { includeWordForms, ...requestBody } = selection
   await request(`/api/reviews/${reviewId}/examples/select`, {
     method: 'POST', body: JSON.stringify({ ...requestBody, exactOnly: !includeWordForms }),

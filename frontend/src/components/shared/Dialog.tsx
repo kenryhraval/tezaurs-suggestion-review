@@ -16,6 +16,7 @@ export function Dialog({ title, size, headerActions, busy, scrollContent = false
   children }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
+
   const sizeClass = size ? ` ${size}-dialog` : ''
   const scrollClass = scrollContent || size === 'tall' ? ' scroll-content-dialog' : ''
 

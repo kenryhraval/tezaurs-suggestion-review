@@ -3,6 +3,7 @@ import { LinkIcon } from '../shared/LinkIcon'
 
 export function TezaursEntryLink({ humanKey }: { humanKey: string }) {
   const label = `Atvērt ${humanKey} Tēzaurā (jaunā cilnē)`
+
   return (
     <a
       className="icon-button tezaurs-entry-link"

@@ -25,15 +25,19 @@ export function CorpusSearch({ reviewId, initialQuery, editable }: Props) {
   const [includeWordForms, setIncludeWordForms] = useState(false)
   const [showSavedExamples, setShowSavedExamples] = useState(false)
   const [openedCorpus, setOpenedCorpus] = useState<ExampleSourceCount | null>(null)
+
   // Saved examples belong to the perēklis and reload after example edits; corpus counts only depend on the search.
   // Only the query for the submitted kind of search loads.
   const savedCounts = useQuery(queries.exampleCountsBySource(reviewId,
     submittedSearch?.savedOnly ? submittedSearch.query : null))
   const corpusCounts = useQuery(queries.corpusCounts(submittedSearch?.savedOnly ? null : submittedSearch))
+
   const search = submittedSearch?.savedOnly ? savedCounts : corpusCounts
   const counts = search.data
-  const searchError = search.error ? errorMessage(search.error, 'Neizdevās ielādēt meklēšanas rezultātus.') : ''
-  const someCorporaUnavailable = counts?.some((source) => 'error' in source && source.error) ?? false
+  // An unavailable corpus does not fail the search: the server reports it and the other corpora are shown
+  const unavailableCorpora = submittedSearch?.savedOnly ? [] : corpusCounts.data?.filter((corpus) => corpus.error) ?? []
+  const unavailableMessage = unavailableCorpora[0]?.error ?? null
+  const allCorporaUnavailable = counts !== undefined && counts.length > 0 && unavailableCorpora.length === counts.length
 
   function startSearch(nextSearch: SubmittedSearch) {
     setOpenedCorpus(null)
@@ -64,7 +68,7 @@ export function CorpusSearch({ reviewId, initialQuery, editable }: Props) {
 
   const visibleSources = counts?.filter((source) => (source.total ?? 0) > 0) ?? []
 
-  let emptyMessage = someCorporaUnavailable ? 'Pieejamajos korpusos sakritību nav.' : 'Korpusos sakritību nav.'
+  let emptyMessage = unavailableCorpora.length > 0 ? 'Pieejamajos korpusos sakritību nav.' : 'Korpusos sakritību nav.'
   if (submittedSearch?.savedOnly) {
     emptyMessage = submittedSearch.query ? 'Atzīmētajos piemēros sakritību nav.' : 'Nav atzīmētu piemēru.'
   }
@@ -119,11 +123,11 @@ export function CorpusSearch({ reviewId, initialQuery, editable }: Props) {
         {submittedSearch.savedOnly ? 'Meklē atzīmētajos piemēros…' : 'Meklē korpusos…'}
       </p>}
 
-      {someCorporaUnavailable && (
-        <p className="muted">Daļa korpusu nebija pieejami.</p>
+      {unavailableMessage && (
+        <p className="error" role="alert">{unavailableMessage}</p>
       )}
 
-      {searchError && <p className="error" role="alert">{searchError}</p>}
+      {search.error && <p className="error" role="alert">{errorMessage(search.error)}</p>}
 
       {visibleSources.length > 0 && (
         <ul
@@ -148,7 +152,7 @@ export function CorpusSearch({ reviewId, initialQuery, editable }: Props) {
         </ul>
       )}
 
-      {counts && !search.isLoading && visibleSources.length === 0 && <p className="muted">{emptyMessage}</p>}
+      {counts && !search.isLoading && !allCorporaUnavailable && visibleSources.length === 0 && <p className="muted">{emptyMessage}</p>}
 
       {openedCorpus && submittedSearch && <ExampleSourceDialog
         key={String(openedCorpus.id)}

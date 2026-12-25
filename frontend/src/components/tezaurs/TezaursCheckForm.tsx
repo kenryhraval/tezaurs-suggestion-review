@@ -7,7 +7,7 @@ import { SearchField } from '../shared/SearchField'
 import { TezaursEntryLink } from './TezaursEntryLink'
 import { TezaursSensePreview } from './TezaursSensePreview'
 import { errorMessage } from '../../api/request'
-import { useRefreshReview } from '../../api/queryClient'
+import { useReviewMutation } from '../../api/queryClient'
 import { queries } from '../../api/queries'
 import { ReviewSection } from '../review/ReviewSection'
 import * as reviewsApi from '../../api/reviews'
@@ -16,33 +16,34 @@ type Props = {
   review: Review
 }
 
-type Confirmation =
-  | { kind: 'selection', selection: SaveReviewType }
-  | { kind: 'meaning', decision: SaveMeaningDecision }
-
-export function TezaursCheckForm({
-  review,
-}: Props) {
-  const refreshReview = useRefreshReview(review.id)
+export function TezaursCheckForm({ review }: Props) {
   const { reviewedTerm, type: reviewType, matchedEntryId } = review
+
+  const searchId = useId()
+  const [query, setQuery] = useState(reviewedTerm)
+  const [submittedTerm, setSubmittedTerm] = useState<string | null>(null)
+  const [pendingEntry, setPendingEntry] = useState<TezaursEntryCandidate | null>(null)
+  // Decisions that delete work or close the perēklis are confirmed first
+  const [confirmingSelection, setConfirmingSelection] = useState<SaveReviewType | null>(null)
+  const [confirmingMeaning, setConfirmingMeaning] = useState<SaveMeaningDecision | null>(null)
+
+  const matched = useQuery(queries.tezaursEntry(matchedEntryId))
+  const search = useQuery(queries.tezaursSearch(submittedTerm))
+
+  const saveType = useReviewMutation(review.id, (selection: SaveReviewType) =>
+    reviewsApi.changeReviewType(review.id, selection))
+  const saveMeaningCheck = useReviewMutation(review.id, (decision: SaveMeaningDecision) =>
+    reviewsApi.recordTezaursMeaningCheck(review.id, decision))
+
   // Imported "Jau ir" perēkļi have no saved decision; their status alone means the meaning exists.
   const savedMeaningExists = review.status === 'ALREADY_EXISTS' ? true : review.meaningAlreadyExists ?? null
   const editable = can(review, 'DECIDE_DICTIONARY')
-  const matched = useQuery(queries.tezaursEntry(matchedEntryId))
   const matchedEntry = matched.data ?? null
-  const matchedError = matched.error ? errorMessage(matched.error, 'Neizdevās ielādēt Tēzaura šķirkli.') : ''
   const loading = matched.isLoading
-  const [serverError, setServerError] = useState('')
-  const [pendingEntry, setPendingEntry] = useState<TezaursEntryCandidate | null>(null)
-  const searchId = useId()
-  const [submittedTerm, setSubmittedTerm] = useState<string | null>(null)
-  const [query, setQuery] = useState(reviewedTerm)
-  const search = useQuery(queries.tezaursSearch(submittedTerm))
   const candidates = search.data ?? []
   const searching = search.isLoading
-  const searchError = search.error ? errorMessage(search.error, 'Neizdevās pārbaudīt vārdnīcā.') : ''
-  const [saving, setSaving] = useState(false)
-  const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
+  // Only one decision is saved at a time
+  const saving = saveType.isPending || saveMeaningCheck.isPending
   const pending = editable ? pendingEntry : null
   const selectedEntryId = pending?.id ?? matchedEntryId
   const candidateInResults = candidates.find((candidate) => candidate.id === selectedEntryId)
@@ -62,10 +63,15 @@ export function TezaursCheckForm({
     setSubmittedTerm(term)
   }
 
-  function cancelConfirmation() {
-    if (confirmation?.kind === 'selection') setPendingEntry(null)
-    setConfirmation(null)
-    setServerError('')
+  function cancelSelection() {
+    setPendingEntry(null)
+    setConfirmingSelection(null)
+    saveType.reset()
+  }
+
+  function cancelMeaning() {
+    setConfirmingMeaning(null)
+    saveMeaningCheck.reset()
   }
 
   function selectEntryCandidate(candidate: TezaursEntryCandidate) {
@@ -86,24 +92,14 @@ export function TezaursCheckForm({
     requestSelection({ type: 'ENTRY', matchedEntryId: null })
   }
 
-  async function saveSelection(selection: SaveReviewType) {
-    await reviewsApi.changeReviewType(review.id, selection)
-    await refreshReview()
-  }
-
-  async function saveMeaningDecision(decision: SaveMeaningDecision) {
-    await reviewsApi.recordTezaursMeaningCheck(review.id, decision)
-    await refreshReview()
-  }
-
   function selectMeaningMatch(meaningExists: boolean) {
     if (!entryConfirmed || matchedEntryId === null || (!meaningExists && savedMeaningExists === false)) return
     const decision = { matchedEntryId, meaningAlreadyExists: meaningExists }
     if (meaningExists) {
-      setServerError('')
-      setConfirmation({ kind: 'meaning', decision })
+      saveMeaningCheck.reset()
+      setConfirmingMeaning(decision)
     } else {
-      void save(() => saveMeaningDecision(decision))
+      saveMeaning(decision)
     }
   }
 
@@ -112,45 +108,48 @@ export function TezaursCheckForm({
       && (reviewType !== selection.type || matchedEntryId !== selection.matchedEntryId)
 
     if (resetWork) {
-      setServerError('')
-      setConfirmation({ kind: 'selection', selection })
+      saveType.reset()
+      setConfirmingSelection(selection)
     } else {
-      void save(() => saveSelection(selection))
+      saveSelection(selection)
     }
   }
 
-  async function save(action: () => Promise<void>) {
-    if (!editable || saving) {
-      return
-    }
-    setSaving(true)
-    setServerError('')
-    try {
-      await action()
-      setPendingEntry(null)
-      setConfirmation(null)
-    } catch (cause) {
-      setServerError(errorMessage(cause, 'Neizdevās saglabāt izvēli.'))
-    } finally {
-      setSaving(false)
-    }
+  function saveSelection(selection: SaveReviewType) {
+    saveType.mutate(selection, {
+      onSuccess: () => {
+        setPendingEntry(null)
+        setConfirmingSelection(null)
+      },
+    })
+  }
+
+  function saveMeaning(decision: SaveMeaningDecision) {
+    saveMeaningCheck.mutate(decision, { onSuccess: () => setConfirmingMeaning(null) })
   }
 
   const alreadyExistsMessage = 'Perēklis pāries stāvoklī “Jau ir”. Esošos labojumus veiciet Tēzaurā.'
   const resetMessage = 'Mainot šķirkļa izvēli, tiks dzēsti visi saglabātie piemēri, nozīmes un melnraksts. Iesūtītie ieteikumi paliks perēklī.'
 
   const dialogs = <>
-    {confirmation && (
+    {confirmingSelection && (
       <ConfirmationDialog
-        title={confirmation.kind === 'selection' ? 'Mainīt šķirkļa izvēli' : undefined}
-        message={confirmation.kind === 'selection' ? resetMessage : alreadyExistsMessage}
-        error={serverError}
-        busy={saving}
-        destructive={confirmation.kind === 'selection'}
-        onConfirm={() => save(() => confirmation.kind === 'selection'
-          ? saveSelection(confirmation.selection)
-          : saveMeaningDecision(confirmation.decision))}
-        onCancel={cancelConfirmation}
+        title="Mainīt šķirkļa izvēli"
+        message={resetMessage}
+        error={errorMessage(saveType.error)}
+        busy={saveType.isPending}
+        destructive
+        onConfirm={() => saveSelection(confirmingSelection)}
+        onCancel={cancelSelection}
+      />
+    )}
+    {confirmingMeaning && (
+      <ConfirmationDialog
+        message={alreadyExistsMessage}
+        error={errorMessage(saveMeaningCheck.error)}
+        busy={saveMeaningCheck.isPending}
+        onConfirm={() => saveMeaning(confirmingMeaning)}
+        onCancel={cancelMeaning}
       />
     )}
   </>
@@ -158,9 +157,12 @@ export function TezaursCheckForm({
   return (
     <ReviewSection className="tezaurs-check" title="2. Pārbaude vārdnīcā" dialogs={dialogs}>
 
-      {serverError && !confirmation && <p className="error" role="alert">{serverError}</p>}
+      {saveType.error && !confirmingSelection && <p className="error" role="alert">{errorMessage(saveType.error)}</p>}
+      {saveMeaningCheck.error && !confirmingMeaning && (
+        <p className="error" role="alert">{errorMessage(saveMeaningCheck.error)}</p>
+      )}
       {loading && <p className="muted" role="status">Ielādē izvēlēto šķirkli…</p>}
-      {matchedError && <p className="error" role="alert">{matchedError}</p>}
+      {matched.error && <p className="error" role="alert">{errorMessage(matched.error)}</p>}
 
       <fieldset className="review-controls">
         <h4 className="review-subheading">2.1. Šķirkļa izvēle</h4>
@@ -182,8 +184,8 @@ export function TezaursCheckForm({
           />
         </form>
         {searching && <p className="muted" role="status">Meklē šķirkļus…</p>}
-        {searchError && <p className="error" role="alert">{searchError}</p>}
-        {submittedTerm !== null && !searching && !searchError && candidates.length === 0 && (
+        {search.error && <p className="error" role="alert">{errorMessage(search.error)}</p>}
+        {submittedTerm !== null && !searching && !search.error && candidates.length === 0 && (
           <p className="muted">Atbilstoši šķirkļi netika atrasti.</p>
         )}
         {displayedCandidates.length > 0 && <ul className="review-result-list">

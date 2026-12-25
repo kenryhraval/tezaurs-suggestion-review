@@ -1,7 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import * as examplesApi from '../../api/examples'
 import type { Review, UsageDecision } from '../../api/types'
-import { useRefreshReview } from '../../api/queryClient'
+import { useReviewMutation } from '../../api/queryClient'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { CorpusSearch } from './CorpusSearch'
 import { EditDialog } from '../shared/EditDialog'
@@ -15,58 +15,33 @@ type Props = {
 }
 
 export function UsageCheck({ review }: Props) {
-  const refreshReview = useRefreshReview(review.id)
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
   const [addingSource, setAddingSource] = useState(false)
   const [pendingDecision, setPendingDecision] = useState<UsageDecision | null>(null)
+
+  const saveSource = useReviewMutation(review.id, (source: { citation: string, url: string }) =>
+    examplesApi.saveExternalExample(review.id, { ...source, query: review.reviewedTerm }))
+  const saveDecision = useReviewMutation(review.id, (decision: UsageDecision) =>
+    reviewsApi.recordUsageDecision(review.id, decision))
+
   const editable = can(review, 'EDIT_EXAMPLES')
   const canDecide = can(review, 'DECIDE_USAGE')
   const usageDecision = review.usageDecision ?? null
+  const saving = saveSource.isPending || saveDecision.isPending
 
-  async function handleSaveExternalExample(event: FormEvent<HTMLFormElement>) {
+  function handleSaveExternalExample(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
-    setSaving(true)
-    setError('')
-    try {
-      await examplesApi.saveExample(review.id, {
-        source: 'EXTERNAL',
-        corpus: null,
-        tokenNumber: null,
-        query: review.reviewedTerm,
-        citation: String(data.get('citation')),
-        url: String(data.get('url')),
-        reference: null,
-      })
-      await refreshReview()
-      setAddingSource(false)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās saglabāt avotu.'))
-    } finally {
-      setSaving(false)
-    }
+    saveSource.mutate({ citation: String(data.get('citation')), url: String(data.get('url')) },
+      { onSuccess: () => setAddingSource(false) })
   }
 
-  async function saveUsageDecision(decision: UsageDecision) {
-    if (!canDecide || saving) {
-      return
-    }
-    setSaving(true)
-    setError('')
-    try {
-      await reviewsApi.recordUsageDecision(review.id, decision)
-      await refreshReview()
-      setPendingDecision(null)
-    } catch (cause) {
-      setError(errorMessage(cause, 'Neizdevās saglabāt izvēli.'))
-    } finally {
-      setSaving(false)
-    }
+  function saveUsageDecision(decision: UsageDecision) {
+    if (!canDecide || saving) return
+    saveDecision.mutate(decision, { onSuccess: () => setPendingDecision(null) })
   }
 
   function handleDecisionSelection(decision: UsageDecision) {
-    setError('')
+    saveDecision.reset()
     if (decision === 'USED') {
       saveUsageDecision(decision)
     } else {
@@ -75,13 +50,8 @@ export function UsageCheck({ review }: Props) {
   }
 
   function openSourceForm() {
-    setError('')
+    saveSource.reset()
     setAddingSource(true)
-  }
-
-  function closeSourceForm() {
-    setAddingSource(false)
-    setError('')
   }
 
   const dialogs = <>
@@ -89,21 +59,18 @@ export function UsageCheck({ review }: Props) {
       message={pendingDecision === 'NOT_CONFIRMED'
         ? 'Perēklis tiks atlikts stāvoklī “Trūkst datu”. Lai turpinātu darbu, tas būs jāpaņem apstrādē.'
         : 'Perēklis pāries stāvoklī “Izdoma”. Lai turpinātu darbu, tas būs jāpaņem apstrādē.'}
-      error={error}
+      error={errorMessage(saveDecision.error)}
       busy={saving}
       onConfirm={() => saveUsageDecision(pendingDecision)}
-      onCancel={() => {
-        setPendingDecision(null)
-        setError('')
-      }}
+      onCancel={() => { setPendingDecision(null); saveDecision.reset() }}
     />}
     {addingSource && <EditDialog
       title="Pievienot citu avotu"
-      error={error}
+      error={errorMessage(saveSource.error)}
       busy={saving}
       wide={false}
       onSubmit={(event) => handleSaveExternalExample(event)}
-      onCancel={closeSourceForm}
+      onCancel={() => setAddingSource(false)}
     >
       <label>Avota saite<input
         className="form-control form-control-sm"
@@ -144,8 +111,8 @@ export function UsageCheck({ review }: Props) {
           Pievienot citu avotu
         </button>
       </div>
-      {error && !addingSource && !pendingDecision && (
-        <p className="error" role="alert">{error}</p>
+      {saveDecision.error && !pendingDecision && (
+        <p className="error" role="alert">{errorMessage(saveDecision.error)}</p>
       )}
       <h4 className="review-subheading">3.2. Lietojuma izvērtējums</h4>
       <p className="review-subtitle">{review.type === 'ENTRY'

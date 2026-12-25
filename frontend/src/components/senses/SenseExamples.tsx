@@ -9,7 +9,7 @@ import { ExampleToggle } from '../shared/ExampleToggle'
 import { ExampleText } from '../shared/ExampleText'
 import { ExampleEditDialog } from '../shared/ExampleEditDialog'
 import { errorMessage } from '../../api/request'
-import { useRefreshReview } from '../../api/queryClient'
+import { useReviewMutation } from '../../api/queryClient'
 import { queries } from '../../api/queries'
 
 type Props = {
@@ -24,24 +24,25 @@ type Props = {
 const PAGE_SIZE = 10
 
 export function SenseExamples({ reviewId, senseId, active, busy, editable }: Props) {
-  const refreshReview = useRefreshReview(reviewId)
-  const [saving, setSaving] = useState(false)
-  const [approvalError, setApprovalError] = useState('')
   const [editingExample, setEditingExample] = useState<Example | null>(null)
   const [requestedPage, setRequestedPage] = useState(0)
   const [approvedOnly, setApprovedOnly] = useState(false)
   const listRef = useRef<HTMLDivElement>(null)
+
   const pageQuery = useQuery({
     ...queries.senseExamples(reviewId, senseId ?? null, approvedOnly, requestedPage, PAGE_SIZE),
     enabled: active,
     // Keep the previous rows visible while the next page loads
     placeholderData: keepPreviousData,
   })
+
+  const toggleApproval = useReviewMutation(reviewId, (example: Example) =>
+    examplesApi.updateExample(reviewId, example.id, example.senseId, !example.approved))
+
   const result = pageQuery.data
   // Also while the shown page reloads after a change; its rows stay visible meanwhile
   const loading = active && pageQuery.isFetching
-  const error = pageQuery.error ? errorMessage(pageQuery.error, 'Neizdevās ielādēt piemērus.') : ''
-  const disabled = busy || loading || saving
+  const disabled = busy || loading || toggleApproval.isPending
   // Examples can be approved only within a sense
   const canApprove = Boolean(senseId)
 
@@ -50,25 +51,6 @@ export function SenseExamples({ reviewId, senseId, active, busy, editable }: Pro
     listRef.current?.scrollTo({ top: 0 })
   }
 
-  async function handleSaveExample(targetSenseId: string | null, approved: boolean) {
-    if (!editingExample) return
-    await examplesApi.updateExample(reviewId, editingExample.id, targetSenseId, approved)
-    await refreshReview()
-    setEditingExample(null)
-  }
-
-  async function handleApprovalChange(example: Example) {
-    setSaving(true)
-    setApprovalError('')
-    try {
-      await examplesApi.updateExample(reviewId, example.id, example.senseId, !example.approved)
-      await refreshReview()
-    } catch (cause) {
-      setApprovalError(errorMessage(cause, 'Neizdevās mainīt piemēra apstiprinājumu.'))
-    } finally {
-      setSaving(false)
-    }
-  }
 
   return <>
     {canApprove && <label className="sense-examples-filter">
@@ -87,9 +69,9 @@ export function SenseExamples({ reviewId, senseId, active, busy, editable }: Pro
       aria-label="Nozīmes piemēri"
       tabIndex={0}
     >
-      {error && <p className="error" role="alert">{error}</p>}
-      {approvalError && <p className="error" role="alert">{approvalError}</p>}
-      {!loading && !error && result?.items.length === 0 && <p className="muted">
+      {pageQuery.error && <p className="error" role="alert">{errorMessage(pageQuery.error)}</p>}
+      {toggleApproval.error && <p className="error" role="alert">{errorMessage(toggleApproval.error)}</p>}
+      {!loading && !pageQuery.error && result?.items.length === 0 && <p className="muted">
         {approvedOnly ? 'Nav apstiprinātu piemēru.' : 'Piemēri nav piesaistīti.'}
       </p>}
       {result?.items.map((example) => <article
@@ -115,7 +97,7 @@ export function SenseExamples({ reviewId, senseId, active, busy, editable }: Pro
             label={example.approved ? 'Atcelt piemēra apstiprinājumu' : 'Apstiprināt piemēru'}
             action="approve"
             disabled={disabled || !editable}
-            onToggle={() => void handleApprovalChange(example)}
+            onToggle={() => toggleApproval.mutate(example)}
           />}
           <EditButton
             label="Mainīt piemēra nozīmi"
@@ -142,7 +124,6 @@ export function SenseExamples({ reviewId, senseId, active, busy, editable }: Pro
     {editingExample && <ExampleEditDialog
       example={editingExample}
       reviewId={reviewId}
-      onSave={handleSaveExample}
       onClose={() => setEditingExample(null)}
     />}
   </>

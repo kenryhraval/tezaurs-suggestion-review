@@ -2,7 +2,7 @@ import { useId, useState, type KeyboardEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import * as senseModelsApi from '../../api/senseModels'
 import * as sensesApi from '../../api/senses'
-import type { Sense } from '../../api/types'
+import type { SaveSense, Sense } from '../../api/types'
 import { Dialog } from '../shared/Dialog'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ModelSelector } from '../shared/ModelSelector'
@@ -10,7 +10,7 @@ import { TezaursGloss } from '../tezaurs/TezaursGloss'
 import { SenseFields } from './SenseFields'
 import { SenseExamples } from './SenseExamples'
 import { errorMessage } from '../../api/request'
-import { useRefreshReview } from '../../api/queryClient'
+import { useReviewMutation } from '../../api/queryClient'
 import { queries } from '../../api/queries'
 
 type Props = {
@@ -24,36 +24,42 @@ type Props = {
 
 export function SenseDialog({ reviewId, sense, busy: listBusy,
   editable: reviewEditable, onClose }: Props) {
-  const refreshReview = useRefreshReview(reviewId)
-  const { data: senses = [] } = useQuery(queries.senses(reviewId))
   const [selectedTab, setTab] = useState<'sense' | 'examples'>('sense')
   const tabsId = useId()
   const [gloss, setGloss] = useState(sense.gloss)
-  const generatedDefinition = sense.generatedDefinition
   const [parentSenseId, setParentSenseId] = useState(sense.parentSenseId ?? '')
-  const [saving, setSaving] = useState(false)
-  const [error, setError] = useState('')
+  const [inputError, setInputError] = useState('')
   const [confirmingDeletion, setConfirmingDeletion] = useState(false)
   const [confirmingDefinition, setConfirmingDefinition] = useState(false)
-  const modelsQuery = useQuery({ ...queries.definitionModels, enabled: reviewEditable })
-  const definitionModelsError = modelsQuery.error ? errorMessage(modelsQuery.error, 'Neizdevās ielādēt modeļus.') : ''
   const [definitionModelId, setDefinitionModelId] = useState('')
   const [mergeTargetId, setMergeTargetId] = useState<string | null>(null)
+
+  const { data: senses = [] } = useQuery(queries.senses(reviewId))
+  const modelsQuery = useQuery({ ...queries.definitionModels, enabled: reviewEditable })
+  const { data: exampleCounts } = useQuery(queries.exampleCountsBySense(reviewId))
+
+  const save = useReviewMutation(reviewId, (fields: Omit<SaveSense, 'approved'>) =>
+    sensesApi.updateSense(reviewId, sense.id, { ...fields, approved: sense.approved }))
+  const remove = useReviewMutation(reviewId, () => sensesApi.deleteSense(reviewId, sense.id))
+  const merge = useReviewMutation(reviewId, (targetId: string) => sensesApi.mergeSenses(reviewId, sense.id, targetId))
+  const generateDefinition = useReviewMutation(reviewId, (modelId: string) =>
+    senseModelsApi.generateSenseDefinition(reviewId, sense.id, modelId))
+
+  const generatedDefinition = sense.generatedDefinition
+  const saveError = inputError || errorMessage(save.error)
   const existing = sense.existingSenseId !== null
   const hasClusteringResult = Boolean(sense.modelReason || sense.modelSenseType || sense.modelConfidence !== null)
   const showSenseTab = !existing || reviewEditable || Boolean(generatedDefinition) || hasClusteringResult
   const tab = showSenseTab ? selectedTab : 'examples'
   const definitionModels = modelsQuery.data
-  const selectedModel = definitionModels?.find((model) => model.id === definitionModelId)
-    ?? definitionModels?.[0]
-  const busy = saving || listBusy
-  const { data: exampleCounts } = useQuery(queries.exampleCountsBySense(reviewId))
+  const selectedModel = definitionModels?.find((model) => model.id === definitionModelId) ?? definitionModels?.[0]
+  // Only one change runs at a time
+  const busy = save.isPending || remove.isPending || merge.isPending || generateDefinition.isPending || listBusy
   const exampleCount = exampleCounts ? exampleCounts.bySense[sense.id] ?? 0 : null
   const mergeTargets = senses.filter((item) => item.id !== sense.id)
   const hasSubsenses = senses.some((item) => item.parentSenseId === sense.id)
   const mergeTarget = hasSubsenses ? undefined : mergeTargets.find((item) => item.id === mergeTargetId)
-  const parentOptions = senses.filter((item) => item.id !== sense.id
-    && item.parentSenseId === null)
+  const parentOptions = senses.filter((item) => item.id !== sense.id && item.parentSenseId === null)
   const title = existing ? <TezaursGloss gloss={sense.gloss} /> : sense.gloss
 
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
@@ -71,64 +77,23 @@ export function SenseDialog({ reviewId, sense, busy: listBusy,
     document.getElementById(`${tabsId}-${nextTab}`)?.focus()
   }
 
-  async function runAction(action: () => Promise<void>) {
-    if (busy) return
-    setSaving(true)
-    setError('')
-    try {
-      await action()
-    } catch (cause) {
-      setError(errorMessage(cause, 'Darbību neizdevās saglabāt.'))
-    } finally {
-      setSaving(false)
-    }
-  }
-
-  async function saveSense() {
+  function handleSave() {
     if (!gloss.trim()) {
-      setError('Norādiet skaidrojumu.')
+      setInputError('Norādiet skaidrojumu.')
       return
     }
-    await sensesApi.saveSense(reviewId, {
-      id: sense.id,
-      gloss: gloss.trim(),
-      approved: sense.approved,
-      parentSenseId: parentSenseId || null,
-    })
-    await refreshReview()
-    onClose()
-  }
-
-  function handleDelete() {
-    return runAction(async () => {
-      await sensesApi.deleteSense(reviewId, sense.id)
-      await refreshReview()
-      onClose()
-    })
+    setInputError('')
+    save.mutate({ gloss: gloss.trim(), parentSenseId: parentSenseId || null }, { onSuccess: onClose })
   }
 
   function handleMerge() {
     if (!mergeTarget) return
-    return runAction(async () => {
-      await sensesApi.mergeSenses(reviewId, sense.id, mergeTarget.id)
-      await refreshReview()
-      onClose()
-    })
+    merge.mutate(mergeTarget.id, { onSuccess: onClose })
   }
 
   function handleGenerateDefinition() {
     if (!selectedModel) return
-
-    return runAction(async () => {
-      await senseModelsApi.generateSenseDefinition(reviewId, sense.id, selectedModel.id)
-      await refreshReview()
-      setConfirmingDefinition(false)
-    })
-  }
-
-  function openDefinitionConfirmation() {
-    setError('')
-    setConfirmingDefinition(true)
+    generateDefinition.mutate(selectedModel.id, { onSuccess: () => setConfirmingDefinition(false) })
   }
 
   return <Dialog
@@ -202,14 +167,14 @@ export function SenseDialog({ reviewId, sense, busy: listBusy,
             disabled={busy || !selectedModel}
             onChange={setDefinitionModelId}
           />
-          {definitionModelsError && <span className="error" role="alert">{definitionModelsError}</span>}
+          {modelsQuery.error && <span className="error" role="alert">{errorMessage(modelsQuery.error)}</span>}
           <div className="model-buttons">
             <button
               className="text-action"
               type="button"
               disabled={busy || !selectedModel}
               aria-haspopup="dialog"
-              onClick={openDefinitionConfirmation}
+              onClick={() => { generateDefinition.reset(); setConfirmingDefinition(true) }}
             >Piedāvāt skaidrojumu</button>
           </div>
         </div>}
@@ -245,7 +210,7 @@ export function SenseDialog({ reviewId, sense, busy: listBusy,
               aria-label="Mērķa nozīme"
               value={mergeTargetId ?? ''}
               disabled={busy || !reviewEditable || mergeTargets.length === 0}
-              onChange={(event) => { setError(''); setMergeTargetId(event.target.value) }}
+              onChange={(event) => { merge.reset(); setMergeTargetId(event.target.value) }}
             >
               <option value="" disabled>Izvēlieties nozīmi</option>
               {mergeTargets.map((target) => <option key={target.id} value={target.id}>
@@ -271,44 +236,44 @@ export function SenseDialog({ reviewId, sense, busy: listBusy,
         editable={reviewEditable}
       />
     </div>
-    {error && !confirmingDeletion && !confirmingDefinition && !mergeTarget && <p className="error" role="alert">{error}</p>}
+    {saveError && <p className="error" role="alert">{saveError}</p>}
     {tab === 'sense' && !existing && <div className="modal-footer">
       <button
         className="btn btn-sm dialog-destructive-action"
         type="button"
         disabled={busy || !reviewEditable}
-        onClick={() => { setError(''); setConfirmingDeletion(true) }}
+        onClick={() => { remove.reset(); setConfirmingDeletion(true) }}
       >Dzēst</button>
       <button
         type="button"
         className="btn btn-sm dialog-primary-action"
         disabled={busy || !reviewEditable}
-        onClick={() => runAction(saveSense)}
+        onClick={handleSave}
       >Saglabāt</button>
     </div>}
     {confirmingDeletion && <ConfirmationDialog
       message="Nozīme tiks dzēsta. Tās piemēri saglabāsies kā nepiesaistīti, un to apstiprinājumi tiks atcelti."
-      error={error}
-      busy={saving}
-      onConfirm={handleDelete}
-      onCancel={() => { setConfirmingDeletion(false); setError('') }}
+      error={errorMessage(remove.error)}
+      busy={remove.isPending}
+      onConfirm={() => remove.mutate(undefined, { onSuccess: onClose })}
+      onCancel={() => setConfirmingDeletion(false)}
     />}
     {confirmingDefinition && selectedModel && <ConfirmationDialog
       title="Piedāvāt skaidrojumu"
       message="Modelis izmantos līdz 10 šīs nozīmes apstiprinātajiem piemēriem un citu nozīmju skaidrojumus. Modelim nosūta tikai piemērus, kuros var atzīmēt meklēto vārdu."
       progressMessage="Veido skaidrojumu…"
-      error={error}
-      busy={saving}
+      error={errorMessage(generateDefinition.error)}
+      busy={generateDefinition.isPending}
       onConfirm={handleGenerateDefinition}
-      onCancel={() => { setConfirmingDefinition(false); setError('') }}
+      onCancel={() => setConfirmingDefinition(false)}
     />}
     {mergeTarget && <ConfirmationDialog
       title="Apvienot nozīmes"
       message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri tiks pārvietoti, un tie būs jāapstiprina no jauna. Mērķa skaidrojums un apstiprinājums paliks nemainīti.`}
-      error={error}
-      busy={saving}
+      error={errorMessage(merge.error)}
+      busy={merge.isPending}
       onConfirm={handleMerge}
-      onCancel={() => { setMergeTargetId(null); setError('') }}
+      onCancel={() => setMergeTargetId(null)}
     />}
   </Dialog>
 }

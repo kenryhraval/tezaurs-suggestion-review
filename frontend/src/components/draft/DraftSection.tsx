@@ -1,4 +1,3 @@
-import { useState } from 'react'
 import type { Review } from '../../api/types'
 import { useQuery } from '@tanstack/react-query'
 import { queries } from '../../api/queries'
@@ -17,8 +16,8 @@ type Props = {
 export function DraftSection({ review }: Props) {
   // Clustering changes the senses; it waits until they are loaded
   const { isLoading: sensesLoading } = useQuery(queries.senses(review.id))
+
   const editable = can(review, 'EDIT_DRAFT')
-  const [clustering, setClustering] = useState(false)
 
   return <ReviewSection className="draft-section" title="4. Nozīmes un melnraksts">
     <h4 className="review-subheading">4.1. Piemēru klāsterēšana</h4>
@@ -26,7 +25,6 @@ export function DraftSection({ review }: Props) {
     <ExampleClustering
       reviewId={review.id}
       disabled={!editable || sensesLoading}
-      onRunningChange={setClustering}
     />
 
     <h4 className="review-subheading">4.2. Nozīmju sagatavošana</h4>
@@ -34,7 +32,6 @@ export function DraftSection({ review }: Props) {
     <SenseList
       review={review}
       editable={editable}
-      busy={clustering}
     />
 
     {review.type === 'ENTRY' && <>

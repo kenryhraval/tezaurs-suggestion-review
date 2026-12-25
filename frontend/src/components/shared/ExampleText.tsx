@@ -6,6 +6,7 @@ type Props = {
 
 export function ExampleText({ example }: Props) {
   const { citation, matchStart, matchEnd } = example
+
   if (matchStart == null || matchEnd == null) return <>{citation}</>
 
   return <>

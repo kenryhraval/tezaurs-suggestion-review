@@ -29,9 +29,7 @@ export function MainPage() {
   const selectedReview = useRouteLoaderData<Review>('review')
   const location = useLocation()
   const navigation = useNavigation()
-
   const [queueFilters, setQueueFilters] = useState<QueueFilters>(DEFAULT_FILTERS)
-  const { status, typeFilter, assignee, sort, query, page } = queueFilters
 
   const queue = useQuery({
     ...queries.queue({ ...queueFilters, size: PAGE_SIZE }),
@@ -40,11 +38,10 @@ export function MainPage() {
   })
   const assigneesQuery = useQuery(queries.assignees)
 
+  const { status, typeFilter, assignee, sort, query, page } = queueFilters
   const loading = queue.isLoading || queue.isPlaceholderData
   const { items, totalPages, totalItems } = queue.data ?? EMPTY_QUEUE
-  const queueError = queue.error ? errorMessage(queue.error, 'Neizdevās ielādēt ieteikumus.') : ''
   const assignees = assigneesQuery.data ?? []
-  const assigneesError = assigneesQuery.error ? errorMessage(assigneesQuery.error, 'Neizdevās ielādēt valodniekus.') : ''
 
   // The loaded data can make the filters outdated; they are corrected while rendering, before the next request.
   // Queue updates can leave the current page beyond the last page.
@@ -95,7 +92,7 @@ export function MainPage() {
       return <Outlet />
     }
 
-    if (loading || queueError) {
+    if (loading || errorMessage(queue.error)) {
       return null
     }
 
@@ -112,7 +109,7 @@ export function MainPage() {
     <main className="app-shell">
       <AppHeader query={query} onSearch={handleSearch} onHome={resetQueue} />
 
-      {queueError && <p className="error" role="alert">{queueError}</p>}
+      {queue.error && <p className="error" role="alert">{errorMessage(queue.error)}</p>}
 
       <div className="layout">
         <SuggestionList
@@ -123,7 +120,7 @@ export function MainPage() {
           typeFilter={typeFilter}
           assignee={assignee}
           assignees={assignees}
-          assigneesError={assigneesError}
+          assigneesError={errorMessage(assigneesQuery.error)}
           sort={sort}
           page={page}
           totalPages={totalPages}

@@ -7,15 +7,19 @@ export async function listSenses(reviewId: string, signal?: AbortSignal): Promis
 }
 
 // Changes return all senses of the review, in display order, because they can renumber siblings.
-export async function saveSense(reviewId: string, sense: SaveSense): Promise<Sense[]> {
-  const path = `/api/reviews/${reviewId}/senses`
-  const response = await request(sense.id ? `${path}/${sense.id}` : path, {
-    method: sense.id ? 'PUT' : 'POST',
-    body: JSON.stringify({
-      gloss: sense.gloss,
-      approved: sense.approved,
-      parentSenseId: sense.parentSenseId,
-    }),
+// New senses start unapproved.
+export async function createSense(reviewId: string, sense: Omit<SaveSense, 'approved'>): Promise<Sense[]> {
+  const response = await request(`/api/reviews/${reviewId}/senses`, {
+    method: 'POST',
+    body: JSON.stringify({ gloss: sense.gloss, parentSenseId: sense.parentSenseId }),
+  })
+  return response.json()
+}
+
+export async function updateSense(reviewId: string, senseId: string, sense: SaveSense): Promise<Sense[]> {
+  const response = await request(`/api/reviews/${reviewId}/senses/${senseId}`, {
+    method: 'PUT',
+    body: JSON.stringify({ gloss: sense.gloss, parentSenseId: sense.parentSenseId, approved: sense.approved }),
   })
   return response.json()
 }

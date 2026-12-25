@@ -9,37 +9,30 @@ export async function getEntry(reviewId: string, signal?: AbortSignal): Promise<
   return response.json()
 }
 
-export async function updateEntry(
-  reviewId: string,
-  entry: SaveEntry,
-): Promise<Entry> {
-  const response = await request(
-    `/api/reviews/${reviewId}/entry`,
-    { method: 'PUT', body: JSON.stringify(entry) },
-  )
+// Sends only the editable fields, so a whole entry can be passed
+export async function updateEntry(reviewId: string, entry: SaveEntry): Promise<Entry> {
+  const { heading, type, etymology, normativeComment, scientificName, source, notes } = entry
+  const response = await request(`/api/reviews/${reviewId}/entry`, {
+    method: 'PUT',
+    body: JSON.stringify({ heading, type, etymology, normativeComment, scientificName, source, notes }),
+  })
   return response.json()
 }
 
-export async function createLexeme(
-  reviewId: string,
-  lexeme: SaveLexeme,
-): Promise<Lexeme> {
-  const response = await request(
-    `/api/reviews/${reviewId}/entry/lexemes`,
-    { method: 'POST', body: JSON.stringify(lexeme) },
-  )
+// Lexemes are sent with only their editable fields, so a whole lexeme can be passed
+function lexemeBody({ lemma, primary, roleId, paradigmId, stem1, stem2, stem3 }: SaveLexeme) {
+  return JSON.stringify({ lemma, primary, roleId, paradigmId, stem1, stem2, stem3 })
+}
+
+export async function createLexeme(reviewId: string, lexeme: SaveLexeme): Promise<Lexeme> {
+  const response = await request(`/api/reviews/${reviewId}/entry/lexemes`, { method: 'POST', body: lexemeBody(lexeme) })
   return response.json()
 }
 
-export async function updateLexeme(
-  reviewId: string,
-  lexemeId: string,
-  lexeme: SaveLexeme,
-): Promise<Lexeme> {
-  const response = await request(
-    `/api/reviews/${reviewId}/entry/lexemes/${lexemeId}`,
-    { method: 'PUT', body: JSON.stringify(lexeme) },
-  )
+export async function updateLexeme(reviewId: string, lexemeId: string, lexeme: SaveLexeme): Promise<Lexeme> {
+  const response = await request(`/api/reviews/${reviewId}/entry/lexemes/${lexemeId}`, {
+    method: 'PUT', body: lexemeBody(lexeme),
+  })
   return response.json()
 }
 
