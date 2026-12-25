@@ -9,6 +9,7 @@ import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
 import { SearchField } from '../shared/SearchField'
+import { errorMessage } from '../../api/request'
 
 const pageSize = 10
 
@@ -35,20 +36,25 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
     if (pendingPage === null) return
     const controller = new AbortController()
 
-    reviewsApi.getDuplicateReviewCandidates(query.trim(), review.id, pendingPage, controller.signal).then((matches) => {
-      if (controller.signal.aborted) return
-      setResults((previous) => ({
-        items: pendingPage === 0 ? matches : [...(previous?.items ?? []), ...matches],
-        nextPage: matches.length === pageSize ? pendingPage + 1 : null,
-      }))
-      if (pendingPage > 0) setVisibleCount((count) => count + pageSize)
-    }).catch((cause) => {
-      if (!controller.signal.aborted) {
-        setError(cause instanceof Error ? cause.message : 'Neizdevās atrast perēkļus.')
+    const page = pendingPage
+
+    async function loadCandidates() {
+      try {
+        const matches = await reviewsApi.getDuplicateReviewCandidates(query.trim(), review.id, page, controller.signal)
+        if (controller.signal.aborted) return
+        setResults((previous) => ({
+          items: page === 0 ? matches : [...(previous?.items ?? []), ...matches],
+          nextPage: matches.length === pageSize ? page + 1 : null,
+        }))
+        if (page > 0) setVisibleCount((count) => count + pageSize)
+      } catch (cause) {
+        if (!controller.signal.aborted) setError(errorMessage(cause, 'Neizdevās atrast perēkļus.'))
+      } finally {
+        if (!controller.signal.aborted) setPendingPage(null)
       }
-    }).finally(() => {
-      if (!controller.signal.aborted) setPendingPage(null)
-    })
+    }
+
+    void loadCandidates()
 
     return () => controller.abort()
   }, [pendingPage, query, review.id])
@@ -96,7 +102,7 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
       setConfirming(false)
       searchFirstPage()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās apvienot perēkļus.')
+      setError(errorMessage(cause, 'Neizdevās apvienot perēkļus.'))
     } finally {
       setSaving(false)
     }
@@ -106,12 +112,12 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
     <form onSubmit={handleSearch}>
       <label className="review-subtitle" htmlFor={searchId}>Meklējiet perēkļus par to pašu vārdu.</label>
       <SearchField
-        id={searchId}
         label="Meklēt perēkļus"
         value={query}
-        required
+        id={searchId}
         minLength={2}
         maxLength={255}
+        required
         disabled={searching || saving}
         onChange={(value) => {
           setQuery(value)
@@ -164,8 +170,8 @@ export function ReviewMergeSearch({ review, onMerge }: Props) {
     {confirming && onMerge && <ConfirmationDialog
       title="Apvienot perēkļus"
       message={`Atlasīto perēkļu ieteikumi tiks pievienoti perēklim “${review.reviewedTerm}”. Atlasītie perēkļi, to atradumi un melnraksti tiks dzēsti.`}
-      busy={saving}
       error={error}
+      busy={saving}
       onConfirm={handleMerge}
       onCancel={() => { setError(''); setConfirming(false) }}
     />}

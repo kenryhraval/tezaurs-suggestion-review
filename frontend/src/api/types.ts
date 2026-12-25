@@ -41,16 +41,19 @@ export type ReviewPageResponse = {
 
 export type ReviewStage = 'CHECKING_TEZAURS' | 'CHECKING_USAGE' | 'DRAFTING'
 
+// Actions the signed-in user may perform on the review now; the server decides and checks them
+export type ReviewAction = 'TAKE' | 'RELEASE' | 'MARK_READY' | 'DISCARD' | 'COMPLETE'
+  | 'MERGE' | 'DETACH_SUGGESTION' | 'RENAME' | 'CHANGE_LOCK'
+  | 'DECIDE_DICTIONARY' | 'DECIDE_USAGE' | 'EDIT_EXAMPLES' | 'EDIT_DRAFT'
+
+export type CompletionStatus = 'COMPLETED' | 'NEEDS_EXPERT'
+
 export type Review = {
   id: string
   publicId: string
   reviewedTerm: string
   status: ReviewStatus
-  canDetachSuggestion: boolean
-  canEdit: boolean
-  canDecide: boolean
-  canMergeIntoReview: boolean
-  availableStatusActions: ReviewStatus[]
+  allowedActions: ReviewAction[]
   stage: ReviewStage | null
   assignee: string | null
   editingLocked: boolean

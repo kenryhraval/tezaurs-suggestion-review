@@ -18,6 +18,7 @@ import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.corpus.dto.SelectCorpusExamplesRequest;
 import lv.tezaurs.tip.example.service.ExampleService;
+import lv.tezaurs.tip.review.entity.ReviewAction;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import org.junit.jupiter.api.*;
 import org.mockito.ArgumentCaptor;
@@ -111,7 +112,7 @@ class CorpusServiceTest {
     @Test
     void rejectsSelectionWithoutAccessBeforeCallingTheCorpus() {
         doThrow(new ConflictException("Vispirms pabeidziet pārbaudi vārdnīcā."))
-                .when(access).requireCanCollectExamples(any(), eq(EDITOR_USERNAME));
+                .when(access).require(any(), eq(EDITOR_USERNAME), eq(ReviewAction.EDIT_EXAMPLES));
 
         assertThatThrownBy(() -> service.selectAndSaveCorpusExamples(reviewId, createCorpusSelectionRequest(3), EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class).hasMessageContaining("pārbaudi vārdnīcā");

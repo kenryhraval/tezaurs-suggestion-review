@@ -6,6 +6,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.Builder;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewAction;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewType;
@@ -17,11 +18,7 @@ public record ReviewResponse(
         String publicId,
         String reviewedTerm,
         ReviewStatus status,
-        boolean canDetachSuggestion,
-        boolean canEdit,
-        boolean canDecide,
-        boolean canMergeIntoReview,
-        List<ReviewStatus> availableStatusActions,
+        List<ReviewAction> allowedActions,
         ReviewStage stage,
         String assignee,
         boolean editingLocked,
@@ -33,8 +30,7 @@ public record ReviewResponse(
         Instant createdAt,
         List<ReviewSuggestionResponse> sources) {
 
-    public static ReviewResponse from(Review review, List<ReviewStatus> availableStatusActions,
-            boolean canDetachSuggestion, boolean canEdit, boolean canDecide, boolean canMergeIntoReview) {
+    public static ReviewResponse from(Review review, List<ReviewAction> allowedActions) {
         List<ReviewSuggestionResponse> suggestions = review.getSuggestions().stream()
                 .sorted(Comparator.comparingInt(link -> link.getSourceSuggestion().getId()))
                 .map(ReviewSuggestionResponse::from)
@@ -45,11 +41,7 @@ public record ReviewResponse(
                 .publicId(review.getPublicId())
                 .reviewedTerm(review.getReviewedTerm())
                 .status(review.getStatus())
-                .canDetachSuggestion(canDetachSuggestion)
-                .canEdit(canEdit)
-                .canDecide(canDecide)
-                .canMergeIntoReview(canMergeIntoReview)
-                .availableStatusActions(availableStatusActions)
+                .allowedActions(allowedActions)
                 .stage(review.getStage())
                 .assignee(review.getAssignee())
                 .editingLocked(review.isEditingLocked())

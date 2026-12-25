@@ -2,20 +2,20 @@ import { useEffect, useRef, type FormEvent, type ReactNode } from 'react'
 import { Dialog } from './Dialog'
 
 type Props = {
-  message: string
   title?: string
-  children?: ReactNode
-  busy: boolean
-  destructive?: boolean
+  message: string
+  // Shown with a spinner while the confirmed action runs
   progressMessage?: string
   error?: string
+  busy: boolean
+  destructive?: boolean
   onConfirm: () => void
   onCancel: () => void
+  children?: ReactNode
 }
 
-export function ConfirmationDialog({
-  message, title = 'Apstiprināt izvēli', children, busy, destructive = false, progressMessage, error, onConfirm, onCancel,
-}: Props) {
+export function ConfirmationDialog({ title = 'Apstiprināt izvēli', message, progressMessage, error, busy,
+  destructive = false, onConfirm, onCancel, children }: Props) {
   const confirmButtonRef = useRef<HTMLButtonElement>(null)
   const cancelButtonRef = useRef<HTMLButtonElement>(null)
 

@@ -14,6 +14,7 @@ import lv.tezaurs.tip.model.dto.DefinitionResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewAction;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.dto.GenerateDefinitionRequest;
 import lv.tezaurs.tip.sense.dto.SenseResponse;
@@ -35,9 +36,9 @@ public class SenseDefinitionService {
     private final SenseService senseService;
 
     public SenseResponse generateSenseDefinition(UUID reviewId, UUID senseId, GenerateDefinitionRequest request, String username) {
-        // Requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user. No row lock here: the model call is slow, results are checked again when saved.
+        // No row lock here: the model call is slow, results are checked again when saved.
         Review review = reviewAccessService.getReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Sense> savedSenses = senseRepository.findAllByReviewIdOrderByCreatedAtAscIdAsc(reviewId);
         if (savedSenses.stream().noneMatch(sense -> sense.getId().equals(senseId))) {

@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Sense } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
 import { SenseFields } from './SenseFields'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   senses: Sense[]
@@ -28,19 +29,18 @@ export function CreateSenseDialog({ senses, onSave, onClose }: Props) {
       await onSave(definition, parentSenseId || null)
       onClose()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Darbību neizdevās saglabāt.')
+      setError(errorMessage(cause, 'Darbību neizdevās saglabāt.'))
     } finally {
       setSaving(false)
     }
   }
 
-  return <EditDialog title="Pievienot nozīmi" wide={false} busy={saving} error={error} onSubmit={handleSave} onCancel={onClose}>
+  return <EditDialog title="Pievienot nozīmi" error={error} busy={saving} wide={false} onSubmit={handleSave} onCancel={onClose}>
     <SenseFields
       gloss={gloss}
       parentSenseId={parentSenseId}
       parentOptions={senses.filter((sense) => sense.parentSenseId === null)}
       busy={saving}
-      editable
       onGlossChange={setGloss}
       onParentChange={setParentSenseId}
     />

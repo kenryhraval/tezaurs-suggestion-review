@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
 import * as examplesApi from '../../api/examples'
@@ -10,29 +10,26 @@ import { CreateSenseDialog } from './CreateSenseDialog'
 import { SenseDialog } from './SenseDialog'
 import { SenseRow } from './SenseRow'
 import { UnassignedExamplesDialog } from './UnassignedExamplesDialog'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   review: Review
   senses: Sense[]
-  exampleCounts: SavedExampleCounts | null
-  exampleCountsError: string
+  sensesLoading: boolean
   examplesVersion: number
-  loading: boolean
-  readError: string
   editable: boolean
   // Another action (like clustering) is running; the list is read-only meanwhile.
   busy: boolean
-  onSenseUpdated: (sense: Sense) => void
-  onSensesReplaced: (senses: Sense[]) => void
+  onSensesChanged: (senses: Sense[]) => void
   onExamplesChanged: () => void
-  onHistoryChanged: () => void
+  onSenseMovedToNewReview: () => void
 }
 
 type OpenDialog = { kind: 'sense'; senseId: string } | { kind: 'create' } | { kind: 'unassigned' }
 
 // The review's senses: existing Tēzaurs senses, approved new senses (the draft) and unapproved candidates.
-export function SenseList({ review, senses, exampleCounts, exampleCountsError, examplesVersion,
-  loading, readError, editable, busy, onSenseUpdated, onSensesReplaced, onExamplesChanged, onHistoryChanged }: Props) {
+export function SenseList({ review, senses, sensesLoading, examplesVersion, editable, busy,
+  onSensesChanged, onExamplesChanged, onSenseMovedToNewReview }: Props) {
   const [unapprovedExpanded, setUnapprovedExpanded] = useState<boolean | null>(null)
   const showUnapproved = unapprovedExpanded ?? editable
   const [moving, setMoving] = useState(false)
@@ -41,6 +38,8 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
   const [error, setError] = useState('')
   const [detaching, setDetaching] = useState<Sense | null>(null)
   const [detachError, setDetachError] = useState('')
+  const [exampleCounts, setExampleCounts] = useState<SavedExampleCounts | null>(null)
+  const [exampleCountsError, setExampleCountsError] = useState('')
 
   const selectedSense = dialog?.kind === 'sense'
     ? senses.find((sense) => sense.id === dialog.senseId) ?? null
@@ -50,13 +49,31 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
   const approvedSenses = newSenses.filter((sense) => sense.approved)
   const unapprovedSenses = newSenses.filter((sense) => !sense.approved)
 
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadExampleCounts() {
+      try {
+        const counts = await sensesApi.getExampleCountsBySense(review.id, controller.signal)
+        if (controller.signal.aborted) return
+        setExampleCounts(counts)
+        setExampleCountsError('')
+      } catch (cause) {
+        if (!controller.signal.aborted) setExampleCountsError(errorMessage(cause, 'Neizdevās ielādēt piemēru skaitu.'))
+      }
+    }
+
+    void loadExampleCounts()
+    return () => controller.abort()
+  }, [review.id, examplesVersion])
+
   function countSenseExamples(sense: Sense | null) {
     if (!exampleCounts) return null
     return sense ? exampleCounts.bySense[sense.id] ?? 0 : exampleCounts.unassigned
   }
 
   async function handleSaveSense(gloss: string, approved: boolean, parentSenseId: string | null) {
-    onSensesReplaced(await sensesApi.saveSense(review.id, {
+    onSensesChanged(await sensesApi.saveSense(review.id, {
       id: selectedSense?.id,
       gloss,
       approved,
@@ -69,9 +86,9 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
     setMoving(true)
     setError('')
     try {
-      onSensesReplaced(await sensesApi.moveSense(review.id, sense.id, adjacent.id))
+      onSensesChanged(await sensesApi.moveSense(review.id, sense.id, adjacent.id))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās mainīt nozīmju secību.')
+      setError(errorMessage(cause, 'Neizdevās mainīt nozīmju secību.'))
     } finally {
       setMoving(false)
     }
@@ -81,7 +98,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
     setSavingApproval(true)
     setError('')
     try {
-      onSensesReplaced(await sensesApi.saveSense(review.id, {
+      onSensesChanged(await sensesApi.saveSense(review.id, {
         id: sense.id,
         gloss: sense.gloss,
         parentSenseId: sense.parentSenseId,
@@ -89,7 +106,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
       }))
       if (sense.approved) setUnapprovedExpanded(true)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās mainīt nozīmes apstiprinājumu.')
+      setError(errorMessage(cause, 'Neizdevās mainīt nozīmes apstiprinājumu.'))
     } finally {
       setSavingApproval(false)
     }
@@ -100,12 +117,12 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
     setSavingApproval(true)
     setDetachError('')
     try {
-      onSensesReplaced(await sensesApi.detachSense(review.id, detaching.id))
+      onSensesChanged(await sensesApi.detachSense(review.id, detaching.id))
       onExamplesChanged()
-      onHistoryChanged()
+      onSenseMovedToNewReview()
       setDetaching(null)
     } catch (cause) {
-      setDetachError(cause instanceof Error ? cause.message : 'Neizdevās atdalīt nozīmi.')
+      setDetachError(errorMessage(cause, 'Neizdevās atdalīt nozīmi.'))
     } finally {
       setSavingApproval(false)
     }
@@ -113,13 +130,13 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
 
   async function handleDeleteSense() {
     if (!selectedSense) return
-    onSensesReplaced(await sensesApi.deleteSense(review.id, selectedSense.id))
+    onSensesChanged(await sensesApi.deleteSense(review.id, selectedSense.id))
     onExamplesChanged()
   }
 
   async function handleMergeSenses(targetSenseId: string) {
     if (!selectedSense) return
-    onSensesReplaced(await sensesApi.mergeSenses(review.id, selectedSense.id, targetSenseId))
+    onSensesChanged(await sensesApi.mergeSenses(review.id, selectedSense.id, targetSenseId))
     onExamplesChanged()
   }
 
@@ -131,7 +148,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
   const existingRoots = existingSenses.filter((sense) => sense.parentSenseId === null)
   const approvedRoots = approvedSenses.filter((sense) => sense.parentSenseId === null)
   const candidateParentIds = [...new Set(unapprovedSenses.map((sense) => sense.parentSenseId ?? sense.id))]
-  const canInteract = !loading && !busy && !savingApproval && !moving
+  const canInteract = !sensesLoading && !busy && !savingApproval && !moving
 
   function renderSenseRow(sense: Sense, previous?: Sense, next?: Sense) {
     return <SenseRow
@@ -140,10 +157,10 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
       number={senseNumber(sense)}
       exampleCount={countSenseExamples(sense)}
       approvedExampleCount={exampleCounts?.approvedBySense[sense.id] ?? 0}
-      editable={editable}
-      disabled={!canInteract}
       previous={previous}
       next={next}
+      editable={editable}
+      disabled={!canInteract}
       onOpen={() => setDialog({ kind: 'sense', senseId: sense.id })}
       onMove={(adjacent) => handleMoveSense(sense, adjacent)}
       onToggleApproval={() => handleToggleSenseApproval(sense)}
@@ -172,8 +189,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
   }
 
   return <>
-    {loading && senses.length === 0 && <p className="muted">Ielādē nozīmes...</p>}
-    {readError && <p className="error">{readError}</p>}
+    {sensesLoading && senses.length === 0 && <p className="muted" role="status">Ielādē nozīmes…</p>}
     {exampleCountsError && <p className="error" role="alert">{exampleCountsError}</p>}
 
     {review.type === 'SENSE' && <details className="sense-list-disclosure" open>
@@ -233,7 +249,7 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
       {((exampleCounts?.unassigned ?? 0) > 0 || exampleCountsError) && <button
         type="button"
         className="text-action"
-        disabled={loading || busy}
+        disabled={sensesLoading || busy}
         onClick={() => setDialog({ kind: 'unassigned' })}
       >
         Nepiesaistītie piemēri
@@ -249,32 +265,33 @@ export function SenseList({ review, senses, exampleCounts, exampleCountsError, e
       title="Atdalīt nozīmi"
       message={`Nozīme “${detaching.gloss}” un tās piemēri tiks pārvietoti uz jaunu perēkli “${review.reviewedTerm}” `
         + 'stāvoklī “Skatāms”.'}
-      busy={savingApproval}
       error={detachError}
+      busy={savingApproval}
       onConfirm={handleDetachSense}
       onCancel={() => setDetaching(null)}
     />}
     {selectedSense && <SenseDialog
       key={selectedSense.id}
       reviewId={review.id}
-      examplesVersion={examplesVersion}
       sense={selectedSense}
-      senses={senses}
+      examplesVersion={examplesVersion}
       exampleCount={countSenseExamples(selectedSense)}
+      senses={senses}
       loading={!canInteract}
       editable={editable}
       onSave={handleSaveSense}
       onDelete={handleDeleteSense}
       onMerge={handleMergeSenses}
       onUpdateExample={handleUpdateExample}
-      onDefinitionGenerated={onSenseUpdated}
+      onDefinitionGenerated={(updated) => onSensesChanged(
+        senses.map((sense) => sense.id === updated.id ? updated : sense))}
       onClose={() => setDialog(null)}
     />}
     {dialog?.kind === 'unassigned' && <UnassignedExamplesDialog
       reviewId={review.id}
       examplesVersion={examplesVersion}
       senses={senses}
-      busy={loading || busy}
+      busy={sensesLoading || busy}
       editable={editable}
       onUpdateExample={handleUpdateExample}
       onClose={() => setDialog(null)}

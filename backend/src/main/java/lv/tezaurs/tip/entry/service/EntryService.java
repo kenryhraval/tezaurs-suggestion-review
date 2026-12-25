@@ -3,13 +3,16 @@ package lv.tezaurs.tip.entry.service;
 import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
-import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.dto.EntryResponse;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
 import lv.tezaurs.tip.entry.entity.Entry;
 import lv.tezaurs.tip.entry.repository.EntryRepository;
 import lv.tezaurs.tip.lexeme.service.LexemeService;
+import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewAction;
+import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import org.springframework.stereotype.Service;
@@ -46,9 +49,12 @@ public class EntryService {
 
     @Transactional
     public void ensureDraftExists(UUID reviewId, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditEntry(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
+
+        if (review.getType() != ReviewType.ENTRY) {
+            throw new ConflictException("Šķirkļa melnraksts ir tikai jauna šķirkļa perēklim.");
+        }
 
         if (entryRepository.findByReviewId(reviewId).isPresent()) {
             return;
@@ -64,10 +70,10 @@ public class EntryService {
 
     @Transactional
     public EntryResponse update(UUID reviewId, SaveEntryRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditEntry(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
+        // The draft exists only for type ENTRY.
         Entry entry = entryRepository.findByReviewId(reviewId)
                 .orElseThrow(() -> new NotFoundException("Šķirkļa melnraksts netika atrasts."));
 

@@ -5,18 +5,17 @@ import { EditButton } from '../shared/EditButton'
 
 type Props = {
   selected: boolean
-  busy: boolean
   sourceLabel: string | null
   sourceUrl: string | null
   corpusExampleUrl: string | null
+  exampleText: ReactNode
+  busy: boolean
   onToggle?: () => void
   onEditSense?: () => void
-  exampleText: ReactNode
 }
 
-export function CorpusExampleRow({
-  selected, busy, sourceLabel, sourceUrl, corpusExampleUrl, onToggle, onEditSense, exampleText,
-}: Props) {
+export function CorpusExampleRow({ selected, sourceLabel, sourceUrl, corpusExampleUrl, exampleText, busy, onToggle,
+  onEditSense }: Props) {
   let actionLabel = selected ? 'Noņemt piemēra atzīmi' : 'Atzīmēt piemēru'
   if (selected && !onToggle) actionLabel = 'Atzīmēts piemērs'
 

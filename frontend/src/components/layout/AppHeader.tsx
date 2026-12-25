@@ -5,14 +5,14 @@ import headerImage from '../../assets/tip-header.svg'
 import { HeaderSearch } from './HeaderSearch'
 
 type Props = {
-  queueRefreshVersion: number
+  queueVersion: number
   query: string
   onSearch: (query: string) => void
   onHome: () => void
 }
 
-export function AppHeader({ queueRefreshVersion, query, onSearch, onHome }: Props) {
-  const [searchResetCount, setSearchResetCount] = useState(0)
+export function AppHeader({ queueVersion, query, onSearch, onHome }: Props) {
+  const [searchVersion, setSearchVersion] = useState(0)
   const [counts, setCounts] = useState<{ suggestions: number; reviews: number } | null>(null)
 
   useEffect(() => {
@@ -25,27 +25,27 @@ export function AppHeader({ queueRefreshVersion, query, onSearch, onHome }: Prop
           setCounts(result)
         }
       } catch {
-        return
+        // The counts are only informative; the header works without them.
       }
     }
 
-    loadSuggestionCounts()
+    void loadSuggestionCounts()
     return () => controller.abort()
-  }, [queueRefreshVersion])
+  }, [queueVersion])
 
   function handleHomeClick(event: MouseEvent<HTMLAnchorElement>) {
     if (event.button !== 0 || event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) {
       return
     }
     onHome()
-    setSearchResetCount((current) => current + 1)
+    setSearchVersion((version) => version + 1)
   }
 
   return <header className="app-header">
     <Link className="app-brand" to="/" onClick={handleHomeClick} aria-label="TIP sākumlapa">
       <img src={headerImage} width="290" height="55" alt="TIP" />
     </Link>
-    <HeaderSearch key={searchResetCount} query={query} onSearch={onSearch} />
+    <HeaderSearch key={searchVersion} query={query} onSearch={onSearch} />
     <div className="app-header-info">
       <h1>Tēzaura ieteikumu perēklis</h1>
       {counts && <>

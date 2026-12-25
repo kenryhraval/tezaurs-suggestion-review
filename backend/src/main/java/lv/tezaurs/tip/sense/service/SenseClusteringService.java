@@ -19,6 +19,7 @@ import lv.tezaurs.tip.model.dto.ClusteringResponseFromModel;
 import lv.tezaurs.tip.model.dto.SenseRequestForModel;
 import lv.tezaurs.tip.model.service.TezaursModelService;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewAction;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.dto.ClusterSensesRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
@@ -44,9 +45,9 @@ public class SenseClusteringService {
     }
 
     public List<SenseResponse> clusterExamples(UUID reviewId, ClusterSensesRequest request, String username) {
-        // Requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user. No row lock here: the model call is slow, results are checked again when saved.
+        // No row lock here: the model call is slow, results are checked again when saved.
         Review review = reviewAccessService.getReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Example> savedExamples = exampleService.findForReview(reviewId);
         String lemma = review.getReviewedTerm();

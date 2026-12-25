@@ -2,6 +2,7 @@ import { useState } from 'react'
 import type { Lexeme, SaveLexeme, TezaursFormOptions } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
 import { buildLexemeSaveRequest } from './formValues'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   initialLexeme: Lexeme
@@ -30,7 +31,7 @@ export function LexemeEditDialog({ initialLexeme, options, editable, onSave, onC
       await onSave(buildLexemeSaveRequest(lexeme))
       onClose()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās saglabāt leksēmu.')
+      setError(errorMessage(cause, 'Neizdevās saglabāt leksēmu.'))
     } finally {
       setSaving(false)
     }
@@ -38,9 +39,9 @@ export function LexemeEditDialog({ initialLexeme, options, editable, onSave, onC
 
   return <EditDialog
     title={editable ? (initialLexeme.id ? 'Labot leksēmu' : 'Pievienot leksēmu') : 'Leksēmas dati'}
-    readOnly={!editable}
-    busy={saving}
     error={error}
+    busy={saving}
+    editable={editable}
     onSubmit={handleSave}
     onCancel={onClose}
   >

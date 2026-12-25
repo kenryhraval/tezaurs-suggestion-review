@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import type { Entry, EntryType, SaveEntry } from '../../api/types'
 import { EditDialog } from '../shared/EditDialog'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   entry: Entry
@@ -23,7 +24,7 @@ export function EntryEditDialog({ entry, editable, onSave, onClose }: Props) {
       await onSave(form)
       onClose()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās saglabāt šķirkli.')
+      setError(errorMessage(cause, 'Neizdevās saglabāt šķirkli.'))
     } finally {
       setSaving(false)
     }
@@ -31,9 +32,9 @@ export function EntryEditDialog({ entry, editable, onSave, onClose }: Props) {
 
   return <EditDialog
     title={editable ? 'Labot šķirkli' : 'Šķirkļa dati'}
-    readOnly={!editable}
-    busy={saving}
     error={error}
+    busy={saving}
+    editable={editable}
     onSubmit={handleSave}
     onCancel={onClose}
   >

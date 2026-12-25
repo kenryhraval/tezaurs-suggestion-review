@@ -6,12 +6,12 @@ import { Icon } from './Icon'
 type Props = {
   page: number
   totalPages: number
-  disabled?: boolean
-  label?: string
+  label: string
+  disabled: boolean
   onPageChange: (page: number) => void
 }
 
-export function Pagination({ page, totalPages, disabled = false, label = 'Lapošana', onPageChange }: Props) {
+export function Pagination({ page, totalPages, label, disabled, onPageChange }: Props) {
   if (totalPages <= 1) {
     return null
   }

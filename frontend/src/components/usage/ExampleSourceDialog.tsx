@@ -1,33 +1,32 @@
 import { useEffect, useRef, useState } from 'react'
 import * as examplesApi from '../../api/examples'
-import type { CorpusExample, CorpusSearchResult, SavedExamplePage, SaveExample, SelectCorpusExamples, Sense } from '../../api/types'
+import type { CorpusExample, CorpusSearchResult, ExampleSourceCount, SavedExamplePage, Sense } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ExampleText } from '../shared/ExampleText'
 import { Dialog } from '../shared/Dialog'
 import { ExampleEditDialog } from '../shared/ExampleEditDialog'
 import { Pagination } from '../shared/Pagination'
 import { CorpusExampleRow } from './CorpusExampleRow'
+import { errorMessage } from '../../api/request'
 
 type ExampleView = 'corpus' | 'saved'
 
 type Props = {
   reviewId: string
+  source: ExampleSourceCount
+
   examplesVersion: number
   senses: Sense[]
-  senseLoadState?: 'loading' | 'error'
-  corpusId: string | null
-  label: string
-  initialTotal: number | null
+  sensesLoading: boolean
+  sensesError: string
+  // Tab shown first: the corpus results or the examples already saved
   initialView: ExampleView
   query: string
   includeWordForms: boolean
-  saving: boolean
+
   editable: boolean
+
   onExamplesChanged: () => void
-  onSaveExample: (example: SaveExample) => Promise<void>
-  onSaveCorpusExamples: (selection: SelectCorpusExamples) => Promise<void>
-  onRemoveExample: (id: string) => Promise<void>
-  onRemoveExamplesBySource: (corpus: string | null) => Promise<void>
   onClose: () => void
 }
 
@@ -42,11 +41,10 @@ type LoadedPage<T> = {
   error?: string
 }
 
-export function ExampleSourceDialog({
-  reviewId, examplesVersion, senses, senseLoadState, corpusId, label, initialTotal, initialView, query,
-  includeWordForms, saving, editable, onExamplesChanged,
-  onSaveExample, onSaveCorpusExamples, onRemoveExample, onRemoveExamplesBySource, onClose,
-}: Props) {
+export function ExampleSourceDialog({ reviewId, source, examplesVersion, senses, sensesLoading, sensesError,
+  initialView, query, includeWordForms, editable, onExamplesChanged, onClose }: Props) {
+  // The source's count is shown until the dialog loads its first page.
+  const { id: corpusId, label, total: initialTotal } = source
   const canShowCorpusResults = corpusId !== null && query !== ''
 
   // External sources and searches with no text only have a saved-examples view.
@@ -60,10 +58,11 @@ export function ExampleSourceDialog({
   const [loadedSavedPage, setLoadedSavedPage] = useState<LoadedPage<SavedExamplePage> | null>(null)
 
   const [requestedSampleSize, setRequestedSampleSize] = useState(50)
+  const [saving, setSaving] = useState(false)
   const [actionError, setActionError] = useState('')
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null)
   const [editingExample, setEditingExample] = useState<CorpusExample['saved']>(null)
-  const [bulkAction, setBulkAction] = useState<{ message: string; run: () => Promise<void> } | null>(null)
+  const [bulkAction, setBulkAction] = useState<{ message: string; run: () => Promise<unknown> } | null>(null)
   const exampleListRef = useRef<HTMLDivElement>(null)
 
   // Each tab remembers its own requested page and last response.
@@ -108,7 +107,7 @@ export function ExampleSourceDialog({
         const result = await examplesApi.searchCorpus(reviewId, query, corpus, corpusRequest.page, includeWordForms, controller.signal)
         if (!controller.signal.aborted) setLoadedCorpusPage({ request: corpusRequest, examplesVersion, result })
       } catch (cause) {
-        const error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt korpusa piemērus.'
+        const error = errorMessage(cause, 'Neizdevās ielādēt korpusa piemērus.')
         if (!controller.signal.aborted) {
           setLoadedCorpusPage((previous) => ({
             request: corpusRequest,
@@ -136,7 +135,7 @@ export function ExampleSourceDialog({
         }, controller.signal)
         if (!controller.signal.aborted) setLoadedSavedPage({ request: savedRequest, examplesVersion, result })
       } catch (cause) {
-        const error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt atzīmētos piemērus.'
+        const error = errorMessage(cause, 'Neizdevās ielādēt atzīmētos piemērus.')
         if (!controller.signal.aborted) {
           setLoadedSavedPage((previous) => ({
             request: savedRequest,
@@ -173,20 +172,24 @@ export function ExampleSourceDialog({
     exampleListRef.current?.scrollTo({ top: 0 })
   }
 
-  async function runAction(action: () => Promise<void>) {
+  // Runs a change to the review's examples, then lets every section reload them.
+  async function runAction(action: () => Promise<unknown>) {
+    setSaving(true)
     setActionError('')
-
     try {
       await action()
+      onExamplesChanged()
     } catch (cause) {
-      setActionError(cause instanceof Error ? cause.message : 'Darbību neizdevās saglabāt.')
+      setActionError(errorMessage(cause, 'Darbību neizdevās saglabāt.'))
+    } finally {
+      setSaving(false)
     }
   }
 
   function handleSaveExample(result: CorpusSearchResult, example: CorpusExample) {
     const matchStart = example.left.trimStart().length
 
-    return onSaveExample({
+    return examplesApi.saveExample(reviewId, {
       source: 'CORPUS',
       corpus: result.corpus,
       tokenNumber: example.tokenNumber,
@@ -217,17 +220,14 @@ export function ExampleSourceDialog({
       setActionError('')
       setPendingRemoval(exampleId)
     } else {
-      void runAction(() => onRemoveExample(exampleId))
+      void runAction(() => examplesApi.deleteExample(reviewId, exampleId))
     }
   }
 
   return <>
     <Dialog
       title={title}
-      busy={saving}
       size="tall"
-      showCloseButton
-      onCancel={onClose}
       headerActions={canShowCorpusResults &&
         <div className="example-view-switch" role="group" aria-label="Rādāmie piemēri">
           <button
@@ -243,6 +243,9 @@ export function ExampleSourceDialog({
             onClick={() => handleViewChange('saved')}
           >Atzīmētie ({savedCount ?? '…'})</button>
         </div>}
+      busy={saving}
+      showCloseButton
+      onCancel={onClose}
     >
       {actionError && !pendingRemoval && !bulkAction && <p className="error" role="alert">{actionError}</p>}
       {pageError && <p className="error" role="alert">{pageError}{' '}
@@ -265,30 +268,30 @@ export function ExampleSourceDialog({
         {savedPage?.items.map((example) => <CorpusExampleRow
           key={example.id}
           selected
-          busy={busy}
           sourceLabel={example.sourceLabel}
           sourceUrl={example.sourceUrl}
           corpusExampleUrl={example.corpusExampleUrl}
+          exampleText={<ExampleText example={example} />}
+          busy={busy}
           onToggle={canEditExamples && !example.approved ? () => handleRemoveExample(example.id) : undefined}
           onEditSense={editable ? () => setEditingExample(example) : undefined}
-          exampleText={<ExampleText example={example} />}
         />)}
         {corpusPage?.examples.length === 0 && <p className="muted">Piemēri netika atrasti.</p>}
         {corpusPage?.examples.map((example) => {
           const saved = example.saved
           const toggle = saved
-            ? () => runAction(() => onRemoveExample(saved.id))
+            ? () => runAction(() => examplesApi.deleteExample(reviewId, saved.id))
             : () => runAction(() => handleSaveExample(corpusPage, example))
           return <CorpusExampleRow
             key={example.tokenNumber}
             selected={saved !== null}
-            busy={busy}
             sourceLabel={example.sourceLabel}
             sourceUrl={example.sourceUrl}
             corpusExampleUrl={example.corpusExampleUrl}
+            exampleText={<>{example.left}<strong>{example.match}</strong>{example.right}</>}
+            busy={busy}
             onToggle={canEditExamples && !saved?.approved ? toggle : undefined}
             onEditSense={editable && saved ? () => setEditingExample(saved) : undefined}
-            exampleText={<>{example.left}<strong>{example.match}</strong>{example.right}</>}
           />
         })}
       </div>
@@ -296,8 +299,8 @@ export function ExampleSourceDialog({
         <Pagination
           page={displayedPage}
           totalPages={totalPages}
-          disabled={busy}
           label={`${label}: lapošana`}
+          disabled={busy}
           onPageChange={handlePageChange}
         />
         {statusMessage && <span className="example-dialog-progress" role="status">
@@ -311,7 +314,7 @@ export function ExampleSourceDialog({
               disabled={selectionDisabled}
               onClick={() => confirmBulkAction({
                 message: 'Pievienot visus atrastos piemērus?',
-                run: () => onSaveCorpusExamples({ corpus: corpusId, query, includeWordForms, count: null }),
+                run: () => examplesApi.saveCorpusExamples(reviewId, { corpus: corpusId, query, includeWordForms, count: null }),
               })}
             >
               Pievienot visus
@@ -322,7 +325,7 @@ export function ExampleSourceDialog({
               title="Noņemt neapstiprināto piemēru atlasi"
               onClick={() => confirmBulkAction({
                 message: 'Noņemt visus šī avota neapstiprinātos piemērus?',
-                run: () => onRemoveExamplesBySource(corpusId),
+                run: () => examplesApi.deleteExamplesBySource(reviewId, corpusId),
               })}
             >
               Noņemt visus
@@ -334,7 +337,7 @@ export function ExampleSourceDialog({
               disabled={selectionDisabled || !Number.isInteger(randomSelectionCount) || randomSelectionCount < 1}
               onClick={() => confirmBulkAction({
                 message: `Atlasīt nejauši (${randomSelectionCount})?`,
-                run: () => onSaveCorpusExamples({ corpus: corpusId, query, includeWordForms, count: randomSelectionCount }),
+                run: () => examplesApi.saveCorpusExamples(reviewId, { corpus: corpusId, query, includeWordForms, count: randomSelectionCount }),
               })}
             >
               Atlasīt nejauši
@@ -355,14 +358,15 @@ export function ExampleSourceDialog({
     {editingExample && <ExampleEditDialog
       example={editingExample}
       senses={senses}
-      senseLoadState={senseLoadState}
+      sensesLoading={sensesLoading}
+      sensesError={sensesError}
       onSave={handleSaveExampleSense}
       onClose={() => setEditingExample(null)}
     />}
     {bulkAction && <ConfirmationDialog
-      busy={saving}
-      error={actionError}
       message={bulkAction.message}
+      error={actionError}
+      busy={saving}
       onConfirm={() => runAction(async () => {
         await bulkAction.run()
         setBulkAction(null)
@@ -373,11 +377,11 @@ export function ExampleSourceDialog({
       }}
     />}
     {pendingRemoval && <ConfirmationDialog
-      busy={saving}
-      error={actionError}
       message="Noņemt šo atradumu no perēkļa?"
+      error={actionError}
+      busy={saving}
       onConfirm={() => runAction(async () => {
-        await onRemoveExample(pendingRemoval)
+        await examplesApi.deleteExample(reviewId, pendingRemoval)
         setPendingRemoval(null)
       })}
       onCancel={() => {

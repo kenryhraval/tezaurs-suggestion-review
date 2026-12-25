@@ -1,23 +1,26 @@
 import { useState } from 'react'
 import type { Example, Sense } from '../../api/types'
 import { EditDialog } from './EditDialog'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   example: Pick<Example, 'senseId' | 'approved'>
   senses: Sense[]
-  senseLoadState?: 'loading' | 'error'
+  // Only where the senses may still be loading
+  sensesLoading?: boolean
+  sensesError?: string
   onSave: (senseId: string | null, approved: boolean) => Promise<void>
   onClose: () => void
 }
 
-export function ExampleEditDialog({ example, senses, senseLoadState, onSave, onClose }: Props) {
+export function ExampleEditDialog({ example, senses, sensesLoading = false, sensesError = '', onSave, onClose }: Props) {
   const [senseId, setSenseId] = useState(example.senseId ?? '')
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
   let readOnlyMessage = ''
-  if (senseLoadState === 'loading') {
+  if (sensesLoading) {
     readOnlyMessage = 'Ielādē nozīmes…'
-  } else if (senseLoadState === 'error') {
+  } else if (sensesError) {
     readOnlyMessage = 'Neizdevās ielādēt nozīmes.'
   } else if (senses.length === 0) {
     readOnlyMessage = 'Vispirms pievienojiet nozīmi sadaļā “Nozīmju izpēte”. Tā pieejama pēc lietojuma atzīšanas.'
@@ -31,7 +34,7 @@ export function ExampleEditDialog({ example, senses, senseLoadState, onSave, onC
       const approved = targetSenseId === example.senseId && example.approved
       await onSave(targetSenseId, approved)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās pārvietot piemēru.')
+      setError(errorMessage(cause, 'Neizdevās pārvietot piemēru.'))
     } finally {
       setSaving(false)
     }
@@ -39,10 +42,10 @@ export function ExampleEditDialog({ example, senses, senseLoadState, onSave, onC
 
   return <EditDialog
     title="Piemēra nozīme"
-    busy={saving}
     error={error}
+    busy={saving}
     wide={false}
-    readOnly={Boolean(readOnlyMessage)}
+    editable={!readOnlyMessage}
     onSubmit={handleSave}
     onCancel={onClose}
   >

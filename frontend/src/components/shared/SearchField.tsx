@@ -4,13 +4,13 @@ import searchIcon from '../../assets/icons/search.svg'
 import { Icon } from './Icon'
 
 type Props = {
-  id?: string
-  required?: boolean
-  minLength?: number
-  maxLength?: number
-  disabled?: boolean
   label: string
   value: string
+  id?: string
+  minLength?: number
+  maxLength?: number
+  required?: boolean
+  disabled?: boolean
   searching?: boolean
   onChange: (value: string) => void
 }

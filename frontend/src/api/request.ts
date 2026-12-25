@@ -35,3 +35,8 @@ export async function request(path: string, options?: RequestInit): Promise<Resp
 
   return response
 }
+
+// The server's message for a failed request, or the fallback for any other error.
+export function errorMessage(cause: unknown, fallback: string): string {
+  return cause instanceof Error ? cause.message : fallback
+}

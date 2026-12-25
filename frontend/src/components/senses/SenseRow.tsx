@@ -18,18 +18,18 @@ type Props = {
   number?: string
   exampleCount: number | null
   approvedExampleCount: number
-  editable: boolean
-  disabled: boolean
   // Approved neighbours this sense can swap places with.
   previous?: Sense
   next?: Sense
+  editable: boolean
+  disabled: boolean
   onOpen: () => void
   onMove: (adjacent: Sense) => void
   onToggleApproval: () => void
   onDetach: () => void
 }
 
-export function SenseRow({ sense, number, exampleCount, approvedExampleCount, editable, disabled, previous, next,
+export function SenseRow({ sense, number, exampleCount, approvedExampleCount, previous, next, editable, disabled,
   onOpen, onMove, onToggleApproval, onDetach }: Props) {
   const existing = sense.existingSenseId !== null
   const canEdit = editable && !existing

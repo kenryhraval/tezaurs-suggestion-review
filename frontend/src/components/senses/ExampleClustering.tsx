@@ -4,6 +4,7 @@ import * as senseModelsApi from '../../api/senseModels'
 import type { ModelOptionResponse, Sense } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ModelSelector } from '../shared/ModelSelector'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   reviewId: string
@@ -23,13 +24,19 @@ export function ExampleClustering({ reviewId, disabled, onRunningChange, onClust
 
   useEffect(() => {
     const controller = new AbortController()
-    modelsApi.getClusteringModels(controller.signal).then((loaded) => {
-      if (controller.signal.aborted) return
-      setModels(loaded)
-      setModelId(loaded[0]?.id ?? '')
-    }).catch((cause) => {
-      if (!controller.signal.aborted) setLoadError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt modeļus.')
-    })
+
+    async function loadModels() {
+      try {
+        const loaded = await modelsApi.getClusteringModels(controller.signal)
+        if (controller.signal.aborted) return
+        setModels(loaded)
+        setModelId(loaded[0]?.id ?? '')
+      } catch (cause) {
+        if (!controller.signal.aborted) setLoadError(errorMessage(cause, 'Neizdevās ielādēt modeļus.'))
+      }
+    }
+
+    void loadModels()
     return () => controller.abort()
   }, [])
 
@@ -45,7 +52,7 @@ export function ExampleClustering({ reviewId, disabled, onRunningChange, onClust
       onClustered(await senseModelsApi.clusterExamples(reviewId, modelId))
       setConfirming(false)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās pabeigt klāsterēšanu.')
+      setError(errorMessage(cause, 'Neizdevās pabeigt klāsterēšanu.'))
     } finally {
       updateRunning(false)
     }
@@ -70,11 +77,11 @@ export function ExampleClustering({ reviewId, disabled, onRunningChange, onClust
       {loadError && <p className="error" role="alert">{loadError}</p>}
     </div>
     {confirming && <ConfirmationDialog
-      busy={running}
-      progressMessage="Klāsterē piemērus…"
-      error={error}
       title="Klāsterēt piemērus"
       message="Modelis klāsterēs līdz 200 neapstiprinātiem piemēriem un var piedāvāt jaunas nozīmes. Vispirms apstrādās piemērus, kuriem vēl nav ne nozīmes, ne modeļa atzīmes. Modelim nosūta tikai piemērus, kuros var atzīmēt meklēto vārdu."
+      progressMessage="Klāsterē piemērus…"
+      error={error}
+      busy={running}
       onConfirm={handleCluster}
       onCancel={() => { setConfirming(false); setError('') }}
     />}

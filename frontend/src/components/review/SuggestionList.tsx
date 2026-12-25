@@ -21,17 +21,22 @@ const reviewTypes: ReviewType[] = ['UNKNOWN', 'ENTRY', 'SENSE']
 
 type Props = {
   items: ReviewListItem[]
+  loading: boolean
+  // Id of the review that is open; its row is highlighted
+  selectedKey: string | null
+
+  // Filters and sorting
   status: ReviewStatus | null
   typeFilter: ReviewType | null
   assignee: string | null
   assignees: string[]
   assigneesError: string
   sort: ReviewSort
-  selectedKey: string | null
-  loading: boolean
+
   page: number
   totalPages: number
   totalItems: number
+
   onFilterStatusChange: (status: ReviewStatus | null) => void
   onTypeFilterChange: (type: ReviewType | null) => void
   onAssigneeChange: (assignee: string | null) => void
@@ -41,14 +46,14 @@ type Props = {
 
 export function SuggestionList({
   items,
+  loading,
+  selectedKey,
   status,
   typeFilter,
   assignee,
   assignees,
   assigneesError,
   sort,
-  selectedKey,
-  loading,
   page,
   totalPages,
   totalItems,
@@ -147,8 +152,8 @@ export function SuggestionList({
       <Pagination
         page={page}
         totalPages={totalPages}
-        disabled={loading}
         label="Ieteikumu saraksta lapošana"
+        disabled={loading}
         onPageChange={onPageChange}
       />
     </aside>

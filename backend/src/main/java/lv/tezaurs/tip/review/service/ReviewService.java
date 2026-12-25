@@ -3,6 +3,7 @@ package lv.tezaurs.tip.review.service;
 import java.security.SecureRandom;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
@@ -13,9 +14,9 @@ import lv.tezaurs.tip.review.dto.ReviewSort;
 import lv.tezaurs.tip.review.dto.DuplicateReviewCandidateResponse;
 import lv.tezaurs.tip.review.dto.UpdateReviewTitleRequest;
 import lv.tezaurs.tip.review.dto.UpdateReviewTypeRequest;
-import lv.tezaurs.tip.review.dto.UpdateStatusRequest;
 import lv.tezaurs.tip.review.dto.UsageDecisionRequest;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewAction;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewStage;
 import lv.tezaurs.tip.review.entity.ReviewSuggestion;
@@ -53,7 +54,6 @@ public class ReviewService {
     private final ExampleService exampleService;
     private final SecureRandom random = new SecureRandom();
     private final ReviewAccessService reviewAccessService;
-    private final ReviewWorkflowService reviewWorkflowService;
 
     // ---- Import and queue ----
 
@@ -127,41 +127,68 @@ public class ReviewService {
                         PageRequest.of(page, 10))
                 .stream()
                 .map(review -> DuplicateReviewCandidateResponse.from(
-                        review, reviewAccessService.canBeMergeSource(review.getStatus())))
+                        review, isMergeSource(review.getStatus())))
                 .toList();
     }
 
     // ---- Status, lock and title ----
 
+    // Status changes. The status entered brings its entry and exit behaviour (enterStatus).
+
     @Transactional
-    public ReviewResponse changeStatus(UUID reviewId, UpdateStatusRequest request, String username) {
-        // Lock the review; requires the user as the assignee if the status is IN_PROGRESS.
+    public ReviewResponse markReady(UUID reviewId, String username) {
+        Review review = startStatusChange(reviewId, username, ReviewAction.MARK_READY);
+        return finishStatusChange(review, ReviewStatus.READY_FOR_REVIEW, username);
+    }
+
+    @Transactional
+    public ReviewResponse discard(UUID reviewId, String username) {
+        Review review = startStatusChange(reviewId, username, ReviewAction.DISCARD);
+        return finishStatusChange(review, ReviewStatus.GARBAGE, username);
+    }
+
+    @Transactional
+    public ReviewResponse take(UUID reviewId, String username) {
+        Review review = startStatusChange(reviewId, username, ReviewAction.TAKE);
+        return finishStatusChange(review, ReviewStatus.IN_PROGRESS, username);
+    }
+
+    @Transactional
+    public ReviewResponse release(UUID reviewId, String username) {
+        Review review = startStatusChange(reviewId, username, ReviewAction.RELEASE);
+        return finishStatusChange(review, statusAfterRelease(review), username);
+    }
+
+    @Transactional
+    public ReviewResponse completeReview(UUID reviewId, ReviewStatus status, String completionNote, String username) {
+        if (status != ReviewStatus.COMPLETED && status != ReviewStatus.NEEDS_EXPERT) {
+            throw transitionNotAllowed();
+        }
+        Review review = startStatusChange(reviewId, username, ReviewAction.COMPLETE);
+        if (status == ReviewStatus.COMPLETED) {
+            validateCompletion(review);
+        }
+        review.setCompletionNote(trimToNull(completionNote));
+        return finishStatusChange(review, status, username);
+    }
+
+    private Review startStatusChange(UUID reviewId, String username, ReviewAction action) {
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        ReviewStatus nextStatus = request.status();
-        reviewAccessService.requireCanEditStatus(review, nextStatus, username);
+        reviewAccessService.require(review, username, action);
+        return review;
+    }
 
+    private ReviewResponse finishStatusChange(Review review, ReviewStatus status, String username) {
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
-
-        boolean releasing = review.getStatus() == ReviewStatus.IN_PROGRESS && nextStatus == ReviewStatus.READY_FOR_REVIEW;
-        if (releasing && Boolean.TRUE.equals(review.getMeaningAlreadyExists())) {
-            nextStatus = ReviewStatus.ALREADY_EXISTS;
-        }
-
-        applyStatusChange(review, nextStatus, username);
-        if (nextStatus == ReviewStatus.COMPLETED || nextStatus == ReviewStatus.NEEDS_EXPERT) {
-            String note = request.completionNote() == null ? "" : request.completionNote().trim();
-            review.setCompletionNote(note.isEmpty() ? null : note);
-        }
-
+        enterStatus(review, status, username);
         reviewHistoryService.recordWorkflowChange(review, previous, username);
         return toResponse(review, username);
     }
 
     @Transactional
     public ReviewResponse changeLock(UUID reviewId, boolean locked, String username) {
-        // Lock the review; requires status IN_PROGRESS and the user as the assignee.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireActiveAssignee(review, username);
+        reviewAccessService.require(review, username, ReviewAction.CHANGE_LOCK);
 
         review.setEditingLocked(locked);
 
@@ -170,9 +197,8 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse updateTitle(UUID reviewId, UpdateReviewTitleRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS and an edit lock that allows the user.
-        Review review = lockEditableReview(reviewId, username);
-        reviewAccessService.requireInProgress(review);
+        Review review = reviewAccessService.getAndLockReview(reviewId);
+        reviewAccessService.require(review, username, ReviewAction.RENAME);
 
         String previousTitle = review.getReviewedTerm();
         review.setReviewedTerm(request.reviewedTerm().trim());
@@ -181,26 +207,9 @@ public class ReviewService {
         return toResponse(review, username);
     }
 
-    private void applyStatusChange(Review review, ReviewStatus newStatus, String username) {
-        ReviewStatus currentStatus = review.getStatus();
-
-        if (currentStatus == ReviewStatus.IN_PROGRESS && newStatus == ReviewStatus.IN_PROGRESS) {
-            return;
-        }
-        if (!reviewWorkflowService.canTransitionStatus(currentStatus, newStatus)) {
-            throw new ConflictException("Izvēlētā darbība nav atļauta pašreizējā stāvoklī.");
-        }
-        if (newStatus == ReviewStatus.ALREADY_EXISTS) {
-            validateMatchingEntry(review.getType(), review.getMatchedEntryId());
-        }
-        if (newStatus == ReviewStatus.COMPLETED) {
-            validateCompletion(review);
-        }
-        if (newStatus == ReviewStatus.NEEDS_EXPERT && review.getStage() != ReviewStage.DRAFTING) {
-            throw new ConflictException("Vispirms apstipriniet vārda lietojumu.");
-        }
-
-        if (newStatus == ReviewStatus.GARBAGE) {
+    // Entry and exit behaviour of the statuses, whichever action leads there.
+    private void enterStatus(Review review, ReviewStatus status, String username) {
+        if (status == ReviewStatus.GARBAGE) {
             deleteReviewWork(review);
             review.setType(ReviewType.UNKNOWN);
             review.setMatchedEntryId(null);
@@ -208,8 +217,8 @@ public class ReviewService {
             resetUsageCheck(review, null);
         }
 
-        review.setStatus(newStatus);
-        if (newStatus == ReviewStatus.IN_PROGRESS) {
+        review.setStatus(status);
+        if (status == ReviewStatus.IN_PROGRESS) {
             if (review.getStage() == null) {
                 review.setStage(ReviewStage.CHECKING_TEZAURS);
             }
@@ -221,12 +230,6 @@ public class ReviewService {
     }
 
     private void validateCompletion(Review review) {
-        if (review.getType() == ReviewType.UNKNOWN) {
-            throw new ConflictException("Vispirms veiciet pārbaudi vārdnīcā.");
-        }
-        if (review.getStage() != ReviewStage.DRAFTING) {
-            throw new ConflictException("Vispirms apstipriniet vārda lietojumu.");
-        }
         if (review.getType() == ReviewType.ENTRY) {
             if (!entryService.isReady(review.getId())) {
                 throw new ConflictException("Saglabājiet šķirkļa melnrakstu ar vienu galveno leksēmu.");
@@ -253,13 +256,12 @@ public class ReviewService {
             throw new ConflictException("Perēkli nevar apvienot ar sevi.");
         }
 
-        // Lock the target review; requires a status other than COMPLETED and an edit lock that allows the user.
-        // Each source review is locked and must allow the user and have status NEW, READY_FOR_REVIEW or GARBAGE.
+        // Sources must have status NEW, READY_FOR_REVIEW or GARBAGE; reviews outside IN_PROGRESS are never edit-locked.
         Review targetReview = reviewAccessService.getAndLockReview(targetReviewId);
-        reviewAccessService.requireCanMergeIntoReview(targetReview, username);
+        reviewAccessService.require(targetReview, username, ReviewAction.MERGE);
         List<Review> sources = sourceReviewIds.stream().distinct().sorted()
-                .map(sourceId -> lockEditableReview(sourceId, username)).toList();
-        if (sources.stream().anyMatch(source -> !reviewAccessService.canBeMergeSource(source.getStatus()))) {
+                .map(reviewAccessService::getAndLockReview).toList();
+        if (sources.stream().anyMatch(source -> !isMergeSource(source.getStatus()))) {
             throw new ConflictException("Var pievienot tikai perēkļus stāvoklī “Jauns”, “Skatāms” vai “Atkritums”.");
         }
 
@@ -282,9 +284,8 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse moveSuggestionToNewReview(UUID reviewId, Integer suggestionId, String username) {
-        // Lock the review; requires the user as the assignee of an IN_PROGRESS review, or status NEW, READY_FOR_REVIEW or GARBAGE.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanDetachSuggestion(review, username);
+        reviewAccessService.require(review, username, ReviewAction.DETACH_SUGGESTION);
 
         ReviewSuggestion link = review.getSuggestions().stream()
                 .filter(item -> item.getSourceSuggestion().getId().equals(suggestionId))
@@ -305,9 +306,8 @@ public class ReviewService {
     // Homonyms: moves a new sense and its examples to a new review with the same term.
     @Transactional
     public List<SenseResponse> moveSenseToNewReview(UUID reviewId, UUID senseId, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         Review newReview = createReview(review.getReviewedTerm(), ReviewStatus.READY_FOR_REVIEW);
         newReview.setType(review.getType());
@@ -325,9 +325,8 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse changeType(UUID reviewId, UpdateReviewTypeRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS and the user as the assignee.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireActiveAssignee(review, username);
+        reviewAccessService.require(review, username, ReviewAction.DECIDE_DICTIONARY);
 
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
@@ -353,16 +352,13 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse recordTezaursMeaningCheck(UUID reviewId, MeaningDecisionRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS and the user as the assignee.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireActiveAssignee(review, username);
+        reviewAccessService.require(review, username, ReviewAction.DECIDE_DICTIONARY);
 
         if (review.getType() != ReviewType.SENSE || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId())) {
             throw new ConflictException("Šķirkļa izvēle ir mainījusies. Atkārtojiet pārbaudi vārdnīcā.");
         }
-        if (!request.meaningAlreadyExists()) {
-            validateMatchingEntry(review.getType(), review.getMatchedEntryId());
-        }
+        validateMatchingEntry(review.getType(), review.getMatchedEntryId());
 
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
         boolean meaningAlreadyExists = request.meaningAlreadyExists();
@@ -372,7 +368,7 @@ public class ReviewService {
         }
         if (meaningAlreadyExists) {
             review.setStage(ReviewStage.CHECKING_TEZAURS);
-            applyStatusChange(review, ReviewStatus.ALREADY_EXISTS, username);
+            enterStatus(review, ReviewStatus.ALREADY_EXISTS, username);
         }
 
         reviewHistoryService.recordWorkflowChange(review, previous, username);
@@ -381,21 +377,13 @@ public class ReviewService {
 
     @Transactional
     public ReviewResponse recordUsageDecision(UUID reviewId, UsageDecisionRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS and the user as the assignee.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireActiveAssignee(review, username);
+        reviewAccessService.require(review, username, ReviewAction.DECIDE_USAGE);
 
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
 
-        if (review.getStage() == null || review.getStage() == ReviewStage.CHECKING_TEZAURS) {
-            throw new ConflictException("Vispirms veiciet pārbaudi vārdnīcā.");
-        }
-
-        if (request.decision() == UsageDecision.NOT_CONFIRMED) {
-            applyStatusChange(review, ReviewStatus.INSUFFICIENT_DATA, username);
-        } else if (request.decision() == UsageDecision.INVENTED) {
-            applyStatusChange(review, ReviewStatus.INVENTED, username);
-        }
+        Optional<ReviewStatus> outcome = usageOutcome(request.decision());
+        outcome.ifPresent(reviewStatus -> enterStatus(review, reviewStatus, username));
 
         review.setUsageDecision(request.decision());
 
@@ -414,6 +402,26 @@ public class ReviewService {
 
         reviewHistoryService.recordWorkflowChange(review, previous, username);
         return toResponse(review, username);
+    }
+
+    // Releasing returns the review to the outcome of its saved decisions; without one it awaits review.
+    private static ReviewStatus statusAfterRelease(Review review) {
+        if (Boolean.TRUE.equals(review.getMeaningAlreadyExists())) {
+            return ReviewStatus.ALREADY_EXISTS;
+        }
+        if (review.getUsageDecision() == null) {
+            return ReviewStatus.READY_FOR_REVIEW;
+        }
+        return usageOutcome(review.getUsageDecision()).orElse(ReviewStatus.READY_FOR_REVIEW);
+    }
+
+    // The status a usage decision ends the evaluation with; USED continues to drafting instead.
+    private static Optional<ReviewStatus> usageOutcome(UsageDecision decision) {
+        return switch (decision) {
+            case NOT_CONFIRMED -> Optional.of(ReviewStatus.INSUFFICIENT_DATA);
+            case INVENTED -> Optional.of(ReviewStatus.INVENTED);
+            case USED -> Optional.empty();
+        };
     }
 
     private void resetUsageCheck(Review review, ReviewStage stage) {
@@ -444,20 +452,21 @@ public class ReviewService {
 
     // ---- Shared helpers ----
 
-    private ReviewResponse toResponse(Review review, String username) {
-        return ReviewResponse.from(review, reviewWorkflowService.availableStatusActions(review, username),
-                reviewAccessService.canDetachSuggestion(review, username),
-                reviewAccessService.canEdit(review, username),
-                reviewAccessService.canDecide(review, username),
-                reviewAccessService.canMergeIntoReview(review, username));
+    private static ConflictException transitionNotAllowed() {
+        return new ConflictException("Pāreja nav atļauta.");
     }
 
-    private Review lockEditableReview(UUID reviewId, String username) {
-        // Lock the review; requires an edit lock that allows the user.
-        Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireEditLockAllowsChanges(review, username);
+    private static String trimToNull(String text) {
+        String trimmed = text == null ? "" : text.trim();
+        return trimmed.isEmpty() ? null : trimmed;
+    }
 
-        return review;
+    private static boolean isMergeSource(ReviewStatus status) {
+        return status == ReviewStatus.NEW || status == ReviewStatus.READY_FOR_REVIEW || status == ReviewStatus.GARBAGE;
+    }
+
+    private ReviewResponse toResponse(Review review, String username) {
+        return ReviewResponse.from(review, reviewAccessService.allowedActions(review, username));
     }
 
 }

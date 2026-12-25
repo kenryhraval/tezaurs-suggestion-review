@@ -1,25 +1,18 @@
 import { useEffect, useId, useState, type FormEvent } from 'react'
-import chevronDown from '../../assets/icons/chevron-down.svg'
-import { Icon } from '../shared/Icon'
 import * as tezaursApi from '../../api/tezaurs'
-import type { TezaursEntryCandidate, ReviewType, SaveMeaningDecision, SaveReviewType } from '../../api/types'
+import type { Review, TezaursEntryCandidate, SaveMeaningDecision, SaveReviewType } from '../../api/types'
+import { can } from '../../review/permissions'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { SearchField } from '../shared/SearchField'
 import { TezaursEntryLink } from './TezaursEntryLink'
 import { TezaursSensePreview } from './TezaursSensePreview'
+import { errorMessage } from '../../api/request'
+import { ReviewSection } from '../review/ReviewSection'
+import * as reviewsApi from '../../api/reviews'
 
 type Props = {
-  reviewedTerm: string
-  reviewType: ReviewType
-  savedMeaningExists: boolean | null
-  matchedEntryId: number | null
-  matchedEntry: TezaursEntryCandidate | null
-  entryLoading: boolean
-  readOnly: boolean
-  expanded: boolean
-  onExpandedChange: (expanded: boolean) => void
-  onSaveSelection: (selection: SaveReviewType) => Promise<void>
-  onSaveMeaningDecision: (decision: SaveMeaningDecision) => Promise<void>
+  review: Review
+  onReviewChanged: (review: Review) => void
 }
 
 type Confirmation =
@@ -27,20 +20,18 @@ type Confirmation =
   | { kind: 'meaning', decision: SaveMeaningDecision }
 
 export function TezaursCheckForm({
-  reviewedTerm,
-  reviewType,
-  savedMeaningExists,
-  matchedEntryId,
-  matchedEntry,
-  entryLoading,
-  readOnly,
-  expanded,
-  onExpandedChange,
-  onSaveSelection,
-  onSaveMeaningDecision,
+  review,
+  onReviewChanged,
 }: Props) {
+  const { reviewedTerm, type: reviewType, matchedEntryId } = review
+  // Imported "Jau ir" perēkļi have no saved decision; their status alone means the meaning exists.
+  const savedMeaningExists = review.status === 'ALREADY_EXISTS' ? true : review.meaningAlreadyExists ?? null
+  const editable = can(review, 'DECIDE_DICTIONARY')
   const [candidates, setCandidates] = useState<TezaursEntryCandidate[]>([])
-  const loading = entryLoading && matchedEntryId !== null
+  const [loadedEntry, setLoadedEntry] = useState<{ id: number, entry: TezaursEntryCandidate | null, error: string } | null>(null)
+  const matched = loadedEntry?.id === matchedEntryId ? loadedEntry : null
+  const matchedEntry = matched?.entry ?? null
+  const loading = matchedEntryId !== null && matched === null
   const [serverError, setServerError] = useState('')
   const [pendingEntry, setPendingEntry] = useState<TezaursEntryCandidate | null>(null)
   const searchId = useId()
@@ -50,7 +41,7 @@ export function TezaursCheckForm({
   const [searchError, setSearchError] = useState('')
   const [saving, setSaving] = useState(false)
   const [confirmation, setConfirmation] = useState<Confirmation | null>(null)
-  const pending = readOnly ? null : pendingEntry
+  const pending = editable ? pendingEntry : null
   const selectedEntryId = pending?.id ?? matchedEntryId
   const candidateInResults = candidates.find((candidate) => candidate.id === selectedEntryId)
   const selectedCandidate = candidateInResults ?? pending ?? matchedEntry
@@ -58,6 +49,25 @@ export function TezaursCheckForm({
 
   const displayedCandidates = selectedCandidate && !candidateInResults
     ? [selectedCandidate, ...candidates] : candidates
+
+  useEffect(() => {
+    if (matchedEntryId === null) return
+    const entryId = matchedEntryId
+    const controller = new AbortController()
+
+    async function loadMatchedEntry() {
+      try {
+        const entry = await tezaursApi.getEntry(entryId, controller.signal)
+        if (!controller.signal.aborted) setLoadedEntry({ id: entryId, entry, error: '' })
+      } catch (cause) {
+        if (controller.signal.aborted) return
+        setLoadedEntry({ id: entryId, entry: null, error: errorMessage(cause, 'Neizdevās ielādēt Tēzaura šķirkli.') })
+      }
+    }
+
+    void loadMatchedEntry()
+    return () => controller.abort()
+  }, [matchedEntryId])
 
   useEffect(() => {
     if (!submittedSearch) return
@@ -70,7 +80,7 @@ export function TezaursCheckForm({
         if (!controller.signal.aborted) setCandidates(loaded)
       } catch (cause) {
         if (!controller.signal.aborted) {
-          setSearchError(cause instanceof Error ? cause.message : 'Neizdevās pārbaudīt vārdnīcā.')
+          setSearchError(errorMessage(cause, 'Neizdevās pārbaudīt vārdnīcā.'))
         }
       } finally {
         if (!controller.signal.aborted) setSearching(false)
@@ -116,6 +126,14 @@ export function TezaursCheckForm({
     requestSelection({ type: 'ENTRY', matchedEntryId: null })
   }
 
+  async function saveSelection(selection: SaveReviewType) {
+    onReviewChanged(await reviewsApi.changeReviewType(review.id, selection))
+  }
+
+  async function saveMeaningDecision(decision: SaveMeaningDecision) {
+    onReviewChanged(await reviewsApi.recordTezaursMeaningCheck(review.id, decision))
+  }
+
   function selectMeaningMatch(meaningExists: boolean) {
     if (!entryConfirmed || matchedEntryId === null || (!meaningExists && savedMeaningExists === false)) return
     const decision = { matchedEntryId, meaningAlreadyExists: meaningExists }
@@ -123,7 +141,7 @@ export function TezaursCheckForm({
       setServerError('')
       setConfirmation({ kind: 'meaning', decision })
     } else {
-      void save(() => onSaveMeaningDecision(decision))
+      void save(() => saveMeaningDecision(decision))
     }
   }
 
@@ -135,12 +153,12 @@ export function TezaursCheckForm({
       setServerError('')
       setConfirmation({ kind: 'selection', selection })
     } else {
-      void save(() => onSaveSelection(selection))
+      void save(() => saveSelection(selection))
     }
   }
 
   async function save(action: () => Promise<void>) {
-    if (readOnly || saving) {
+    if (!editable || saving) {
       return
     }
     setSaving(true)
@@ -150,7 +168,7 @@ export function TezaursCheckForm({
       setPendingEntry(null)
       setConfirmation(null)
     } catch (cause) {
-      setServerError(cause instanceof Error ? cause.message : 'Neizdevās saglabāt izvēli.')
+      setServerError(errorMessage(cause, 'Neizdevās saglabāt izvēli.'))
     } finally {
       setSaving(false)
     }
@@ -159,121 +177,120 @@ export function TezaursCheckForm({
   const alreadyExistsMessage = 'Perēklis pāries stāvoklī “Jau ir”. Esošos labojumus veiciet Tēzaurā.'
   const resetMessage = 'Mainot šķirkļa izvēli, tiks dzēsti visi saglabātie piemēri, nozīmes un melnraksts. Iesūtītie ieteikumi paliks perēklī.'
 
+  const dialogs = <>
+    {confirmation && (
+      <ConfirmationDialog
+        title={confirmation.kind === 'selection' ? 'Mainīt šķirkļa izvēli' : undefined}
+        message={confirmation.kind === 'selection' ? resetMessage : alreadyExistsMessage}
+        error={serverError}
+        busy={saving}
+        destructive={confirmation.kind === 'selection'}
+        onConfirm={() => save(() => confirmation.kind === 'selection'
+          ? saveSelection(confirmation.selection)
+          : saveMeaningDecision(confirmation.decision))}
+        onCancel={cancelConfirmation}
+      />
+    )}
+  </>
+
   return (
-    <section className={`tezaurs-check review-section${expanded ? ' is-open' : ''}`}>
-      <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
-        <summary className="section-title">
-          2. Pārbaude vārdnīcā <Icon src={chevronDown} />
-        </summary>
+    <ReviewSection className="tezaurs-check" title="2. Pārbaude vārdnīcā" dialogs={dialogs}>
 
-        {serverError && !confirmation && <p className="error" role="alert">{serverError}</p>}
-        {loading && <p className="muted">Ielādē izvēlēto šķirkli...</p>}
+      {serverError && !confirmation && <p className="error" role="alert">{serverError}</p>}
+      {loading && <p className="muted" role="status">Ielādē izvēlēto šķirkli…</p>}
+      {matched?.error && <p className="error" role="alert">{matched.error}</p>}
 
-        <fieldset className="review-controls">
-          <h4 className="review-subheading">2.1. Šķirkļa izvēle</h4>
-          <form onSubmit={handleSearch}>
-            <label className="review-subtitle" htmlFor={searchId}>{readOnly
-              ? 'Meklējiet šķirkli vārdnīcā.'
-              : 'Izvēlieties atbilstošo šķirkli vai norādiet, ka tāda nav.'}</label>
-            <SearchField
-              id={searchId}
-              label="Meklēt šķirkli"
-              value={query}
-              required
-              disabled={saving}
-              searching={searching}
-              onChange={(value) => {
-                setQuery(value)
-                setSubmittedSearch(null)
-                setCandidates([])
-                setSearchError('')
-                setSearching(false)
-              }}
-            />
-          </form>
-          {searching && <p className="muted" role="status">Meklē šķirkļus…</p>}
-          {searchError && <p className="error" role="alert">{searchError}</p>}
-          {submittedSearch && !searching && !searchError && candidates.length === 0 && (
-            <p className="muted">Atbilstoši šķirkļi netika atrasti.</p>
-          )}
-          {displayedCandidates.length > 0 && <ul className="review-result-list">
-            {displayedCandidates.map((candidate) => (
-              <li className="review-result" key={candidate.id}>
-                <div className="review-result-row">
-                  <label>
-                    <input type="radio" name={searchId} checked={candidate.id === selectedEntryId}
-                      disabled={readOnly || saving} onChange={() => selectEntryCandidate(candidate)} />
-                    {candidate.heading}
-                  </label>
-                  <TezaursEntryLink humanKey={candidate.humanKey} />
-                </div>
-                {candidate.senses.length > 0 && (
-                  <div className="review-result-preview" tabIndex={0} aria-label="Šķirkļa nozīmes">
-                    <TezaursSensePreview senses={candidate.senses} />
-                  </div>
-                )}
-              </li>
-            ))}
-          </ul>}
-          <div className="intake-choices tezaurs-entry-choice" role="group" aria-label="Vai šķirklis ir vārdnīcā?">
-            <button type="button" data-tone="positive"
-              aria-pressed={entryConfirmed && selectedEntryId !== null}
-              disabled={readOnly || saving || loading || !pending}
-              onClick={confirmEntry}>
-              Ir vārdnīcā
-            </button>
-            <button type="button" data-tone="negative" aria-pressed={reviewType === 'ENTRY' && !pending}
-              disabled={readOnly || saving || loading} onClick={selectNoMatchingEntry}>
-              Nav vārdnīcā
-            </button>
-          </div>
-
-          {matchedEntryId !== null && (
-            <div className="meaning-existence-check">
-              <h4 className="review-subheading">2.2. Nozīmes pārbaude</h4>
-              <p className="review-subtitle">{pending
-                ? 'Apstipriniet šķirkļa izvēli, lai pārbaudītu tā nozīmes.'
-                : selectedCandidate
-                  ? `Vai iesniegtā nozīme jau ir šķirklī “${selectedCandidate.heading}”?`
-                  : 'Vai iesniegtā nozīme jau ir izvēlētajā šķirklī?'}</p>
-              <div className="intake-choices" role="group" aria-label="Vai nozīme jau ir šķirklī?">
-                <button
-                  data-tone="positive"
-                  aria-pressed={savedMeaningExists === true}
-                  disabled={readOnly || saving || !entryConfirmed || !selectedCandidate}
-                  onClick={() => selectMeaningMatch(true)}
-                  type="button"
-                >
-                  Jau ir
-                </button>
-                <button
-                  data-tone="negative"
-                  aria-pressed={savedMeaningExists === false}
-                  disabled={readOnly || saving || !entryConfirmed || !selectedCandidate}
-                  onClick={() => selectMeaningMatch(false)}
-                  type="button"
-                >
-                  Vēl nav
-                </button>
+      <fieldset className="review-controls">
+        <h4 className="review-subheading">2.1. Šķirkļa izvēle</h4>
+        <form onSubmit={handleSearch}>
+          <label className="review-subtitle" htmlFor={searchId}>{editable
+            ? 'Izvēlieties atbilstošo šķirkli vai norādiet, ka tāda nav.'
+            : 'Meklējiet šķirkli vārdnīcā.'}</label>
+          <SearchField
+            label="Meklēt šķirkli"
+            value={query}
+            id={searchId}
+            required
+            disabled={saving}
+            searching={searching}
+            onChange={(value) => {
+              setQuery(value)
+              setSubmittedSearch(null)
+              setCandidates([])
+              setSearchError('')
+              setSearching(false)
+            }}
+          />
+        </form>
+        {searching && <p className="muted" role="status">Meklē šķirkļus…</p>}
+        {searchError && <p className="error" role="alert">{searchError}</p>}
+        {submittedSearch && !searching && !searchError && candidates.length === 0 && (
+          <p className="muted">Atbilstoši šķirkļi netika atrasti.</p>
+        )}
+        {displayedCandidates.length > 0 && <ul className="review-result-list">
+          {displayedCandidates.map((candidate) => (
+            <li className="review-result" key={candidate.id}>
+              <div className="review-result-row">
+                <label>
+                  <input type="radio" name={searchId} checked={candidate.id === selectedEntryId}
+                    disabled={!editable || saving} onChange={() => selectEntryCandidate(candidate)} />
+                  {candidate.heading}
+                </label>
+                <TezaursEntryLink humanKey={candidate.humanKey} />
               </div>
-            </div>
-          )}
-        </fieldset>
+              {candidate.senses.length > 0 && (
+                <div className="review-result-preview" tabIndex={0} aria-label="Šķirkļa nozīmes">
+                  <TezaursSensePreview senses={candidate.senses} />
+                </div>
+              )}
+            </li>
+          ))}
+        </ul>}
+        <div className="intake-choices tezaurs-entry-choice" role="group" aria-label="Vai šķirklis ir vārdnīcā?">
+          <button type="button" data-tone="positive"
+            aria-pressed={entryConfirmed && selectedEntryId !== null}
+            disabled={!editable || saving || loading || !pending}
+            onClick={confirmEntry}>
+            Ir vārdnīcā
+          </button>
+          <button type="button" data-tone="negative" aria-pressed={reviewType === 'ENTRY' && !pending}
+            disabled={!editable || saving || loading} onClick={selectNoMatchingEntry}>
+            Nav vārdnīcā
+          </button>
+        </div>
 
-      </details>
-      {confirmation && (
-        <ConfirmationDialog
-          title={confirmation.kind === 'selection' ? 'Mainīt šķirkļa izvēli' : undefined}
-          message={confirmation.kind === 'selection' ? resetMessage : alreadyExistsMessage}
-          busy={saving}
-          destructive={confirmation.kind === 'selection'}
-          error={serverError}
-          onConfirm={() => save(() => confirmation.kind === 'selection'
-            ? onSaveSelection(confirmation.selection)
-            : onSaveMeaningDecision(confirmation.decision))}
-          onCancel={cancelConfirmation}
-        />
-      )}
-    </section>
+        {matchedEntryId !== null && (
+          <div className="meaning-existence-check">
+            <h4 className="review-subheading">2.2. Nozīmes pārbaude</h4>
+            <p className="review-subtitle">{pending
+              ? 'Apstipriniet šķirkļa izvēli, lai pārbaudītu tā nozīmes.'
+              : selectedCandidate
+                ? `Vai iesniegtā nozīme jau ir šķirklī “${selectedCandidate.heading}”?`
+                : 'Vai iesniegtā nozīme jau ir izvēlētajā šķirklī?'}</p>
+            <div className="intake-choices" role="group" aria-label="Vai nozīme jau ir šķirklī?">
+              <button
+                data-tone="positive"
+                aria-pressed={savedMeaningExists === true}
+                disabled={!editable || saving || !entryConfirmed || !selectedCandidate}
+                onClick={() => selectMeaningMatch(true)}
+                type="button"
+              >
+                Jau ir
+              </button>
+              <button
+                data-tone="negative"
+                aria-pressed={savedMeaningExists === false}
+                disabled={!editable || saving || !entryConfirmed || !selectedCandidate}
+                onClick={() => selectMeaningMatch(false)}
+                type="button"
+              >
+                Vēl nav
+              </button>
+            </div>
+          </div>
+        )}
+      </fieldset>
+
+    </ReviewSection>
   )
 }

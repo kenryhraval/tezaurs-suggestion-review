@@ -10,6 +10,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.common.web.ProxyUsernameResolver;
+import lv.tezaurs.tip.review.dto.CompletionRequest;
 import lv.tezaurs.tip.review.dto.MeaningDecisionRequest;
 import lv.tezaurs.tip.review.dto.ReviewHistoryPageResponse;
 import lv.tezaurs.tip.review.dto.ReviewPageResponse;
@@ -19,7 +20,6 @@ import lv.tezaurs.tip.review.dto.DuplicateReviewCandidateResponse;
 import lv.tezaurs.tip.review.dto.UpdateReviewLockRequest;
 import lv.tezaurs.tip.review.dto.UpdateReviewTitleRequest;
 import lv.tezaurs.tip.review.dto.UpdateReviewTypeRequest;
-import lv.tezaurs.tip.review.dto.UpdateStatusRequest;
 import lv.tezaurs.tip.review.dto.UsageDecisionRequest;
 import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
@@ -74,13 +74,45 @@ public class ReviewController {
         return reviewHistoryService.getHistory(reviewId, before);
     }
 
-    @PostMapping("/{reviewId}/status")
-    ReviewResponse changeStatus(
+    @PostMapping("/{reviewId}/mark-ready")
+    ReviewResponse markReady(
             @PathVariable UUID reviewId,
-            @Valid @RequestBody UpdateStatusRequest request,
             @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
         String username = proxyUsernameResolver.requireUsername(authorization);
-        return reviewService.changeStatus(reviewId, request, username);
+        return reviewService.markReady(reviewId, username);
+    }
+
+    @PostMapping("/{reviewId}/discard")
+    ReviewResponse discard(
+            @PathVariable UUID reviewId,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.discard(reviewId, username);
+    }
+
+    @PostMapping("/{reviewId}/take")
+    ReviewResponse take(
+            @PathVariable UUID reviewId,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.take(reviewId, username);
+    }
+
+    @PostMapping("/{reviewId}/release")
+    ReviewResponse release(
+            @PathVariable UUID reviewId,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.release(reviewId, username);
+    }
+
+    @PostMapping("/{reviewId}/completion")
+    ReviewResponse completeReview(
+            @PathVariable UUID reviewId,
+            @Valid @RequestBody CompletionRequest request,
+            @RequestHeader(HttpHeaders.AUTHORIZATION) String authorization) {
+        String username = proxyUsernameResolver.requireUsername(authorization);
+        return reviewService.completeReview(reviewId, request.status(), request.completionNote(), username);
     }
 
     @PostMapping("/{reviewId}/lock")

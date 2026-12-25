@@ -18,6 +18,7 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
+import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
 import lv.tezaurs.tip.entry.entity.Entry;
 import lv.tezaurs.tip.entry.entity.EntryType;
@@ -173,7 +174,7 @@ class EntryServiceTest {
         assertThat(service.find(review.getId())).isEmpty();
         assertThatThrownBy(() -> service.ensureDraftExists(review.getId(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
         var request = new SaveEntryRequest("existing", EntryType.WORD, null, null, null, null, null);
-        assertThatThrownBy(() -> service.update(review.getId(), request, EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> service.update(review.getId(), request, EDITOR_USERNAME)).isInstanceOf(NotFoundException.class);
         verify(entryRepository, never()).save(any());
     }
 

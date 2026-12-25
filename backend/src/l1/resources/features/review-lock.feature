@@ -45,9 +45,9 @@ Feature: Locking a review
       | 00000000-0000-0000-0000-000000000004 | 200    |
 
   Scenario: Giving up a review clears the assignment and lock
-    When I POST "/api/reviews/00000000-0000-0000-0000-000000000002/status" with:
+    When I POST "/api/reviews/00000000-0000-0000-0000-000000000002/release" with:
       """
-      {"status": "READY_FOR_REVIEW"}
+      {}
       """
     Then the response status is 200
     And the response contains:

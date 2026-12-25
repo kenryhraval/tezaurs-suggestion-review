@@ -1,7 +1,7 @@
 export function ReviewLoading() {
   return (
     <section className="details">
-      <p className="muted">Ielādē perēkli...</p>
+      <p className="muted" role="status">Ielādē perēkli…</p>
     </section>
   )
 }

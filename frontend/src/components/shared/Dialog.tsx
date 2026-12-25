@@ -2,16 +2,18 @@ import { useEffect, useId, useRef, type ReactNode, type SyntheticEvent } from 'r
 
 type Props = {
   title: ReactNode
-  busy: boolean
   size?: 'wide' | 'tall'
+  // Controls shown in the header next to the title, such as tabs
+  headerActions?: ReactNode
+  busy: boolean
   scrollContent?: boolean
   showCloseButton?: boolean
-  headerActions?: ReactNode
   onCancel: () => void
   children: ReactNode
 }
 
-export function Dialog({ title, busy, size, scrollContent = false, showCloseButton = false, headerActions, onCancel, children }: Props) {
+export function Dialog({ title, size, headerActions, busy, scrollContent = false, showCloseButton = false, onCancel,
+  children }: Props) {
   const dialogRef = useRef<HTMLDialogElement>(null)
   const titleId = useId()
   const sizeClass = size ? ` ${size}-dialog` : ''

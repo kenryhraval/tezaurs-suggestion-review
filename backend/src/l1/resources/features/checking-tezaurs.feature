@@ -42,8 +42,8 @@ Feature: Checking Tēzaurs
 
   Scenario Outline: Selecting an existing Tēzaurs entry leaves its meaning to be checked
     Given the table "review.reviews" contains:
-      | id         | public_id | reviewed_term | status      | type    | assignee  |
-      | <reviewId> | review001 | lemt          | IN_PROGRESS | UNKNOWN | redaktors |
+      | id         | public_id | reviewed_term | status      | type    | assignee  | stage            |
+      | <reviewId> | review001 | lemt          | IN_PROGRESS | UNKNOWN | redaktors | CHECKING_TEZAURS |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | 1                    | <reviewId> |

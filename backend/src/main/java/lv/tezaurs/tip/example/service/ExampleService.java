@@ -26,6 +26,7 @@ import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.entity.ExampleSource;
 import lv.tezaurs.tip.example.repository.ExampleRepository;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewAction;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.service.SenseLookupService;
@@ -138,9 +139,8 @@ public class ExampleService {
     @Transactional
     public List<ExampleResponse> saveExamples(UUID reviewId, List<SaveExampleRequest> requests, String username) {
 
-        // Lock the review; requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanCollectExamples(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_EXAMPLES);
 
         long savedExampleCount = exampleRepository.countByReviewId(reviewId);
         List<ExampleResponse> savedExamples = new ArrayList<>(requests.size());
@@ -167,9 +167,8 @@ public class ExampleService {
 
     @Transactional
     public void deleteExample(UUID reviewId, UUID exampleId, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanCollectExamples(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_EXAMPLES);
 
         Example example = exampleRepository.findByIdAndReviewId(exampleId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Piemērs šajā perēklī netika atrasts."));
@@ -182,9 +181,8 @@ public class ExampleService {
 
     @Transactional
     public void deleteUnapprovedExamplesBySource(UUID reviewId, Corpus corpus, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanCollectExamples(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_EXAMPLES);
 
         ExampleSource source = corpus == null ? ExampleSource.EXTERNAL : ExampleSource.CORPUS;
 
@@ -193,9 +191,8 @@ public class ExampleService {
 
     @Transactional
     public ExampleResponse updateExample(UUID reviewId, UUID exampleId, UpdateExampleRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage CHECKING_USAGE or DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanCollectExamples(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_EXAMPLES);
 
         Example example = exampleRepository.findByIdAndReviewId(exampleId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Piemērs šajā perēklī netika atrasts."));

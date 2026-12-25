@@ -4,6 +4,7 @@ import java.util.List;
 import java.util.UUID;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewAction;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.lexeme.dto.LexemeResponse;
@@ -27,10 +28,10 @@ public class LexemeService {
 
     @Transactional
     public LexemeResponse create(UUID reviewId, SaveLexemeRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditEntry(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
+        // The draft exists only for type ENTRY.
         UUID entryId = entryLookupService.requireDraftEntry(reviewId).getId();
 
         validateReferences(request);
@@ -55,9 +56,8 @@ public class LexemeService {
     @Transactional
     public LexemeResponse update(
             UUID reviewId, UUID lexemeId, SaveLexemeRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditEntry(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         UUID entryId = entryLookupService.requireDraftEntry(reviewId).getId();
         Lexeme lexeme = requireLexeme(entryId, lexemeId);
@@ -81,9 +81,8 @@ public class LexemeService {
 
     @Transactional
     public void delete(UUID reviewId, UUID lexemeId, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, type ENTRY and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditEntry(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         UUID entryId = entryLookupService.requireDraftEntry(reviewId).getId();
         Lexeme lexeme = requireLexeme(entryId, lexemeId);

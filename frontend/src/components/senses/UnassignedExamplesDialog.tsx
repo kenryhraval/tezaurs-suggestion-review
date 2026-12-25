@@ -13,7 +13,7 @@ type Props = {
 }
 
 export function UnassignedExamplesDialog({ onClose, ...examplesProps }: Props) {
-  return <Dialog title="Nepiesaistītie piemēri" size="tall" showCloseButton busy={examplesProps.busy} onCancel={onClose}>
+  return <Dialog title="Nepiesaistītie piemēri" size="tall" busy={examplesProps.busy} showCloseButton onCancel={onClose}>
     <SenseExamples {...examplesProps} active />
   </Dialog>
 }

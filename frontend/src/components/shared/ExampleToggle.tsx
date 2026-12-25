@@ -5,13 +5,13 @@ import { Icon } from './Icon'
 
 type Props = {
   selected: boolean
-  disabled: boolean
   label: string
   action?: 'save' | 'approve'
+  disabled: boolean
   onToggle?: () => void
 }
 
-export function ExampleToggle({ selected, disabled, label, action = 'save', onToggle }: Props) {
+export function ExampleToggle({ selected, label, action = 'save', disabled, onToggle }: Props) {
   const approving = action === 'approve'
   const icon = approving ? checkIcon : selected ? bookmarkFilledIcon : bookmarkIcon
 

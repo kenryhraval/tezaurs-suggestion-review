@@ -5,13 +5,13 @@ type Props = {
   parentSenseId: string
   parentOptions: Sense[]
   busy: boolean
-  editable: boolean
+  editable?: boolean
   onGlossChange: (gloss: string) => void
   onParentChange: (parentSenseId: string) => void
 }
 
-export function SenseFields({ gloss, parentSenseId, parentOptions, busy, editable,
-  onGlossChange, onParentChange }: Props) {
+export function SenseFields({ gloss, parentSenseId, parentOptions, busy, editable = true, onGlossChange,
+  onParentChange }: Props) {
   return <>
     <label className="sense-dialog-gloss">
       Skaidrojums

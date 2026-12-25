@@ -1,24 +1,27 @@
-import { useState, type ReactNode } from 'react'
-import chevronDown from '../../assets/icons/chevron-down.svg'
-import { Icon } from '../shared/Icon'
-import type { Review, ReviewStatus } from '../../api/types'
+import { useState } from 'react'
+import type { Review, ReviewAction, ReviewStatus } from '../../api/types'
 import { reviewStatusLabels } from '../../review/statuses'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { ReviewMergeSearch } from './ReviewMergeSearch'
+import { SuggestionSourcesList } from './SuggestionSourcesList'
+import { can } from '../../review/permissions'
+import { errorMessage } from '../../api/request'
+import { ReviewSection } from './ReviewSection'
+import * as reviewsApi from '../../api/reviews'
 
-const intakeChoices: ReviewStatus[] = ['READY_FOR_REVIEW', 'GARBAGE']
+// Each choice and the action that must be allowed for it
+const intakeChoices: { status: ReviewStatus, action: ReviewAction }[] = [
+  { status: 'READY_FOR_REVIEW', action: 'MARK_READY' },
+  { status: 'GARBAGE', action: 'DISCARD' },
+]
 
 type Props = {
-  suggestions: ReactNode
-  expanded: boolean
-  onExpandedChange: (expanded: boolean) => void
-  onStatusChange: (status: ReviewStatus) => Promise<Review>
   review: Review
-  onMerge?: (sourceIds: string[]) => Promise<void>
+  onReviewChanged: (review: Review) => void
 }
 
-export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, expanded, onExpandedChange }: Props) {
-  const { status, availableStatusActions } = review
+export function ReviewIntake({ review, onReviewChanged }: Props) {
+  const { status } = review
   const [confirmingTrash, setConfirmingTrash] = useState(false)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
@@ -32,75 +35,79 @@ export function ReviewIntake({ onStatusChange, review, onMerge, suggestions, exp
     if (nextStatus === 'GARBAGE') {
       setConfirmingTrash(true)
     } else {
-      saveReviewStatus(nextStatus)
+      saveReviewStatus(reviewsApi.markReady)
     }
   }
 
-  async function saveReviewStatus(nextStatus: ReviewStatus) {
+  async function saveReviewStatus(change: (reviewId: string) => Promise<Review>) {
     if (saving) {
       return
     }
     setSaving(true)
     try {
-      await onStatusChange(nextStatus)
+      onReviewChanged(await change(review.id))
       setConfirmingTrash(false)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās mainīt stāvokli.')
+      setError(errorMessage(cause, 'Neizdevās mainīt stāvokli.'))
     } finally {
       setSaving(false)
     }
   }
 
+  async function detachSuggestion(suggestionId: number) {
+    onReviewChanged(await reviewsApi.moveSuggestionToNewReview(review.id, suggestionId))
+  }
+
+  async function mergeReviews(sourceIds: string[]) {
+    onReviewChanged(await reviewsApi.mergeIntoReview(review.id, sourceIds))
+  }
+
+  const dialogs = <>
+    {confirmingTrash && (
+      <ConfirmationDialog
+        title="Pārvietot uz atkritumiem"
+        message="Pārvietojot perēkli uz atkritumiem, viss saglabātais darbs tiks dzēsts."
+        error={error}
+        busy={saving}
+        destructive
+        onConfirm={() => saveReviewStatus(reviewsApi.discard)}
+        onCancel={() => setConfirmingTrash(false)}
+      />
+    )}
+  </>
+
   return (
-    <section className={`initial-review review-section${expanded ? ' is-open' : ''}`}>
-      <details open={expanded} onToggle={(event) => onExpandedChange(event.currentTarget.open)}>
-        <summary
-          className="section-title"
-        >
-          1. Ieteikuma pirmapstrāde <Icon src={chevronDown} />
-        </summary>
-        {suggestions}
-        <h4 className="review-subheading">1.1. Pirmais skatiens</h4>
-        <p id="intake-question" className="review-subtitle">Vai ieteikumu virzīt izskatīšanai?</p>
-        <fieldset className="review-controls" aria-labelledby="intake-question">
-          <div className="intake-choices">
-            {intakeChoices.map((value) => (
-              <button
-                key={value}
-                data-tone={value === 'READY_FOR_REVIEW' ? 'positive' : 'negative'}
-                type="button"
-                aria-pressed={selectedStatus === value}
-                disabled={saving || value === selectedStatus || !availableStatusActions.includes(value)}
-                onClick={() => handleStatusSelection(value)}
-              >
-                {reviewStatusLabels[value]}
-              </button>
-            ))}
-          </div>
-        </fieldset>
-        <div className="intake-merge">
-          <h4 className="review-subheading">1.2. Pievienot citus perēkļus</h4>
-          <ReviewMergeSearch key={review.reviewedTerm} review={review} onMerge={onMerge} />
+    <ReviewSection className="initial-review" title="1. Ieteikuma pirmapstrāde" dialogs={dialogs}>
+      <SuggestionSourcesList sources={review.sources} onDetach={can(review, 'DETACH_SUGGESTION') ? detachSuggestion : undefined} />
+      <h4 className="review-subheading">1.1. Pirmais skatiens</h4>
+      <p id="intake-question" className="review-subtitle">Vai ieteikumu virzīt izskatīšanai?</p>
+      <fieldset className="review-controls" aria-labelledby="intake-question">
+        <div className="intake-choices">
+          {intakeChoices.map(({ status: value, action }) => (
+            <button
+              key={value}
+              data-tone={value === 'READY_FOR_REVIEW' ? 'positive' : 'negative'}
+              type="button"
+              aria-pressed={selectedStatus === value}
+              disabled={saving || !can(review, action)}
+              onClick={() => handleStatusSelection(value)}
+            >
+              {reviewStatusLabels[value]}
+            </button>
+          ))}
         </div>
-        {status === 'READY_FOR_REVIEW' && availableStatusActions.includes('IN_PROGRESS') && (
-          <>
-            <h4 className="review-subheading">1.3. Sākt apstrādi</h4>
-            <p className="review-subtitle">Lai sāktu apstrādi, nospiediet “Paņemt”.</p>
-          </>
-        )}
-      </details>
-      {error && !confirmingTrash && <p className="error" role="alert">{error}</p>}
-      {confirmingTrash && (
-        <ConfirmationDialog
-          title="Pārvietot uz atkritumiem"
-          message="Pārvietojot perēkli uz atkritumiem, viss saglabātais darbs tiks dzēsts."
-          destructive
-          busy={saving}
-          error={error}
-          onConfirm={() => saveReviewStatus('GARBAGE')}
-          onCancel={() => setConfirmingTrash(false)}
-        />
+      </fieldset>
+      <div className="intake-merge">
+        <h4 className="review-subheading">1.2. Pievienot citus perēkļus</h4>
+        <ReviewMergeSearch key={review.reviewedTerm} review={review} onMerge={can(review, 'MERGE') ? mergeReviews : undefined} />
+      </div>
+      {status === 'READY_FOR_REVIEW' && can(review, 'TAKE') && (
+        <>
+          <h4 className="review-subheading">1.3. Sākt apstrādi</h4>
+          <p className="review-subtitle">Lai sāktu apstrādi, nospiediet “Paņemt”.</p>
+        </>
       )}
-    </section>
+      {error && !confirmingTrash && <p className="error" role="alert">{error}</p>}
+    </ReviewSection>
   )
 }

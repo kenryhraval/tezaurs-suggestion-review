@@ -1,36 +1,20 @@
 import { UsageCheck } from '../usage/UsageCheck'
 import { useEffect, useState } from 'react'
-import * as reviewsApi from '../../api/reviews'
-import type {
-  Review,
-  ReviewSource,
-  ReviewStatus,
-  SaveMeaningDecision,
-  SaveReviewType,
-  UsageDecision,
-} from '../../api/types'
+import type { Review } from '../../api/types'
 import { useReviewData } from '../../review/useReviewData'
 import { TezaursCheckForm } from '../tezaurs/TezaursCheckForm'
 import { ReviewIntake } from './ReviewIntake'
-import { EntryForm } from '../draft/EntryForm'
-import { SuggestionSourcesList } from './SuggestionSourcesList'
-import { ReviewCompletion } from './ReviewCompletion'
 import { ReviewSummary } from './ReviewSummary'
 import { DraftSection } from '../draft/DraftSection'
 
-type ReviewSection = 'intake' | 'tezaurs' | 'usage' | 'draft'
-
 type Props = {
   initialReview: Review
-  onStatusChange: (status: ReviewStatus, completionNote?: string) => Promise<Review>
-  onReviewUpdated: (review: Review) => void
+  onQueueOutdated: () => void
 }
 
-export function ReviewDetails({ initialReview, onStatusChange, onReviewUpdated }: Props) {
-  const [expandedSections, setExpandedSections] = useState<Partial<Record<ReviewSection, boolean>>>({})
-  const [changingAssignment, setChangingAssignment] = useState(false)
+export function ReviewDetails({ initialReview, onQueueOutdated }: Props) {
   const [review, setReview] = useState(initialReview)
-  const [historyRevision, setHistoryRevision] = useState(0)
+  const [historyVersion, setHistoryVersion] = useState(0)
 
   useEffect(() => {
     const previousTitle = document.title
@@ -38,128 +22,60 @@ export function ReviewDetails({ initialReview, onStatusChange, onReviewUpdated }
     return () => { document.title = previousTitle }
   }, [review.reviewedTerm])
 
-  const { status, stage, canEdit, canDecide } = review
+  const { status, stage } = review
   const showTezaurs = status !== 'NEW' && status !== 'GARBAGE' && status !== 'READY_FOR_REVIEW'
   const showUsage = showTezaurs && (stage === 'CHECKING_USAGE' || stage === 'DRAFTING')
   const showDraft = showTezaurs && stage === 'DRAFTING'
 
   // load review resources and keep them up to date
-  const data = useReviewData(review, showDraft)
+  const data = useReviewData(review)
 
-  function sectionExpansion(section: ReviewSection) {
-    return {
-      expanded: expandedSections[section] ?? true,
-      onExpandedChange: (expanded: boolean) => {
-        setExpandedSections((sections) => ({ ...sections, [section]: expanded }))
-      },
-    }
-  }
-
-  function applyReviewUpdate(updatedReview: Review) {
-    const queueChanged = updatedReview.status !== review.status
+  // Every review action returns the updated review; this decides what else on the page is now outdated.
+  function handleReviewChanged(updatedReview: Review) {
+    const queueOutdated = updatedReview.status !== review.status
       || updatedReview.assignee !== review.assignee
       || updatedReview.type !== review.type
       || updatedReview.reviewedTerm !== review.reviewedTerm
       || updatedReview.sources.length !== review.sources.length
+    // The history also records stage changes, which the queue does not show
+    const historyOutdated = queueOutdated || updatedReview.stage !== review.stage
+    // A new dictionary selection deletes the collected examples
+    // (the senses reload by themselves when the type, entry or stage changes: useReviewData)
+    const examplesOutdated = updatedReview.type !== review.type
+      || updatedReview.matchedEntryId !== review.matchedEntryId
 
     setReview(updatedReview)
-    if (queueChanged) onReviewUpdated(updatedReview)
+    if (queueOutdated) onQueueOutdated()
+    if (historyOutdated) setHistoryVersion((version) => version + 1)
+    if (examplesOutdated) data.refreshExamples()
   }
 
-  async function handleStatusChange(status: ReviewStatus, completionNote?: string) {
-    const updatedReview = await onStatusChange(status, completionNote)
-
-    applyReviewUpdate(updatedReview)
-
-    return updatedReview
+  // Moving a sense creates a new perēklis and records it in this one's history
+  function handleSenseMovedToNewReview() {
+    setHistoryVersion((version) => version + 1)
+    onQueueOutdated()
   }
-
-  async function handleAssignmentChange(nextStatus: 'IN_PROGRESS' | 'READY_FOR_REVIEW') {
-    setChangingAssignment(true)
-
-    try {
-      return await handleStatusChange(nextStatus)
-    } finally {
-      setChangingAssignment(false)
-    }
-  }
-
-  async function handleUpdateReviewTitle(title: string) {
-    const updated = await reviewsApi.updateReviewTitle(review.id, title)
-    applyReviewUpdate(updated)
-    setHistoryRevision((revision) => revision + 1)
-  }
-
-  async function handleChangeLock(locked: boolean) {
-    const updated = await reviewsApi.changeReviewLock(review.id, locked)
-    applyReviewUpdate(updated)
-  }
-
-  async function handleDetach(suggestionId: number) {
-    const updated = await reviewsApi.moveSuggestionToNewReview(review.id, suggestionId)
-    applyReviewUpdate(updated)
-    setHistoryRevision((revision) => revision + 1)
-  }
-
-  async function handleChangeReviewType(selection: SaveReviewType) {
-    const updated = await reviewsApi.changeReviewType(review.id, selection)
-    applyReviewUpdate(updated)
-    if (updated.type !== review.type || updated.matchedEntryId !== review.matchedEntryId) {
-      data.handleExamplesChanged()
-    }
-  }
-
-  async function handleTezaursMeaningCheck(decision: SaveMeaningDecision) {
-    applyReviewUpdate(await reviewsApi.recordTezaursMeaningCheck(review.id, decision))
-  }
-
-  async function handleUsageDecision(decision: UsageDecision) {
-    const updated = await reviewsApi.recordUsageDecision(review.id, decision)
-    applyReviewUpdate(updated)
-  }
-
-  const sources: ReviewSource[] = review.sources
 
   return (
     <article className="details review-workspace">
       <ReviewSummary
         review={review}
-        historyRevision={historyRevision}
-        changingAssignment={changingAssignment}
-        onStatusChange={handleAssignmentChange}
-        onTitleChange={handleUpdateReviewTitle}
-        onLockChange={handleChangeLock}
+        historyVersion={historyVersion}
+        onReviewChanged={handleReviewChanged}
       />
 
       <div className="review-content">
-        {data.matchedEntryError && <p className="error" role="alert">{data.matchedEntryError}</p>}
-        {(data.sensesError || data.optionsError) && <p className="error" role="alert">{data.sensesError || data.optionsError}</p>}
+        {data.sensesError && <p className="error" role="alert">{data.sensesError}</p>}
 
         <ReviewIntake
-          onStatusChange={handleStatusChange}
           review={review}
-          suggestions={sources.length > 0 && (
-            <SuggestionSourcesList sources={sources} onDetach={review.canDetachSuggestion ? handleDetach : undefined} />
-          )}
-          onMerge={review.canMergeIntoReview ? async (sourceIds) => {
-            applyReviewUpdate(await reviewsApi.mergeIntoReview(review.id, sourceIds))
-            setHistoryRevision((revision) => revision + 1)
-          } : undefined}
-          {...sectionExpansion('intake')}
+          onReviewChanged={handleReviewChanged}
         />
 
         {showTezaurs && (
           <TezaursCheckForm
-            reviewedTerm={review.reviewedTerm}
-            reviewType={review.type}
-            savedMeaningExists={status === 'ALREADY_EXISTS' ? true : review.meaningAlreadyExists ?? null}
-            matchedEntryId={review.matchedEntryId}
-            matchedEntry={data.matchedEntry}
-            entryLoading={data.matchedEntryLoading}
-            readOnly={!canDecide}
-            {...sectionExpansion('tezaurs')}
-            onSaveSelection={handleChangeReviewType}
-            onSaveMeaningDecision={handleTezaursMeaningCheck}
+            review={review}
+            onReviewChanged={handleReviewChanged}
           />
         )}
 
@@ -167,13 +83,11 @@ export function ReviewDetails({ initialReview, onStatusChange, onReviewUpdated }
           <UsageCheck
             review={review}
             senses={data.senses}
-            senseLoadState={data.sensesLoading ? 'loading' : data.sensesError ? 'error' : undefined}
+            sensesLoading={data.sensesLoading}
+            sensesError={data.sensesError}
             examplesVersion={data.examplesVersion}
-            onExamplesChanged={data.handleExamplesChanged}
-            onSaveDecision={handleUsageDecision}
-            canDecide={canDecide}
-            {...sectionExpansion('usage')}
-            readOnly={!canEdit}
+            onExamplesChanged={data.refreshExamples}
+            onReviewChanged={handleReviewChanged}
           />
         )}
 
@@ -181,32 +95,13 @@ export function ReviewDetails({ initialReview, onStatusChange, onReviewUpdated }
           <DraftSection
             review={review}
             senses={data.senses}
-            exampleCounts={data.exampleCounts}
+            sensesLoading={data.sensesLoading}
             examplesVersion={data.examplesVersion}
-            exampleCountsError={data.exampleCountsError}
-            loading={data.sensesLoading}
-            readError={data.sensesError}
-            editable={canEdit}
-            {...sectionExpansion('draft')}
-            onSenseUpdated={data.handleSenseUpdated}
-            onSensesReplaced={data.replaceSenses}
-            onExamplesChanged={data.handleExamplesChanged}
-            onHistoryChanged={() => setHistoryRevision((revision) => revision + 1)}
-          >
-            {review.type === 'ENTRY' && <>
-              <h4 className="review-subheading">4.3. Šķirkļa sagatavošana</h4>
-              <p className="review-subtitle">Norādiet šķirkļa datus un leksēmas.</p>
-              <EntryForm reviewId={review.id} editable={canEdit} options={data.formOptions} />
-            </>}
-            <ReviewCompletion
-              sectionNumber={review.type === 'ENTRY' ? '4.4.' : '4.3.'}
-              completionNote={review.completionNote}
-              status={status}
-              availableStatusActions={review.availableStatusActions}
-              busy={changingAssignment}
-              onStatusChange={handleStatusChange}
-            />
-          </DraftSection>
+            onSensesChanged={data.replaceSenses}
+            onExamplesChanged={data.refreshExamples}
+            onSenseMovedToNewReview={handleSenseMovedToNewReview}
+            onReviewChanged={handleReviewChanged}
+          />
         )}
       </div>
     </article>

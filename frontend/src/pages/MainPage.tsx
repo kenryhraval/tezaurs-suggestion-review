@@ -7,6 +7,7 @@ import { SuggestionList } from '../components/review/SuggestionList'
 import { AppHeader } from '../components/layout/AppHeader'
 import type { ReviewType, Review, ReviewPageResponse, ReviewSort, ReviewStatus } from '../api/types'
 import { reviewPath } from '../review/links'
+import { errorMessage } from '../api/request'
 
 const PAGE_SIZE = 20
 
@@ -37,7 +38,7 @@ export function MainPage() {
 
   const [queueFilters, setQueueFilters] = useState<QueueFilters>(DEFAULT_FILTERS)
   const [queue, setQueue] = useState<QueueResult>({ data: EMPTY_QUEUE, filters: null, error: '' })
-  const [queueRefreshVersion, setQueueRefreshVersion] = useState(0)
+  const [queueVersion, setQueueVersion] = useState(0)
   const [assignees, setAssignees] = useState<string[]>([])
   const [assigneesError, setAssigneesError] = useState('')
 
@@ -66,15 +67,15 @@ export function MainPage() {
           setQueue({
             data: EMPTY_QUEUE,
             filters: queueFilters,
-            error: cause instanceof Error ? cause.message : 'Neizdevās ielādēt ieteikumus.',
+            error: errorMessage(cause, 'Neizdevās ielādēt ieteikumus.'),
           })
         }
       }
     }
 
-    loadQueue()
+    void loadQueue()
     return () => controller.abort()
-  }, [queueFilters, queueRefreshVersion])
+  }, [queueFilters, queueVersion])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -89,14 +90,14 @@ export function MainPage() {
         setQueueFilters((current) => current.assignee !== null && !users.includes(current.assignee)
           ? { ...current, assignee: null, page: 0 }
           : current)
-      } catch {
-        if (!controller.signal.aborted) setAssigneesError('Neizdevās ielādēt valodniekus.')
+      } catch (cause) {
+        if (!controller.signal.aborted) setAssigneesError(errorMessage(cause, 'Neizdevās ielādēt valodniekus.'))
       }
     }
 
     void loadAssignees()
     return () => controller.abort()
-  }, [queueRefreshVersion])
+  }, [queueVersion])
 
   function handleStatusFilterChange(status: ReviewStatus | null) {
     setQueueFilters((current) => {
@@ -129,7 +130,7 @@ export function MainPage() {
   }
 
   function reloadQueue() {
-    setQueueRefreshVersion((version) => version + 1)
+    setQueueVersion((version) => version + 1)
   }
 
   function renderReviewContent() {
@@ -139,7 +140,7 @@ export function MainPage() {
 
     if (location.pathname !== '/') {
       const context: ReviewPageContext = {
-        onReviewUpdated: reloadQueue,
+        onQueueOutdated: reloadQueue,
       }
       return <Outlet context={context} />
     }
@@ -159,21 +160,21 @@ export function MainPage() {
 
   return (
     <main className="app-shell">
-      <AppHeader queueRefreshVersion={queueRefreshVersion} query={query} onSearch={handleSearch} onHome={resetQueue} />
+      <AppHeader queueVersion={queueVersion} query={query} onSearch={handleSearch} onHome={resetQueue} />
 
-      {queue.error && <p className="error">{queue.error}</p>}
+      {queue.error && <p className="error" role="alert">{queue.error}</p>}
 
       <div className="layout">
         <SuggestionList
           items={items}
+          loading={loading}
+          selectedKey={selectedReview?.id ?? null}
           status={status}
           typeFilter={typeFilter}
           assignee={assignee}
           assignees={assignees}
           assigneesError={assigneesError}
           sort={sort}
-          selectedKey={selectedReview?.id ?? null}
-          loading={loading}
           page={page}
           totalPages={totalPages}
           totalItems={totalItems}

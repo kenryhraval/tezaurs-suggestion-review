@@ -4,6 +4,7 @@ import unlinkIcon from '../../assets/icons/unlink.svg'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   sources: ReviewSource[]
@@ -43,11 +44,14 @@ export function SuggestionSourcesList({ sources, onDetach }: Props) {
       await onDetach(detaching.id)
       setDetaching(null)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās atdalīt ieteikumu.')
+      setError(errorMessage(cause, 'Neizdevās atdalīt ieteikumu.'))
     } finally {
       setSaving(false)
     }
   }
+
+  // A perēklis made from a moved sense has no suggestions
+  if (sources.length === 0) return null
 
   return (
     <section className="suggestion-sources" aria-label="Iesniegtie ieteikumi">
@@ -84,8 +88,8 @@ export function SuggestionSourcesList({ sources, onDetach }: Props) {
       {detaching && (
         <ConfirmationDialog
           message={`Ieteikums “${detaching.submittedTerm}” tiks atdalīts un atgriezts sarakstā “Jauns”. Šī perēkļa stāvoklis un melnraksti paliks nemainīti un netiks kopēti līdzi.`}
-          busy={saving}
           error={error}
+          busy={saving}
           onConfirm={() => handleDetach()}
           onCancel={() => setDetaching(null)}
         />

@@ -8,23 +8,25 @@ import { CorpusExampleLink, UsageSourceLink } from '../usage/UsageSourceLink'
 import { ExampleToggle } from '../shared/ExampleToggle'
 import { ExampleText } from '../shared/ExampleText'
 import { ExampleEditDialog } from '../shared/ExampleEditDialog'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   reviewId: string
   examplesVersion: number
   senseId?: string
+  senses: Sense[]
+  // Loads examples only while they are shown (for example, while their tab is open)
   active: boolean
   busy: boolean
   editable: boolean
-  senses: Sense[]
   onApprovalChange?: (example: Example, approved: boolean) => void
   onUpdateExample: (exampleId: string, senseId: string | null, approved: boolean) => Promise<void>
 }
 
 const PAGE_SIZE = 10
 
-export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy,
-  editable, senses, onApprovalChange, onUpdateExample }: Props) {
+export function SenseExamples({ reviewId, examplesVersion, senseId, senses, active, busy, editable, onApprovalChange,
+  onUpdateExample }: Props) {
   const [editingExample, setEditingExample] = useState<Example | null>(null)
   const [requestedPage, setRequestedPage] = useState(0)
   const [approvedOnly, setApprovedOnly] = useState(false)
@@ -57,7 +59,7 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
           ? await sensesApi.getSenseExamplesPage(reviewId, senseId, requestedPage, PAGE_SIZE, approvedOnly, controller.signal)
           : await examplesApi.getExamplesPage(reviewId, requestedPage, PAGE_SIZE, { unassigned: true }, controller.signal)
       } catch (cause) {
-        error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt piemērus.'
+        error = errorMessage(cause, 'Neizdevās ielādēt piemērus.')
       }
       if (!controller.signal.aborted) {
         setLoadedPage({ filterKey, requestedPage, version: examplesVersion, result, error })
@@ -119,10 +121,10 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
         </div>
         <div className="example-row-actions">
           {canApprove && <ExampleToggle
-            action="approve"
             selected={example.approved}
-            disabled={disabled || !editable}
             label={example.approved ? 'Atcelt piemēra apstiprinājumu' : 'Apstiprināt piemēru'}
+            action="approve"
+            disabled={disabled || !editable}
             onToggle={() => onApprovalChange?.(example, !example.approved)}
           />}
           <EditButton
@@ -138,8 +140,8 @@ export function SenseExamples({ reviewId, examplesVersion, senseId, active, busy
       <Pagination
         page={result?.page ?? 0}
         totalPages={result?.totalPages ?? 0}
-        disabled={disabled}
         label="Nozīmes piemēru lapošana"
+        disabled={disabled}
         onPageChange={handlePageChange}
       />
       <span className={`example-dialog-progress${loading ? '' : ' is-hidden'}`} role="status" aria-hidden={!loading}>

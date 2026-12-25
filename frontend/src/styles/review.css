@@ -88,7 +88,7 @@
   padding-left: 12px;
 }
 
-.review-section[open], .review-section.is-open { border-left-color: var(--theme-color-dark); }
+.review-section.is-open { border-left-color: var(--theme-color-dark); }
 .section-title {
   text-transform: uppercase;
   font-weight: 700;

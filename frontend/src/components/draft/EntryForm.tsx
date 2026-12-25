@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import * as entriesApi from '../../api/entries'
+import * as tezaursApi from '../../api/tezaurs'
 import type { Entry, EntryType, Lexeme, SaveEntry, SaveLexeme, TezaursFormOptions } from '../../api/types'
 import trashIcon from '../../assets/icons/trash.svg'
 import starIcon from '../../assets/icons/star.svg'
@@ -10,6 +11,7 @@ import { Icon } from '../shared/Icon'
 import { EntryEditDialog } from './EntryEditDialog'
 import { LexemeEditDialog } from './LexemeEditDialog'
 import { buildLexemeSaveRequest } from './formValues'
+import { errorMessage } from '../../api/request'
 
 const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
   WORD: 'Vārds',
@@ -19,11 +21,10 @@ const ENTRY_TYPE_LABELS: Record<EntryType, string> = {
 
 type Props = {
   reviewId: string
-  options: TezaursFormOptions | null
   editable: boolean
 }
 
-export function EntryForm({ reviewId, options, editable }: Props) {
+export function EntryForm({ reviewId, editable }: Props) {
   const [entry, setEntry] = useState<Entry | null>(null)
   const [loading, setLoading] = useState(true)
   const [editingEntry, setEditingEntry] = useState(false)
@@ -31,6 +32,24 @@ export function EntryForm({ reviewId, options, editable }: Props) {
   const [deletingLexeme, setDeletingLexeme] = useState<Lexeme | null>(null)
   const [saving, setSaving] = useState(false)
   const [error, setError] = useState('')
+  const [options, setOptions] = useState<TezaursFormOptions | null>(null)
+  const [optionsError, setOptionsError] = useState('')
+
+  useEffect(() => {
+    const controller = new AbortController()
+
+    async function loadOptions() {
+      try {
+        const loaded = await tezaursApi.getFormOptions(controller.signal)
+        if (!controller.signal.aborted) setOptions(loaded)
+      } catch (cause) {
+        if (!controller.signal.aborted) setOptionsError(errorMessage(cause, 'Neizdevās ielādēt formas izvēlnes.'))
+      }
+    }
+
+    void loadOptions()
+    return () => controller.abort()
+  }, [])
 
   useEffect(() => {
     const controller = new AbortController()
@@ -42,7 +61,7 @@ export function EntryForm({ reviewId, options, editable }: Props) {
       try {
         savedEntry = await entriesApi.getEntry(reviewId, controller.signal)
       } catch (cause) {
-        loadError = cause instanceof Error ? cause.message : 'Neizdevās ielādēt šķirkli.'
+        loadError = errorMessage(cause, 'Neizdevās ielādēt šķirkli.')
       }
 
       if (controller.signal.aborted) return
@@ -55,7 +74,7 @@ export function EntryForm({ reviewId, options, editable }: Props) {
       setLoading(false)
     }
 
-    loadEntry()
+    void loadEntry()
     return () => controller.abort()
   }, [reviewId])
 
@@ -87,7 +106,7 @@ export function EntryForm({ reviewId, options, editable }: Props) {
     try {
       applySavedLexeme(await entriesApi.updateLexeme(reviewId, id, buildLexemeSaveRequest({ ...lexeme, primary: true })))
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās mainīt galveno leksēmu.')
+      setError(errorMessage(cause, 'Neizdevās mainīt galveno leksēmu.'))
     } finally {
       setSaving(false)
     }
@@ -115,16 +134,17 @@ export function EntryForm({ reviewId, options, editable }: Props) {
       setEntry((current) => current ? { ...current, lexemes: current.lexemes.filter((lexeme) => lexeme.id !== deletingLexeme.id) } : current)
       setDeletingLexeme(null)
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Neizdevās dzēst leksēmu.')
+      setError(errorMessage(cause, 'Neizdevās dzēst leksēmu.'))
     } finally {
       setSaving(false)
     }
   }
 
   return <>
-    {loading && <p className="muted">Ielādē šķirkli...</p>}
+    {loading && <p className="muted" role="status">Ielādē šķirkli…</p>}
     {!loading && !entry && !error && <p className="muted">Šķirkļa melnraksts vēl nav izveidots.</p>}
     {error && !deletingLexeme && <p className="error" role="alert">{error}</p>}
+    {optionsError && <p className="error" role="alert">{optionsError}</p>}
     {/* Same rows as the sense list in 4.2: the entry, with its lexemes nested below like subsenses. */}
     {entry && <div className="sense-groups">
       <div className="sense-group">
@@ -192,8 +212,8 @@ export function EntryForm({ reviewId, options, editable }: Props) {
     />}
     {deletingLexeme && <ConfirmationDialog
       message={`Dzēst leksēmu “${deletingLexeme.lemma}” no melnraksta?`}
-      busy={saving}
       error={error}
+      busy={saving}
       onConfirm={handleDeleteLexeme}
       onCancel={() => setDeletingLexeme(null)}
     />}

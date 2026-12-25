@@ -46,9 +46,9 @@ Feature: Review queue
       | <suggestionId>      | <lemma>      | -     |
       | <otherSuggestionId> | <otherLemma> | -     |
     And the table "review.reviews" contains:
-      | id              | public_id       | reviewed_term | status      | type    |
-      | <reviewId>      | <publicId>      | <lemma>       | NEW         | UNKNOWN |
-      | <otherReviewId> | <otherPublicId> | <otherLemma>  | IN_PROGRESS | UNKNOWN |
+      | id              | public_id       | reviewed_term | status      | type    | stage            |
+      | <reviewId>      | <publicId>      | <lemma>       | NEW         | UNKNOWN |                  |
+      | <otherReviewId> | <otherPublicId> | <otherLemma>  | IN_PROGRESS | UNKNOWN | CHECKING_TEZAURS |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id       |
       | <suggestionId>       | <reviewId>      |
@@ -69,8 +69,8 @@ Feature: Review queue
       | id | lemma | gloss       |
       | 1  | vārds | Skaidrojums |
     And the table "review.reviews" contains:
-      | id                                   | public_id | reviewed_term | status      | type    |
-      | 00000000-0000-0000-0000-000000000001 | review001 | vārds         | IN_PROGRESS | UNKNOWN |
+      | id                                   | public_id | reviewed_term | status      | type    | stage            |
+      | 00000000-0000-0000-0000-000000000001 | review001 | vārds         | IN_PROGRESS | UNKNOWN | CHECKING_TEZAURS |
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id                            |
       | 1                    | 00000000-0000-0000-0000-000000000001 |

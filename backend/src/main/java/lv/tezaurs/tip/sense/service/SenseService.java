@@ -18,6 +18,7 @@ import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.example.entity.Example;
 import lv.tezaurs.tip.example.service.ExampleService;
 import lv.tezaurs.tip.review.entity.Review;
+import lv.tezaurs.tip.review.entity.ReviewAction;
 import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.sense.dto.SaveSenseRequest;
 import lv.tezaurs.tip.sense.dto.SenseCluster;
@@ -52,9 +53,8 @@ public class SenseService {
 
     @Transactional
     public void initializeDraftSenses(UUID reviewId, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Sense> senses = findSenses(reviewId);
         copyDictionarySenses(review, senses);
@@ -82,9 +82,8 @@ public class SenseService {
 
     @Transactional
     public List<SenseResponse> create(UUID reviewId, SaveSenseRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Sense> senses = findSenses(reviewId);
         Sense sense = new Sense(reviewId);
@@ -97,9 +96,8 @@ public class SenseService {
 
     @Transactional
     public List<SenseResponse> update(UUID reviewId, UUID senseId, SaveSenseRequest request, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
@@ -113,9 +111,8 @@ public class SenseService {
 
     @Transactional
     public List<SenseResponse> delete(UUID reviewId, UUID senseId, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
@@ -135,9 +132,8 @@ public class SenseService {
 
     @Transactional
     public List<SenseResponse> merge(UUID reviewId, UUID sourceSenseId, UUID targetSenseId, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Sense> senses = findSenses(reviewId);
         Sense source = requireSense(sourceSenseId, senses);
@@ -187,9 +183,8 @@ public class SenseService {
     // Swaps two adjacent approved draft senses under the same parent.
     @Transactional
     public List<SenseResponse> move(UUID reviewId, UUID senseId, UUID adjacentSenseId, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
@@ -261,9 +256,8 @@ public class SenseService {
 
     @Transactional
     public SenseResponse saveGeneratedDefinition(UUID reviewId, UUID senseId, String definition, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         Sense sense = senseRepository.findByIdAndReviewId(senseId, reviewId)
                 .orElseThrow(() -> new NotFoundException("Nozīme netika atrasta."));
@@ -274,9 +268,8 @@ public class SenseService {
     @Transactional
     public List<SenseResponse> applyClusteringResults(UUID reviewId, List<SenseCluster> senseClusters,
             List<UnassignedExamples> unassignedExamples, String username) {
-        // Lock the review; requires status IN_PROGRESS, stage DRAFTING, a known type and an edit lock that allows the user.
         Review review = reviewAccessService.getAndLockReview(reviewId);
-        reviewAccessService.requireCanEditDraft(review, username);
+        reviewAccessService.require(review, username, ReviewAction.EDIT_DRAFT);
 
         List<Sense> senses = findSenses(reviewId);
         Map<UUID, Sense> savedSensesById = new HashMap<>();

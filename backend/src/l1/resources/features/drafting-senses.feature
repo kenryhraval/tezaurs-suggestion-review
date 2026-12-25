@@ -175,7 +175,7 @@ Feature: Drafting senses
       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | examples?unassigned=true                                               | {"total": 0, "items": []}                                                                                           |
 
   Scenario Outline: A review cannot be completed without an approved new sense
-    When I POST "/api/reviews/<reviewId>/status" with:
+    When I POST "/api/reviews/<reviewId>/completion" with:
       """
       {"status": "COMPLETED"}
       """
@@ -190,7 +190,7 @@ Feature: Drafting senses
     Given the table "review.senses" contains:
       | id           | review_id  | gloss   | approved | order_no | origin    |
       | <newSenseId> | <reviewId> | <gloss> | true     | 2        | MANUAL    |
-    When I POST "/api/reviews/<reviewId>/status" with:
+    When I POST "/api/reviews/<reviewId>/completion" with:
       """
       {"status": "COMPLETED"}
       """

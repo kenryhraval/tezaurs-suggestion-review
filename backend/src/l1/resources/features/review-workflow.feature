@@ -12,9 +12,9 @@ Feature: Review workflow
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | <suggestionId>       | <reviewId> |
-    When I POST "/api/reviews/<reviewId>/status" with:
+    When I POST "/api/reviews/<reviewId>/take" with:
       """
-      {"status": "IN_PROGRESS"}
+      {}
       """
     Then the response status is 200
     And the response contains:
@@ -33,7 +33,7 @@ Feature: Review workflow
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | <suggestionId>       | <reviewId> |
-    When I POST "/api/reviews/<reviewId>/status" with:
+    When I POST "/api/reviews/<reviewId>/completion" with:
       """
       {"status": "COMPLETED"}
       """
@@ -55,9 +55,9 @@ Feature: Review workflow
     And the table "review.review_suggestions" contains:
       | source_suggestion_id | review_id  |
       | <suggestionId>       | <reviewId> |
-    When I POST "/api/reviews/<reviewId>/status" with:
+    When I POST "/api/reviews/<reviewId>/take" with:
       """
-      {"status": "IN_PROGRESS"}
+      {}
       """
     Then the response status is 409
 

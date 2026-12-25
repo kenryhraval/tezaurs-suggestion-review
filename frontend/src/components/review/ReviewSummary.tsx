@@ -7,19 +7,18 @@ import { Icon } from '../shared/Icon'
 import { ReviewHistory } from './ReviewHistory'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { EditButton } from '../shared/EditButton'
+import { can } from '../../review/permissions'
+import { errorMessage } from '../../api/request'
+import * as reviewsApi from '../../api/reviews'
 
 type Props = {
   review: Review
-  historyRevision: number
-  changingAssignment: boolean
-  onStatusChange: (status: 'IN_PROGRESS' | 'READY_FOR_REVIEW') => Promise<Review>
-  onTitleChange: (title: string) => Promise<void>
-  onLockChange: (locked: boolean) => Promise<void>
+  historyVersion: number
+  onReviewChanged: (review: Review) => void
 }
 
-export function ReviewSummary({
-  review, historyRevision, changingAssignment, onStatusChange, onTitleChange, onLockChange,
-}: Props) {
+export function ReviewSummary({ review, historyVersion, onReviewChanged }: Props) {
+  const [changingAssignment, setChangingAssignment] = useState(false)
   const [assignmentError, setAssignmentError] = useState('')
   const [changingLock, setChangingLock] = useState(false)
   const [lockConfirmation, setLockConfirmation] = useState<boolean | null>(null)
@@ -28,22 +27,22 @@ export function ReviewSummary({
   const [editedTitle, setEditedTitle] = useState('')
   const [savingTitle, setSavingTitle] = useState(false)
   const [titleError, setTitleError] = useState('')
-  const status = review.status
-  const reviewInProgress = status === 'IN_PROGRESS'
-  const canTakeForReview = review.availableStatusActions.includes('IN_PROGRESS')
-  const canRelease = reviewInProgress && review.availableStatusActions.includes('READY_FOR_REVIEW')
+  const reviewInProgress = review.status === 'IN_PROGRESS'
 
   const lockLabel = review.editingLocked ? 'Atslēgt perēkli' : 'Aizslēgt perēkli'
 
-  async function handleAssignmentChange(nextStatus: 'IN_PROGRESS' | 'READY_FOR_REVIEW') {
+  async function handleAssignmentChange(change: (reviewId: string) => Promise<Review>) {
     if (changingAssignment || changingLock) {
       return
     }
     setAssignmentError('')
+    setChangingAssignment(true)
     try {
-      await onStatusChange(nextStatus)
+      onReviewChanged(await change(review.id))
     } catch (cause) {
-      setAssignmentError(cause instanceof Error ? cause.message : 'Neizdevās mainīt apstrādi.')
+      setAssignmentError(errorMessage(cause, 'Neizdevās mainīt apstrādi.'))
+    } finally {
+      setChangingAssignment(false)
     }
   }
 
@@ -53,10 +52,10 @@ export function ReviewSummary({
     setLockError('')
     setChangingLock(true)
     try {
-      await onLockChange(lockConfirmation)
+      onReviewChanged(await reviewsApi.changeReviewLock(review.id, lockConfirmation))
       setLockConfirmation(null)
     } catch (cause) {
-      setLockError(cause instanceof Error ? cause.message : 'Neizdevās mainīt piekļuvi perēklim.')
+      setLockError(errorMessage(cause, 'Neizdevās mainīt piekļuvi perēklim.'))
     } finally {
       setChangingLock(false)
     }
@@ -74,10 +73,10 @@ export function ReviewSummary({
     setSavingTitle(true)
     setTitleError('')
     try {
-      await onTitleChange(correctedTitle)
+      onReviewChanged(await reviewsApi.updateReviewTitle(review.id, correctedTitle))
       setEditingTitle(false)
     } catch (cause) {
-      setTitleError(cause instanceof Error ? cause.message : 'Neizdevās labot nosaukumu.')
+      setTitleError(errorMessage(cause, 'Neizdevās labot nosaukumu.'))
     } finally {
       setSavingTitle(false)
     }
@@ -92,14 +91,14 @@ export function ReviewSummary({
   return (
     <aside id="review-summary" className="review-summary" aria-label="Perēkļa informācija" tabIndex={-1}>
       <div className="review-summary-meta">
-        <span className="muted">{reviewStatusLabels[status]}</span>
+        <span className="muted">{reviewStatusLabels[review.status]}</span>
       </div>
       <div className="review-heading">
         <h2 className="suggestion-title">{review.reviewedTerm}</h2>
-        {review.canEdit && (
+        {can(review, 'RENAME') && (
           <EditButton label="Labot perēkļa nosaukumu" onClick={openTitleEditor} />
         )}
-        {review.canDecide && <button
+        {can(review, 'CHANGE_LOCK') && <button
           type="button"
           className="icon-button review-lock-control"
           aria-pressed={review.editingLocked}
@@ -115,48 +114,48 @@ export function ReviewSummary({
           <Icon src={review.editingLocked ? lockedIcon : unlockedIcon} />
         </button>}
       </div>
-      {(reviewInProgress || canTakeForReview) && (
+      {(reviewInProgress || can(review, 'TAKE')) && (
         <div className="review-assignment">
           {reviewInProgress && <div>{review.assignee
             ? <>Perēkli paņēma apstrādē <strong>{review.assignee}</strong></>
             : 'Perēkli neviens nav paņēmis apstrādē'}</div>}
-          {canRelease ? (
+          {can(review, 'RELEASE') ? (
             <button
               className="text-action"
               type="button"
               disabled={changingAssignment || changingLock}
               title="Atteikties no apstrādes"
               aria-label="Atteikties no apstrādes"
-              onClick={() => handleAssignmentChange('READY_FOR_REVIEW')}
+              onClick={() => handleAssignmentChange(reviewsApi.release)}
             >
               Atteikties
             </button>
-          ) : canTakeForReview && (
+          ) : can(review, 'TAKE') && (
             <button
               className="text-action"
               type="button"
               disabled={changingAssignment}
               title="Paņemt apstrādē"
               aria-label="Paņemt apstrādē"
-              onClick={() => handleAssignmentChange('IN_PROGRESS')}
+              onClick={() => handleAssignmentChange(reviewsApi.take)}
             >
               Paņemt
             </button>
           )}
-          {review.editingLocked && !review.canEdit && <p className="muted">Labot var tikai atbildīgais.</p>}
+          {review.editingLocked && !can(review, 'CHANGE_LOCK') && <p className="muted">Labot var tikai atbildīgais.</p>}
         </div>
       )}
       {review.type !== 'UNKNOWN' && <div className="review-summary-type">{reviewTypeLabels[review.type]}</div>}
       {assignmentError && <p className="error" role="alert">{assignmentError}</p>}
-      <ReviewHistory review={review} revision={historyRevision} />
+      <ReviewHistory review={review} version={historyVersion} />
       {lockConfirmation !== null && (
         <ConfirmationDialog
           title={lockConfirmation ? 'Aizslēgt perēkli' : 'Atslēgt perēkli'}
           message={lockConfirmation
             ? 'Perēkli varēsiet labot tikai jūs.'
             : 'Perēkli varēs labot arī citi valodnieki.'}
-          busy={changingLock}
           error={lockError}
+          busy={changingLock}
           onConfirm={handleLockChange}
           onCancel={() => setLockConfirmation(null)}
         />
@@ -165,8 +164,8 @@ export function ReviewSummary({
         <ConfirmationDialog
           title="Labot perēkļa nosaukumu"
           message="Mainīsies tikai perēkļa nosaukums."
-          busy={savingTitle}
           error={titleError}
+          busy={savingTitle}
           onConfirm={() => handleSaveTitle()}
           onCancel={() => setEditingTitle(false)}
         >

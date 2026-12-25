@@ -1,23 +1,21 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import * as corporaApi from '../../api/corpora'
 import * as examplesApi from '../../api/examples'
-import type { ExampleSourceCount, SaveExample, SelectCorpusExamples, Sense } from '../../api/types'
+import type { ExampleSourceCount, Sense } from '../../api/types'
 import { SearchField } from '../shared/SearchField'
 import { ExampleSourceDialog } from './ExampleSourceDialog'
+import { errorMessage } from '../../api/request'
 
 type Props = {
   reviewId: string
+  // Fills the search field at first; the linguist can then change it
   initialQuery: string
   senses: Sense[]
-  senseLoadState?: 'loading' | 'error'
+  sensesLoading: boolean
+  sensesError: string
   examplesVersion: number
-  saving: boolean
   editable: boolean
   onExamplesChanged: () => void
-  onSaveExample: (example: SaveExample) => Promise<void>
-  onSaveCorpusExamples: (selection: SelectCorpusExamples) => Promise<void>
-  onRemoveExample: (id: string) => Promise<void>
-  onRemoveExamplesBySource: (corpus: string | null) => Promise<void>
 }
 
 type SubmittedSearch = {
@@ -33,10 +31,8 @@ type SearchResult = {
   someCorporaUnavailable: boolean
 }
 
-export function CorpusSearch({
-  reviewId, initialQuery, senses, senseLoadState, examplesVersion, saving, editable, onExamplesChanged,
-  onSaveExample, onSaveCorpusExamples, onRemoveExample, onRemoveExamplesBySource,
-}: Props) {
+export function CorpusSearch({ reviewId, initialQuery, senses, sensesLoading, sensesError, examplesVersion, editable,
+  onExamplesChanged }: Props) {
   const [searchInput, setSearchInput] = useState(initialQuery)
   const [submittedSearch, setSubmittedSearch] = useState<SubmittedSearch | null>(null)
   const [includeWordForms, setIncludeWordForms] = useState(false)
@@ -62,7 +58,7 @@ export function CorpusSearch({
           ? await examplesApi.getExampleCountsBySource(reviewId, search.query, controller.signal)
           : await corporaApi.getCorpusCounts(search.query, search.includeWordForms, controller.signal)
       } catch (cause) {
-        error = cause instanceof Error ? cause.message : 'Neizdevās ielādēt meklēšanas rezultātus.'
+        error = errorMessage(cause, 'Neizdevās ielādēt meklēšanas rezultātus.')
       }
 
       if (!controller.signal.aborted) {
@@ -80,8 +76,6 @@ export function CorpusSearch({
   }, [submittedSearch, reviewId, savedExamplesVersion])
 
   function startSearch(search: SubmittedSearch) {
-    if (saving) return
-
     setOpenedCorpus(null)
     setSubmittedSearch(search.query || search.savedOnly ? search : null)
   }
@@ -123,9 +117,8 @@ export function CorpusSearch({
         <SearchField
           label={showSavedExamples ? 'Meklēt atzīmētajos piemēros' : 'Meklēt lietojumu korpusos'}
           value={searchInput}
-          required={!showSavedExamples}
           maxLength={255}
-          disabled={saving}
+          required={!showSavedExamples}
           onChange={handleSearchInputChange}
         />
 
@@ -134,7 +127,6 @@ export function CorpusSearch({
             <input
               type="checkbox"
               checked={showSavedExamples}
-              disabled={saving}
               onChange={(event) => {
                 const savedOnly = event.target.checked
                 setShowSavedExamples(savedOnly)
@@ -148,7 +140,7 @@ export function CorpusSearch({
             <input
               type="checkbox"
               checked={includeWordForms}
-              disabled={saving || showSavedExamples}
+              disabled={showSavedExamples}
               onChange={(event) => {
                 const includeForms = event.target.checked
                 setIncludeWordForms(includeForms)
@@ -181,7 +173,6 @@ export function CorpusSearch({
               <button
                 className="review-result-row corpus-result-button"
                 type="button"
-                disabled={saving}
                 aria-haspopup="dialog"
                 title={showSavedExamples ? `${corpus.total} atzīmēti piemēri` : `${corpus.total} atrasti šajā meklēšanā`}
                 onClick={() => setOpenedCorpus(corpus)}
@@ -199,22 +190,16 @@ export function CorpusSearch({
       {openedCorpus && submittedSearch && <ExampleSourceDialog
         key={String(openedCorpus.id)}
         reviewId={reviewId}
+        source={openedCorpus}
         examplesVersion={examplesVersion}
         senses={senses}
-        senseLoadState={senseLoadState}
-        onExamplesChanged={onExamplesChanged}
-        corpusId={openedCorpus.id}
-        label={openedCorpus.label}
-        initialTotal={openedCorpus.total}
+        sensesLoading={sensesLoading}
+        sensesError={sensesError}
         initialView={submittedSearch.savedOnly ? 'saved' : 'corpus'}
         query={submittedSearch.query}
         includeWordForms={submittedSearch.includeWordForms}
-        saving={saving}
         editable={editable}
-        onSaveExample={onSaveExample}
-        onSaveCorpusExamples={onSaveCorpusExamples}
-        onRemoveExample={onRemoveExample}
-        onRemoveExamplesBySource={onRemoveExamplesBySource}
+        onExamplesChanged={onExamplesChanged}
         onClose={() => setOpenedCorpus(null)}
       />}
     </div>

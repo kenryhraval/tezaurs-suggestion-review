@@ -8,6 +8,7 @@ import { ModelSelector } from '../shared/ModelSelector'
 import { TezaursGloss } from '../tezaurs/TezaursGloss'
 import { SenseFields } from './SenseFields'
 import { SenseExamples } from './SenseExamples'
+import { errorMessage } from '../../api/request'
 
 type DefinitionCatalog = {
   models: ModelOptionResponse[]
@@ -16,9 +17,9 @@ type DefinitionCatalog = {
 
 type Props = {
   reviewId: string
+  sense: Sense
   examplesVersion: number
   exampleCount: number | null
-  sense: Sense
   senses: Sense[]
   loading: boolean
   editable: boolean
@@ -30,10 +31,8 @@ type Props = {
   onClose: () => void
 }
 
-export function SenseDialog({
-  reviewId, examplesVersion, exampleCount, sense, senses, loading, editable: reviewEditable,
-  onSave, onDelete, onMerge, onUpdateExample, onDefinitionGenerated, onClose,
-}: Props) {
+export function SenseDialog({ reviewId, sense, examplesVersion, exampleCount, senses, loading,
+  editable: reviewEditable, onSave, onDelete, onMerge, onUpdateExample, onDefinitionGenerated, onClose }: Props) {
   const [selectedTab, setTab] = useState<'sense' | 'examples'>('sense')
   const tabsId = useId()
   const [gloss, setGloss] = useState(sense.gloss)
@@ -65,16 +64,19 @@ export function SenseDialog({
     if (!reviewEditable) return
 
     const controller = new AbortController()
-    modelsApi.getDefinitionModels(controller.signal).then((models) => {
-      if (!controller.signal.aborted) setDefinitionCatalog({ models })
-    }).catch((cause) => {
-      if (controller.signal.aborted) return
-      setDefinitionCatalog({
-        models: [],
-        error: cause instanceof Error ? cause.message : 'Neizdevās ielādēt modeļus.',
-      })
-    })
 
+    async function loadModels() {
+      try {
+        const models = await modelsApi.getDefinitionModels(controller.signal)
+        if (!controller.signal.aborted) setDefinitionCatalog({ models })
+      } catch (cause) {
+        if (!controller.signal.aborted) {
+          setDefinitionCatalog({ models: [], error: errorMessage(cause, 'Neizdevās ielādēt modeļus.') })
+        }
+      }
+    }
+
+    void loadModels()
     return () => controller.abort()
   }, [reviewEditable])
 
@@ -100,7 +102,7 @@ export function SenseDialog({
     try {
       await action()
     } catch (cause) {
-      setError(cause instanceof Error ? cause.message : 'Darbību neizdevās saglabāt.')
+      setError(errorMessage(cause, 'Darbību neizdevās saglabāt.'))
     } finally {
       setSaving(false)
     }
@@ -151,10 +153,7 @@ export function SenseDialog({
 
   return <Dialog
     title={title}
-    busy={busy}
     size="wide"
-    scrollContent
-    showCloseButton
     headerActions={<div className="sense-dialog-tabs" role="tablist" aria-label="Nozīmes dati">
       {showSenseTab && <button
         type="button"
@@ -179,6 +178,9 @@ export function SenseDialog({
         onKeyDown={handleTabKeyDown}
       >Piemēri ({exampleCount ?? '…'})</button>
     </div>}
+    busy={busy}
+    scrollContent
+    showCloseButton
     onCancel={onClose}
   >
     <div
@@ -285,10 +287,10 @@ export function SenseDialog({
         reviewId={reviewId}
         examplesVersion={examplesVersion}
         senseId={sense.id}
+        senses={senses}
         active={tab === 'examples'}
         busy={busy}
         editable={reviewEditable}
-        senses={senses}
         onApprovalChange={handleApprovalChange}
         onUpdateExample={onUpdateExample}
       />
@@ -309,26 +311,26 @@ export function SenseDialog({
       >Saglabāt</button>
     </div>}
     {confirmingDeletion && <ConfirmationDialog
-      busy={saving}
-      error={error}
       message="Nozīme tiks dzēsta. Tās piemēri saglabāsies kā nepiesaistīti, un to apstiprinājumi tiks atcelti."
+      error={error}
+      busy={saving}
       onConfirm={handleDelete}
       onCancel={() => { setConfirmingDeletion(false); setError('') }}
     />}
     {confirmingDefinition && selectedModel && <ConfirmationDialog
       title="Piedāvāt skaidrojumu"
       message="Modelis izmantos līdz 10 šīs nozīmes apstiprinātajiem piemēriem un citu nozīmju skaidrojumus. Modelim nosūta tikai piemērus, kuros var atzīmēt meklēto vārdu."
-      busy={saving}
       progressMessage="Veido skaidrojumu…"
       error={error}
+      busy={saving}
       onConfirm={handleGenerateDefinition}
       onCancel={() => { setConfirmingDefinition(false); setError('') }}
     />}
     {mergeTarget && <ConfirmationDialog
       title="Apvienot nozīmes"
-      busy={saving}
-      error={error}
       message={`Šī nozīme tiks apvienota ar nozīmi “${mergeTarget.gloss}” un dzēsta. Piemēri tiks pārvietoti, un tie būs jāapstiprina no jauna. Mērķa skaidrojums un apstiprinājums paliks nemainīti.`}
+      error={error}
+      busy={saving}
       onConfirm={handleMerge}
       onCancel={() => { setMergeTargetId(null); setError('') }}
     />}

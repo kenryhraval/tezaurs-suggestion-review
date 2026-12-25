@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react'
 import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
-import { getReviewHistory } from '../../api/reviews'
+import * as reviewsApi from '../../api/reviews'
 import type { Review, ReviewHistoryItem, ReviewHistoryPage } from '../../api/types'
+import { errorMessage } from '../../api/request'
 
 const historyDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short', timeStyle: 'short' })
 const submissionDate = new Intl.DateTimeFormat('lv-LV', { dateStyle: 'short' })
@@ -103,19 +104,24 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
     if (!pageRequest) return
     const controller = new AbortController()
 
-    getReviewHistory(reviewId, pageRequest.before, controller.signal).then((page) => {
-      if (controller.signal.aborted) return
-      setHistory((previous) => ({
-        items: [...previous.items, ...page.items],
-        nextBefore: page.nextBefore,
-      }))
-      setPageRequest(null)
-    }).catch((cause) => {
-      if (controller.signal.aborted) return
-      setError(cause instanceof Error ? cause.message : 'Neizdevās ielādēt vēsturi.')
-      setPageRequest(null)
-    })
+    const before = pageRequest.before
 
+    async function loadHistory() {
+      try {
+        const page = await reviewsApi.getReviewHistory(reviewId, before, controller.signal)
+        if (controller.signal.aborted) return
+        setHistory((previous) => ({
+          items: [...previous.items, ...page.items],
+          nextBefore: page.nextBefore,
+        }))
+      } catch (cause) {
+        if (!controller.signal.aborted) setError(errorMessage(cause, 'Neizdevās ielādēt vēsturi.'))
+      } finally {
+        if (!controller.signal.aborted) setPageRequest(null)
+      }
+    }
+
+    void loadHistory()
     return () => controller.abort()
   }, [reviewId, pageRequest])
 
@@ -160,8 +166,7 @@ function ReviewHistoryEntries({ reviewId }: { reviewId: string }) {
   </section>
 }
 
-export function ReviewHistory({ review, revision }: { review: Review, revision: number }) {
-  const { id, status, stage, type, assignee } = review
-
-  return <ReviewHistoryEntries key={JSON.stringify([id, status, stage, type, assignee, revision])} reviewId={id} />
+// Reloads the entries whenever the version changes
+export function ReviewHistory({ review, version }: { review: Review, version: number }) {
+  return <ReviewHistoryEntries key={`${review.id}-${version}`} reviewId={review.id} />
 }

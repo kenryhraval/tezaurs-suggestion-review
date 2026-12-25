@@ -1,5 +1,6 @@
 import { request } from './request'
 import type {
+  CompletionStatus,
   DuplicateReviewCandidate,
   Review,
   ReviewHistoryPage,
@@ -82,13 +83,28 @@ export async function getDuplicateReviewCandidates(
   return response.json()
 }
 
-// completionNote is saved only when finishing the review
-export async function changeReviewStatus(
-  id: string,
-  status: ReviewStatus,
-  completionNote?: string,
-): Promise<Review> {
-  const response = await request(`/api/reviews/${id}/status`, {
+export async function markReady(id: string): Promise<Review> {
+  const response = await request(`/api/reviews/${id}/mark-ready`, { method: 'POST' })
+  return response.json()
+}
+
+export async function discard(id: string): Promise<Review> {
+  const response = await request(`/api/reviews/${id}/discard`, { method: 'POST' })
+  return response.json()
+}
+
+export async function take(id: string): Promise<Review> {
+  const response = await request(`/api/reviews/${id}/take`, { method: 'POST' })
+  return response.json()
+}
+
+export async function release(id: string): Promise<Review> {
+  const response = await request(`/api/reviews/${id}/release`, { method: 'POST' })
+  return response.json()
+}
+
+export async function completeReview(id: string, status: CompletionStatus, completionNote: string): Promise<Review> {
+  const response = await request(`/api/reviews/${id}/completion`, {
     method: 'POST',
     body: JSON.stringify({ status, completionNote }),
   })
