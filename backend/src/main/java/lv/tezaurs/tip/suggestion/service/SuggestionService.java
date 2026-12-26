@@ -52,14 +52,8 @@ public class SuggestionService {
             case 0 -> ReviewStatus.NEW;
             case 1 -> ReviewStatus.READY_FOR_REVIEW;
             case 2 -> ReviewStatus.GARBAGE;
-            case 3 -> ReviewStatus.COMPLETED;
-            // Legacy Apstrādē does not carry an assignee into TIPS, so it returns to the queue.
-            case 4 -> ReviewStatus.READY_FOR_REVIEW;
-            case 5 -> ReviewStatus.INVENTED;
-            case 6 -> ReviewStatus.ALREADY_EXISTS;
-            case 7 -> ReviewStatus.INSUFFICIENT_DATA;
-            case 8 -> ReviewStatus.NEEDS_EXPERT;
-            default -> ReviewStatus.NEW;
+            // Other outcomes carry no assignee or decisions, so they are reviewed again.
+            default -> ReviewStatus.READY_FOR_REVIEW;
         };
     }
 }
