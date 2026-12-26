@@ -39,7 +39,7 @@ public class TezaursService {
     @Transactional(readOnly = true)
     public TezaursEntryCandidateResponse findEntry(Integer entryId) {
         var entry = tezaursEntryRepository.findById(entryId)
-                .orElseThrow(() -> new NotFoundException("Tēzaura šķirklis “" + entryId + "” netika atrasts."));
+                .orElseThrow(() -> new NotFoundException("Vārdnīcas šķirklis “" + entryId + "” netika atrasts."));
 
         return TezaursEntryCandidateResponse.from(entry);
     }

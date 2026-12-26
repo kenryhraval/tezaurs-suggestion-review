@@ -113,7 +113,7 @@ class TezaursServiceTest {
         when(entryRepository.findById(404)).thenReturn(Optional.empty());
         assertThatThrownBy(() -> service.findEntry(404))
                 .isInstanceOf(NotFoundException.class)
-                .hasMessage("Tēzaura šķirklis “404” netika atrasts.");
+                .hasMessage("Vārdnīcas šķirklis “404” netika atrasts.");
     }
 
     private static <T> T mockRepository(Class<T> type) {

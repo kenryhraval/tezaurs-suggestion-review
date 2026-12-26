@@ -102,7 +102,7 @@ public class SenseService {
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
-            throw new ConflictException("Esošas Tēzaura nozīmes datus labo Tēzaura redaktorā.");
+            throw new ConflictException("Esošas nozīmes datus labo Tēzaura redaktorā.");
         }
 
         applySenseChanges(sense, request, senses);
@@ -117,7 +117,7 @@ public class SenseService {
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
-            throw new ConflictException("Esošu Tēzaura nozīmi šeit nevar dzēst.");
+            throw new ConflictException("Esošu nozīmi šeit nevar dzēst.");
         }
         if (senses.stream().anyMatch(child -> senseId.equals(child.getParentSenseId()))) {
             throw new ConflictException("Pirms pamatnozīmes dzēšanas pārvietojiet vai dzēsiet tās apakšnozīmes.");
@@ -142,7 +142,7 @@ public class SenseService {
             throw new ConflictException("Nozīmi nevar apvienot pašu ar sevi.");
         }
         if (source.getExistingSenseId() != null) {
-            throw new ConflictException("Esošu Tēzaura nozīmi šeit nevar apvienot ar citu nozīmi.");
+            throw new ConflictException("Esošu nozīmi šeit nevar apvienot ar citu nozīmi.");
         }
 
         if (senses.stream().anyMatch(sense -> sourceSenseId.equals(sense.getParentSenseId()))) {
@@ -164,7 +164,7 @@ public class SenseService {
         List<Sense> senses = findSenses(reviewId);
         Sense sense = requireSense(senseId, senses);
         if (sense.getExistingSenseId() != null) {
-            throw new ConflictException("Esošu Tēzaura nozīmi nevar atdalīt.");
+            throw new ConflictException("Esošu nozīmi nevar atdalīt.");
         }
         if (senses.stream().anyMatch(child -> senseId.equals(child.getParentSenseId()))) {
             throw new ConflictException("Pirms nozīmes atdalīšanas pārvietojiet vai dzēsiet tās apakšnozīmes.");

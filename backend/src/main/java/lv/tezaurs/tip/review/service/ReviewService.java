@@ -435,7 +435,7 @@ public class ReviewService {
             throw new ConflictException("Norādiet, vai jāveido jauns šķirklis vai nozīme.");
         }
         if (request.type() != ReviewType.SENSE && request.matchedEntryId() != null) {
-            throw new ConflictException("Esošu Tēzaura šķirkli var piesaistīt tikai jaunas nozīmes perēklim.");
+            throw new ConflictException("Vārdnīcas šķirkli var piesaistīt tikai jaunas nozīmes perēklim.");
         }
         if (request.type() == ReviewType.SENSE) {
             validateMatchingEntry(request.type(), request.matchedEntryId());
@@ -444,10 +444,10 @@ public class ReviewService {
 
     private void validateMatchingEntry(ReviewType type, Integer matchedEntryId) {
         if (type != ReviewType.SENSE || matchedEntryId == null) {
-            throw new ConflictException("Izvēlieties atbilstošo Tēzaura šķirkli.");
+            throw new ConflictException("Izvēlieties atbilstošo vārdnīcas šķirkli.");
         }
         if (!tezaursService.entryExists(matchedEntryId)) {
-            throw new ConflictException("Izvēlētais Tēzaura šķirklis netika atrasts.");
+            throw new ConflictException("Izvēlētais vārdnīcas šķirklis netika atrasts.");
         }
     }
 

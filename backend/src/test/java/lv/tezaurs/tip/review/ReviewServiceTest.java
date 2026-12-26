@@ -365,7 +365,7 @@ class ReviewServiceTest {
 
             assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, true), "reviewer"))
                     .isInstanceOf(ConflictException.class)
-                    .hasMessage("Izvēlētais Tēzaura šķirklis netika atrasts.");
+                    .hasMessage("Izvēlētais vārdnīcas šķirklis netika atrasts.");
 
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
             assertThat(review.getType()).isEqualTo(ReviewType.SENSE);
