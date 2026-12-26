@@ -19,7 +19,6 @@ export type SaveReviewType = {
 }
 
 export type SaveMeaningDecision = {
-  matchedEntryId: number
   meaningAlreadyExists: boolean
 }
 

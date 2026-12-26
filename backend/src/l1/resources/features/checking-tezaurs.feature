@@ -70,7 +70,7 @@ Feature: Checking Tēzaurs
       | 1                    | <reviewId> |
     When I POST "/api/reviews/<reviewId>/tezaurs-meaning" with:
       """
-      {"matchedEntryId": <legacyEntryId>, "meaningAlreadyExists": true}
+      {"meaningAlreadyExists": true}
       """
     Then the response status is 200
     And the response contains:

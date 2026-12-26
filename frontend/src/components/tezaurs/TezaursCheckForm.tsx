@@ -94,7 +94,7 @@ export function TezaursCheckForm({ review }: Props) {
 
   function selectMeaningMatch(meaningExists: boolean) {
     if (!entryConfirmed || matchedEntryId === null || (!meaningExists && savedMeaningExists === false)) return
-    const decision = { matchedEntryId, meaningAlreadyExists: meaningExists }
+    const decision = { meaningAlreadyExists: meaningExists }
     if (meaningExists) {
       saveMeaningCheck.reset()
       setConfirmingMeaning(decision)

@@ -298,11 +298,9 @@ class ReviewServiceTest {
 
             assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.USED, "reviewer"))
                     .isInstanceOf(ConflictException.class);
-            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(99, true), "reviewer"))
-                    .isInstanceOf(ConflictException.class);
             assertThat(review.getMeaningAlreadyExists()).isNull();
 
-            service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, false), "reviewer");
+            service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(false), "reviewer");
 
             var unchangedSelection = service.changeType(review.getId(),
                     new UpdateReviewTypeRequest(ReviewType.SENSE, 42), "reviewer");
@@ -350,7 +348,7 @@ class ReviewServiceTest {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.SENSE, 42, "reviewer");
 
-            service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, true), "reviewer");
+            service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(true), "reviewer");
 
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.ALREADY_EXISTS);
             assertThat(review.getType()).isEqualTo(ReviewType.SENSE);
@@ -363,7 +361,7 @@ class ReviewServiceTest {
             changeReviewType(review, ReviewType.SENSE, 42, "reviewer");
             when(tezaursEntries.entryExists(42)).thenReturn(false);
 
-            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, true), "reviewer"))
+            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(true), "reviewer"))
                     .isInstanceOf(ConflictException.class)
                     .hasMessage("Izvēlētais vārdnīcas šķirklis netika atrasts.");
 
@@ -378,9 +376,9 @@ class ReviewServiceTest {
             changeReviewType(review, ReviewType.ENTRY, null, "reviewer");
             saveUsageDecision(review, lv.tezaurs.tip.review.entity.UsageDecision.USED, "reviewer");
 
-            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(null, true), "reviewer"))
+            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(true), "reviewer"))
                     .isInstanceOf(ConflictException.class)
-                    .hasMessage("Šķirkļa izvēle ir mainījusies. Atkārtojiet pārbaudi vārdnīcā.");
+                    .hasMessage("Izvēlieties atbilstošo vārdnīcas šķirkli.");
             assertThat(review.getStatus()).isEqualTo(ReviewStatus.IN_PROGRESS);
             assertThat(review.getType()).isEqualTo(ReviewType.ENTRY);
         }
@@ -400,7 +398,7 @@ class ReviewServiceTest {
         void rejectsContradictoryTypeChoicesWithoutChangingTheReview() {
             Review review = createInProgressReview();
 
-            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, true), "reviewer"))
+            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(true), "reviewer"))
                     .isInstanceOf(ConflictException.class);
             assertThatThrownBy(() -> changeReviewType(review, ReviewType.UNKNOWN, 42, "reviewer"))
                     .isInstanceOf(ConflictException.class);
@@ -417,7 +415,7 @@ class ReviewServiceTest {
             Review review = createInProgressReview();
 
             changeReviewType(review, ReviewType.SENSE, 42, "reviewer");
-            service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, true), "reviewer");
+            service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(true), "reviewer");
             assertThat(review.getAssignee()).isNull();
 
             assertThat(review.getType()).isEqualTo(ReviewType.SENSE);
@@ -487,7 +485,7 @@ class ReviewServiceTest {
         void clearsAssignmentWhenLeavingInProgress(ReviewAction action) {
             Review review = createInProgressReview();
             changeReviewType(review, ReviewType.SENSE, 42, "reviewer");
-            service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, false), "reviewer");
+            service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(false), "reviewer");
             saveUsageDecision(review, UsageDecision.USED, "reviewer");
 
             when(senses.hasApprovedDraft(review.getId())).thenReturn(true);
@@ -564,7 +562,7 @@ class ReviewServiceTest {
             assertThat(review.getReviewedTerm()).isEqualTo("corrected");
             assertThatThrownBy(() -> changeReviewStatus(review, ReviewAction.RELEASE, "editor"))
                     .isInstanceOf(ConflictException.class);
-            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(42, true), "editor"))
+            assertThatThrownBy(() -> service.recordTezaursMeaningCheck(review.getId(), new MeaningDecisionRequest(true), "editor"))
                     .isInstanceOf(ConflictException.class);
             assertThatThrownBy(() -> saveUsageDecision(review, UsageDecision.INVENTED, "editor"))
                     .isInstanceOf(ConflictException.class);

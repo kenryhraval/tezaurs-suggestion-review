@@ -356,9 +356,6 @@ public class ReviewService {
         Review review = reviewAccessService.getAndLockReview(reviewId);
         reviewAccessService.require(review, username, ReviewAction.DECIDE_DICTIONARY);
 
-        if (review.getType() != ReviewType.SENSE || !Objects.equals(review.getMatchedEntryId(), request.matchedEntryId())) {
-            throw new ConflictException("Šķirkļa izvēle ir mainījusies. Atkārtojiet pārbaudi vārdnīcā.");
-        }
         validateMatchingEntry(review.getType(), review.getMatchedEntryId());
 
         ReviewWorkflowState previous = ReviewWorkflowState.from(review);
