@@ -12,24 +12,15 @@ import lv.tezaurs.tip.review.service.ReviewService;
 import lv.tezaurs.tip.suggestion.job.SuggestionImportJob;
 import lv.tezaurs.tip.suggestion.entity.IncubatorSuggestion;
 import lv.tezaurs.tip.suggestion.repository.IncubatorSuggestionRepository;
-import lv.tezaurs.tip.suggestion.repository.SuggestionImportRepository.SourceSuggestion;
-import lv.tezaurs.tip.suggestion.repository.SuggestionImportRepository;
-import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 class SuggestionServiceTest {
-    private final SuggestionImportRepository importRepository = mock(SuggestionImportRepository.class);
     private final IncubatorSuggestionRepository suggestionRepository = mock(IncubatorSuggestionRepository.class);
     private final ReviewService reviewService = mock(ReviewService.class);
     private final SuggestionService service = new SuggestionService(
-            importRepository, suggestionRepository, reviewService);
-
-    @BeforeEach
-    void setUp() {
-        when(importRepository.tryAcquireImportLock()).thenReturn(true);
-    }
+            suggestionRepository, reviewService);
 
     @Test
     void countsSuggestionsButExcludesNewAndTrashFromReviewCount() {
@@ -49,10 +40,8 @@ class SuggestionServiceTest {
             "NULL,NEW", "83,NEW", "-1,NEW"
     }, nullValues = "NULL")
     void importsLegacyStatusWithoutInventingAnAuthorOrChecks(Integer sourceStatus, ReviewStatus expectedStatus) {
-        when(importRepository.findUnlinkedSuggestions()).thenReturn(
-                List.of(new SourceSuggestion(42, "vārds", sourceStatus)));
-        IncubatorSuggestion suggestion = new IncubatorSuggestion(42, "vārds", "skaidrojums");
-        when(suggestionRepository.getReferenceById(42)).thenReturn(suggestion);
+        IncubatorSuggestion suggestion = new IncubatorSuggestion(42, "vārds", "skaidrojums", sourceStatus);
+        when(suggestionRepository.findUnlinked()).thenReturn(List.of(suggestion));
 
         assertThat(service.importSuggestions()).isEqualTo(1);
 
@@ -62,10 +51,8 @@ class SuggestionServiceTest {
     @Test
     void preservesSubmittedTermsLongerThan255Characters() {
         String submittedTerm = "Garš iesniegtais teksts. ".repeat(20);
-        when(importRepository.findUnlinkedSuggestions()).thenReturn(
-                List.of(new SourceSuggestion(42, submittedTerm, 0)));
-        var suggestion = new IncubatorSuggestion(42, submittedTerm, "skaidrojums");
-        when(suggestionRepository.getReferenceById(42)).thenReturn(suggestion);
+        var suggestion = new IncubatorSuggestion(42, submittedTerm, "skaidrojums", 0);
+        when(suggestionRepository.findUnlinked()).thenReturn(List.of(suggestion));
 
         assertThat(service.importSuggestions()).isEqualTo(1);
 
@@ -73,21 +60,12 @@ class SuggestionServiceTest {
     }
 
     @Test
-    void skipsImportWhenAnotherInstanceHoldsTheLock() {
-        when(importRepository.tryAcquireImportLock()).thenReturn(false);
-
-        assertThat(service.importSuggestions()).isZero();
-
-        verifyNoInteractions(suggestionRepository, reviewService);
-    }
-
-    @Test
     void doesNotCreateReviewsWhenEverySuggestionIsAlreadyLinked() {
-        when(importRepository.findUnlinkedSuggestions()).thenReturn(List.of());
+        when(suggestionRepository.findUnlinked()).thenReturn(List.of());
 
         assertThat(service.importSuggestions()).isZero();
 
-        verifyNoInteractions(suggestionRepository, reviewService);
+        verifyNoInteractions(reviewService);
     }
 
     @Test

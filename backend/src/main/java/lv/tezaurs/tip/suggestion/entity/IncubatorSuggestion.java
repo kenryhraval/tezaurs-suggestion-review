@@ -49,10 +49,19 @@ public class IncubatorSuggestion {
     @Column(name = "updated_by", updatable = false)
     private Integer updatedBy;
 
+    // Status in the legacy suggestion workflow; it sets the initial review status on import.
+    @Column(updatable = false)
+    private Integer status;
+
     public IncubatorSuggestion(Integer id, String lemma, String gloss) {
+        this(id, lemma, gloss, 0);
+    }
+
+    public IncubatorSuggestion(Integer id, String lemma, String gloss, Integer status) {
         this.id = id;
         this.lemma = lemma;
         this.gloss = gloss;
+        this.status = status;
         this.createdAt = Instant.now();
     }
 }

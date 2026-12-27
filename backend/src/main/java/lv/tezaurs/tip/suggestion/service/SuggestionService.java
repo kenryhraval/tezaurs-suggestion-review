@@ -6,7 +6,6 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.service.ReviewService;
 import lv.tezaurs.tip.suggestion.dto.SuggestionCountsResponse;
 import lv.tezaurs.tip.suggestion.repository.IncubatorSuggestionRepository;
-import lv.tezaurs.tip.suggestion.repository.SuggestionImportRepository;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
 
@@ -14,7 +13,6 @@ import org.springframework.transaction.annotation.Transactional;
 @RequiredArgsConstructor
 @Slf4j
 public class SuggestionService {
-    private final SuggestionImportRepository suggestionImportRepository;
     private final IncubatorSuggestionRepository incubatorSuggestionRepository;
     private final ReviewService reviewService;
 
@@ -26,14 +24,10 @@ public class SuggestionService {
 
     @Transactional
     public int importSuggestions() {
-        if (!suggestionImportRepository.tryAcquireImportLock()) {
-            return 0;
-        }
-
-        var suggestions = suggestionImportRepository.findUnlinkedSuggestions();
-        for (var source : suggestions) {
-            reviewService.createFromSuggestion(source.lemma(), statusFromLegacySuggestion(source.id(), source.status()),
-                    incubatorSuggestionRepository.getReferenceById(source.id()));
+        var suggestions = incubatorSuggestionRepository.findUnlinked();
+        for (var suggestion : suggestions) {
+            reviewService.createFromSuggestion(suggestion.getLemma(),
+                    statusFromLegacySuggestion(suggestion.getId(), suggestion.getStatus()), suggestion);
         }
 
         return suggestions.size();
