@@ -1,7 +1,5 @@
 package lv.tezaurs.tip.l1;
 
-import static org.junit.jupiter.api.Assertions.fail;
-
 import io.cucumber.java.Before;
 import io.cucumber.java.en.Given;
 import io.cucumber.java.en.When;
@@ -10,14 +8,18 @@ import java.sql.PreparedStatement;
 import java.sql.SQLException;
 import java.sql.Statement;
 import java.sql.Types;
-import java.time.Instant;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import lv.tezaurs.tip.suggestion.service.SuggestionService;
+import org.springframework.beans.factory.annotation.Autowired;
 
 public class DataSteps {
+    @Autowired
+    private SuggestionService suggestionService;
+
     private record FixtureRow(String table, Map<String, String> values) {
     }
 
@@ -51,21 +53,9 @@ public class DataSteps {
     }
 
     @When("the scheduled import has run")
-    public void waitForScheduledImport() throws Exception {
+    public void runScheduledImport() throws SQLException {
         insertPendingFixtureRows();
-        Instant deadline = Instant.now().plusSeconds(10);
-        try (Connection connection = TestEnvironment.openTestDatabaseConnection(); Statement statement = connection.createStatement()) {
-            while (statement.executeQuery("""
-                    SELECT 1 FROM incubator.suggestions suggestion
-                    WHERE NOT EXISTS (SELECT 1 FROM review.review_suggestions link
-                                      WHERE link.source_suggestion_id = suggestion.id)
-                    """).next()) {
-                if (Instant.now().isAfter(deadline)) {
-                    fail("The importer did not import all suggestions");
-                }
-                Thread.sleep(50);
-            }
-        }
+        suggestionService.importSuggestions();
     }
 
     static void insertPendingFixtureRows() throws SQLException {

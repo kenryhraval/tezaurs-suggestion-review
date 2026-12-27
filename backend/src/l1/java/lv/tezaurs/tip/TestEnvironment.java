@@ -8,17 +8,22 @@ import java.sql.SQLException;
 import java.sql.Statement;
 import java.util.List;
 import lv.tezaurs.tip.MainApp;
+import lv.tezaurs.tip.suggestion.job.SuggestionImportJob;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.boot.test.context.TestConfiguration;
 import org.springframework.boot.testcontainers.service.connection.ServiceConnection;
 import org.springframework.context.annotation.Bean;
+import org.springframework.test.context.bean.override.mockito.MockitoBean;
 import org.testcontainers.postgresql.PostgreSQLContainer;
 
 @CucumberContextConfiguration
 @SpringBootTest(classes = {MainApp.class, TestEnvironment.DatabaseConfiguration.class},
-        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT,
-        properties = "suggestions.import-delay-ms=200")
+        webEnvironment = SpringBootTest.WebEnvironment.RANDOM_PORT)
 public class TestEnvironment {
+    // A background import would race with the per-scenario TRUNCATE; scenarios run the import themselves.
+    @MockitoBean
+    SuggestionImportJob suggestionImportJob;
+
     private static final List<String> TEZAURS_TABLES = List.of(
             "dict.entries", "dict.lexemes", "dict.senses", "dict.examples", "dict.entry_types",
             "dict.lexeme_roles", "dict.paradigms",

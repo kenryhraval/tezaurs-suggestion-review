@@ -9,5 +9,5 @@ public record SelectCorpusExamplesRequest(
         @NotNull Corpus corpus,
         @NotBlank @Size(max = 255) String query,
         boolean exactOnly,
-        @Positive Integer count) {
+        @NotNull @Positive Integer count) {
 }

@@ -261,7 +261,7 @@ export type SelectCorpusExamples = {
   corpus: string
   query: string
   includeWordForms: boolean
-  count: number | null
+  count: number
 }
 
 export type CorpusExample = {

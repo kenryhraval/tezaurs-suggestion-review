@@ -44,8 +44,8 @@ export function ExampleSourceDialog({ reviewId, source,
   const [requestedSampleSize, setRequestedSampleSize] = useState(50)
   const [pendingRemoval, setPendingRemoval] = useState<string | null>(null)
   const [editingExample, setEditingExample] = useState<CorpusExample['saved']>(null)
-  // Changes to many examples are confirmed first; adding takes count random examples, or all if null
-  const [confirmingAdd, setConfirmingAdd] = useState<{ corpus: string, count: number | null } | null>(null)
+  // Changes to many examples are confirmed first; adding all asks for as many random examples as there are matches
+  const [confirmingAdd, setConfirmingAdd] = useState<{ corpus: string, count: number, all: boolean } | null>(null)
   const [confirmingRemoveAll, setConfirmingRemoveAll] = useState(false)
   const exampleListRef = useRef<HTMLDivElement>(null)
 
@@ -73,7 +73,7 @@ export function ExampleSourceDialog({ reviewId, source,
     })
   })
   const removeExample = useReviewMutation(reviewId, (exampleId: string) => examplesApi.deleteExample(reviewId, exampleId))
-  const addExamples = useReviewMutation(reviewId, ({ corpus, count }: { corpus: string, count: number | null }) =>
+  const addExamples = useReviewMutation(reviewId, ({ corpus, count }: { corpus: string, count: number }) =>
     examplesApi.selectCorpusExamples(reviewId, { corpus, query, includeWordForms, count }))
   const removeAll = useReviewMutation(reviewId, () => examplesApi.deleteExamplesBySource(reviewId, corpusId))
 
@@ -225,7 +225,7 @@ export function ExampleSourceDialog({ reviewId, source,
             {canShowCorpusResults && <button
               type="button"
               disabled={selectionDisabled}
-              onClick={() => { addExamples.reset(); setConfirmingAdd({ corpus: corpusId, count: null }) }}
+              onClick={() => { addExamples.reset(); setConfirmingAdd({ corpus: corpusId, count: corpusMatchCount ?? 0, all: true }) }}
             >
               Pievienot visus
             </button>}
@@ -242,7 +242,7 @@ export function ExampleSourceDialog({ reviewId, source,
             <button
               type="button"
               disabled={selectionDisabled || !Number.isInteger(randomSelectionCount) || randomSelectionCount < 1}
-              onClick={() => { addExamples.reset(); setConfirmingAdd({ corpus: corpusId, count: randomSelectionCount }) }}
+              onClick={() => { addExamples.reset(); setConfirmingAdd({ corpus: corpusId, count: randomSelectionCount, all: false }) }}
             >
               Atlasīt nejauši
             </button>
@@ -265,7 +265,7 @@ export function ExampleSourceDialog({ reviewId, source,
       onClose={() => setEditingExample(null)}
     />}
     {confirmingAdd && <ConfirmationDialog
-      message={confirmingAdd.count === null ? 'Pievienot visus atrastos piemērus?' : `Atlasīt nejauši (${confirmingAdd.count})?`}
+      message={confirmingAdd.all ? 'Pievienot visus atrastos piemērus?' : `Atlasīt nejauši (${confirmingAdd.count})?`}
       error={errorMessage(addExamples.error)}
       busy={addExamples.isPending}
       onConfirm={() => addExamples.mutate(confirmingAdd, { onSuccess: () => setConfirmingAdd(null) })}

@@ -59,44 +59,9 @@ public class CorpusService {
         long remainingSlots = exampleService.countRemainingExampleSlots(reviewId);
         Set<Long> selectedTokenNumbers = exampleService.findSelectedTokenNumbersByReviewAndCorpus(reviewId, request.corpus());
 
-        List<SaveExampleRequest> examplesToSave;
-        if (request.count() == null) {
-            examplesToSave = fetchAllUnselectedExamples(request, selectedTokenNumbers, remainingSlots);
-        } else {
-            examplesToSave = fetchRandomUnselectedExamples(request, selectedTokenNumbers, remainingSlots);
-        }
+        List<SaveExampleRequest> examplesToSave = fetchRandomUnselectedExamples(request, selectedTokenNumbers, remainingSlots);
 
         exampleService.saveExamples(reviewId, examplesToSave, username);
-    }
-
-    private List<SaveExampleRequest> fetchAllUnselectedExamples(SelectCorpusExamplesRequest request,
-            Set<Long> selectedTokenNumbers, long remainingSlots) {
-
-        CorpusSearchResponse firstPage = fetchBulkResultsPage(request, 1);
-
-        long totalCorpusExamplesCount = firstPage.total();
-        long totalSelectedTokenCount = selectedTokenNumbers.size();
-        // This assumes every saved example matches the current query, so it can only rule out selections that definitely won't fit.
-        long totalNewExamplesCount = Math.max(0, totalCorpusExamplesCount - totalSelectedTokenCount);
-        requireEnoughExampleSlots(totalNewExamplesCount, remainingSlots);
-
-        List<SaveExampleRequest> examplesToSave = new ArrayList<>();
-        long totalPages = Math.ceilDiv(firstPage.total(), firstPage.pageSize());
-
-        for (int pageNumber = 1; pageNumber <= totalPages; pageNumber++) {
-            CorpusSearchResponse corpusPage = pageNumber == 1 ? firstPage : fetchBulkResultsPage(request, pageNumber);
-
-            for (var corpusExample : corpusPage.examples()) {
-                if (selectedTokenNumbers.add(corpusExample.tokenNumber())) {
-                    examplesToSave.add(toSaveExampleRequest(corpusPage, corpusExample));
-                }
-            }
-
-            // After skipping saved occurrences, this is the actual number of new examples found so far.
-            requireEnoughExampleSlots(examplesToSave.size(), remainingSlots);
-        }
-
-        return examplesToSave;
     }
 
     private void requireEnoughExampleSlots(long exampleCount, long remainingSlots) {
@@ -137,11 +102,6 @@ public class CorpusService {
     CorpusSearchResponse fetchRandomSamplePage(SelectCorpusExamplesRequest request, int randomSampleSize, int pageNumber) {
         return fetchRandomSamplePage(request.query(), request.corpus(), pageNumber, request.exactOnly(),
                 request.corpus().apiUrl, randomSampleSize);
-    }
-
-    CorpusSearchResponse fetchBulkResultsPage(SelectCorpusExamplesRequest request, int pageNumber) {
-        return requestCorpusSearchPage(request.query(), request.corpus(), pageNumber, request.exactOnly(),
-                request.corpus().apiUrl, BULK_PAGE_SIZE, null);
     }
 
     private SaveExampleRequest toSaveExampleRequest(CorpusSearchResponse corpusPage, CorpusSearchResponse.CorpusExample corpusExample) {
