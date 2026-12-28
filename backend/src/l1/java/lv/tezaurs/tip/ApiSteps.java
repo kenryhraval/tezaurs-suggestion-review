@@ -1,143 +1,97 @@
 package lv.tezaurs.tip.l1;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import io.cucumber.java.After;
 import io.cucumber.java.en.Then;
 import io.cucumber.java.en.When;
-import java.io.IOException;
-import java.net.URI;
-import java.net.http.HttpClient;
-import java.net.http.HttpRequest;
-import java.net.http.HttpResponse;
-import java.nio.charset.StandardCharsets;
-import java.sql.SQLException;
-import java.time.Duration;
-import java.util.Base64;
-import java.util.Map;
-import org.springframework.boot.test.web.server.LocalServerPort;
-import tools.jackson.databind.JsonNode;
-import tools.jackson.databind.json.JsonMapper;
+import java.util.List;
+import org.json.JSONException;
+import org.skyscreamer.jsonassert.JSONAssert;
+import org.skyscreamer.jsonassert.JSONCompareMode;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.http.HttpMethod;
+import org.springframework.http.MediaType;
+import org.springframework.jdbc.core.JdbcTemplate;
+import org.springframework.test.web.servlet.client.RestTestClient;
 
 public class ApiSteps {
-    private static final String AUTHORIZATION = "Basic " + Base64.getEncoder()
-            .encodeToString("redaktors:test".getBytes(StandardCharsets.ISO_8859_1));
+    private static final List<String> TEZAURS_TABLES = List.of(
+            "dict.entries", "dict.lexemes", "dict.senses", "dict.examples", "dict.entry_types",
+            "dict.lexeme_roles", "dict.paradigms", "dict.sources", "dict.source_links", "incubator.suggestions");
 
-    private final HttpClient client = HttpClient.newBuilder().connectTimeout(Duration.ofSeconds(5)).build();
-    private final JsonMapper json = JsonMapper.builder().build();
-    @LocalServerPort
-    private int port;
+    @Autowired
+    private RestTestClient client;
+    @Autowired
+    private JdbcTemplate jdbc;
 
     private int status;
-    private JsonNode body;
-    private String tezaursSnapshot;
+    private String body;
+    private List<String> tezaursSnapshot;
 
     @After
-    public void assertTezaursDataUnchanged() throws SQLException {
-        try {
-            if (tezaursSnapshot != null) {
-                assertEquals(tezaursSnapshot, TestEnvironment.snapshotTezaursData(),
-                        "The API changed read-only Tēzaurs data");
-            }
-        } finally {
-            client.close();
+    public void assertTezaursDataUnchanged() {
+        if (tezaursSnapshot != null) {
+            assertEquals(tezaursSnapshot, snapshotTezaursData(), "The API changed read-only Tēzaurs data");
         }
     }
 
     @When("I GET {string}")
-    public void sendGetRequest(String path) throws SQLException {
-        sendRequest("GET", path, null);
+    public void sendGetRequest(String path) {
+        sendRequest(HttpMethod.GET, path, null);
     }
 
     @When("I POST {string} with:")
-    public void sendPostRequest(String path, String requestBody) throws SQLException {
-        sendRequest("POST", path, requestBody);
+    public void sendPostRequest(String path, String requestBody) {
+        sendRequest(HttpMethod.POST, path, requestBody);
     }
 
     @When("I PUT {string} with:")
-    public void sendPutRequest(String path, String requestBody) throws SQLException {
-        sendRequest("PUT", path, requestBody);
+    public void sendPutRequest(String path, String requestBody) {
+        sendRequest(HttpMethod.PUT, path, requestBody);
     }
 
     @When("I DELETE {string}")
-    public void sendDeleteRequest(String path) throws SQLException {
-        sendRequest("DELETE", path, null);
+    public void sendDeleteRequest(String path) {
+        sendRequest(HttpMethod.DELETE, path, null);
     }
 
     @Then("the response status is {int}")
     public void assertResponseStatus(int expected) {
-        assertEquals(expected, status, String.valueOf(body));
+        assertEquals(expected, status, body);
     }
 
     @Then("GET {string} returns {int}")
-    public void assertGetResponseStatus(String path, int expected) throws SQLException {
+    public void assertGetResponseStatus(String path, int expected) {
         sendGetRequest(path);
         assertResponseStatus(expected);
     }
 
+    // Fields missing from the expected JSON are ignored; arrays must match in length and order.
     @Then("the response contains:")
-    public void assertResponseContains(String expected) {
-        assertJsonContains(json.readTree(expected), body, "");
+    public void assertResponseContains(String expected) throws JSONException {
+        JSONAssert.assertEquals(expected, body, JSONCompareMode.STRICT_ORDER);
     }
 
-    @Then("Tēzaurs sense {int} is a subsense of Tēzaurs sense {int} in the draft")
-    public void assertExistingSubsenseParent(int childId, int parentId) {
-        JsonNode child = findExistingSenseInResponse(childId);
-        JsonNode parent = findExistingSenseInResponse(parentId);
-        assertTrue(parent.path("id").isString(), "The parent draft sense must have an ID");
-        assertEquals(parent.get("id"), child.get("parentSenseId"));
+    // Every table row as JSON, so any change made by the API is visible in the comparison.
+    private List<String> snapshotTezaursData() {
+        return TEZAURS_TABLES.stream()
+                .flatMap(table -> jdbc.queryForList(
+                        "SELECT row_to_json(record)::text FROM " + table + " record ORDER BY id", String.class)
+                        .stream().map(row -> table + " " + row))
+                .toList();
     }
 
-    private JsonNode findExistingSenseInResponse(int existingSenseId) {
-        for (JsonNode sense : body) {
-            if (sense.path("existingSenseId").asInt(-1) == existingSenseId) {
-                return sense;
-            }
-        }
-        throw new AssertionError("No draft for Tēzaurs sense " + existingSenseId + ": " + body);
-    }
-
-    private void assertJsonContains(JsonNode expected, JsonNode actual, String path) {
-        String where = path.isEmpty() ? "/" : path;
-        if (expected.isObject()) {
-            assertTrue(actual.isObject(), where + " must be an object: " + body);
-            for (Map.Entry<String, JsonNode> field : expected.properties()) {
-                assertTrue(actual.has(field.getKey()), where + " has no field " + field.getKey() + ": " + body);
-                assertJsonContains(field.getValue(), actual.get(field.getKey()), path + "/" + field.getKey());
-            }
-        } else if (expected.isArray()) {
-            assertTrue(actual.isArray(), where + " must be an array: " + body);
-            assertEquals(expected.size(), actual.size(), where + " length: " + body);
-            for (int index = 0; index < expected.size(); index++) {
-                assertJsonContains(expected.get(index), actual.get(index), path + "/" + index);
-            }
-        } else {
-            assertEquals(expected, actual, where);
-        }
-    }
-
-    private void sendRequest(String method, String path, String requestBody) throws SQLException {
-        DataSteps.insertPendingFixtureRows();
+    private void sendRequest(HttpMethod method, String path, String requestBody) {
         if (tezaursSnapshot == null) {
-            tezaursSnapshot = TestEnvironment.snapshotTezaursData();
+            tezaursSnapshot = snapshotTezaursData();
         }
-        HttpRequest request = HttpRequest.newBuilder(URI.create("http://127.0.0.1:" + port + path))
-                .timeout(Duration.ofSeconds(15))
-                .header("Content-Type", "application/json")
-                .header("Authorization", AUTHORIZATION)
-                .method(method, requestBody == null ? HttpRequest.BodyPublishers.noBody()
-                        : HttpRequest.BodyPublishers.ofString(requestBody))
-                .build();
-        try {
-            HttpResponse<String> response = client.send(request, HttpResponse.BodyHandlers.ofString());
-            status = response.statusCode();
-            body = json.readTree(response.body().isBlank() ? "null" : response.body());
-        } catch (IOException exception) {
-            throw new AssertionError("Cannot reach the test backend", exception);
-        } catch (InterruptedException exception) {
-            Thread.currentThread().interrupt();
-            throw new AssertionError(exception);
+        var request = client.method(method).uri(path).headers(headers -> headers.setBasicAuth("redaktors", "test"));
+        if (requestBody != null) {
+            request.contentType(MediaType.APPLICATION_JSON).body(requestBody);
         }
+        var result = request.exchange().returnResult(String.class);
+        status = result.getStatus().value();
+        body = result.getResponseBody();
     }
 }

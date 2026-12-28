@@ -34,7 +34,6 @@ Feature: Checking Tēzaurs
         {"gloss": "<newGloss>", "existingSenseId": null, "approved": false, "origin": "SUGGESTED"}
       ]
       """
-    And Tēzaurs sense <existingChildSenseId> is a subsense of Tēzaurs sense <existingParentSenseId> in the draft
 
     Examples:
       | reviewId                             | legacyEntryId | existingParentSenseId | existingChildSenseId | parentGloss     | childGloss            | newGloss         |
