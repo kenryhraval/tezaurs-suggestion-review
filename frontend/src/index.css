@@ -1,12 +1,34 @@
 :root {
+  /* Tēzaurs pink: accents, focus outlines, hover and selected backgrounds */
   --theme-color-dark: #a0055f;
   --theme-color-lite: #f7e4ef;
+  --theme-color-pale: #f7edf3;
+
+  /* Text: normal, secondary (dates, hints, counts), faint (inactive icons) */
+  --text-color: #424242;
+  --muted-color: #666;
+  --faint-color: #888;
+
+  /* Lines: borders of boxes, dividers between list rows (neutral and pink-tinted) */
+  --border-color: #ddd;
+  --divider-color: #e8e8e8;
+  --divider-tinted: #e8e1e5;
+
+  /* Light backgrounds: grouped controls and row hover, small labels */
+  --surface-color: #f7f5f6;
+  --chip-color: #f0edf0;
+
+  /* Destructive actions and the locked state; confirmed or approved state */
+  --danger-color: #a32838;
+  --danger-dark: #842332;
+  --danger-bg: #faedef;
+  --success-color: #496438;
 }
 
 html { scrollbar-gutter: stable; }
 
 body {
   margin: 0;
-  color: #424242;
+  color: var(--text-color);
   background: #f0f0f0;
 }

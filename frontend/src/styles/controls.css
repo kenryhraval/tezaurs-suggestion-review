@@ -1,4 +1,4 @@
-form, .suggestion-filters {
+form {
   display: grid;
   gap: 8px;
 }
@@ -8,7 +8,7 @@ form, .suggestion-filters {
   gap: 8px;
 }
 
-small, .muted, .empty-group { color: #666; }
+small, .muted, .empty-group { color: var(--muted-color); }
 .error { color: #b00020; }
 
 .search-field { position: relative; }
@@ -21,7 +21,7 @@ small, .muted, .empty-group { color: #666; }
   bottom: 2px;
   width: 26px;
   padding: 0;
-  color: #666;
+  color: var(--muted-color);
 }
 
 .search-field-submit { right: 2px; }
@@ -35,22 +35,20 @@ small, .muted, .empty-group { color: #666; }
   border-color: #bdb8c0;
   border-radius: 4px;
   background: #fff url('../assets/icons/chevron-down.svg') right .6rem center / 15px no-repeat;
-  color: #424242;
+  color: var(--text-color);
   cursor: pointer;
 }
 
 .custom-select.custom-select-sm:disabled {
   background-color: #f5f4f5;
-  color: #666;
+  color: var(--muted-color);
   cursor: default;
 }
 
-.custom-select.custom-select-sm:hover:not(:disabled),
-.custom-select.custom-select-sm:focus {
-  border-color: var(--theme-color-dark);
-}
+.custom-select.custom-select-sm:hover:not(:disabled) { border-color: var(--theme-color-dark); }
 
 .custom-select.custom-select-sm:focus {
+  border-color: var(--theme-color-dark);
   outline: 0;
   box-shadow: none;
 }
@@ -73,7 +71,7 @@ small, .muted, .empty-group { color: #666; }
   border: 0;
   border-radius: 3px;
   background: transparent;
-  color: #666;
+  color: var(--muted-color);
   text-align: center;
 }
 
@@ -102,6 +100,7 @@ small, .muted, .empty-group { color: #666; }
 }
 
 .icon-button:hover { opacity: 0.7; }
+/* Icons are SVG masks (Icon.tsx) filled with currentColor, so they take their button's text colour. */
 .svg-icon {
   display: inline-block;
   width: 14px;

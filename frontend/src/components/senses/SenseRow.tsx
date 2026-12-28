@@ -53,7 +53,7 @@ export function SenseRow({ sense, number, exampleCount, approvedExampleCount, pr
       {number && <span className="sense-row-number">{number}.</span>}
       <span className="sense-row-description">
         {existing ? <TezaursGloss gloss={sense.gloss} /> : sense.gloss}
-        {origin && <span className="sense-row-label sense-row-origin" title={origin.title}>{origin.label}</span>}
+        {origin && <span className="sense-row-label" title={origin.title}>{origin.label}</span>}
         {exampleCount !== null && exampleCount > 0 && <span className="sense-row-label">
           {exampleCount} {exampleCount === 1 ? 'piemērs' : 'piemēri'}
         </span>}

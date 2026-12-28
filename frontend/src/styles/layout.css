@@ -49,7 +49,7 @@
   outline: none;
   font: inherit;
   font-size: 1.1em;
-  color: #424242;
+  color: var(--text-color);
   background: white;
 }
 
@@ -82,9 +82,11 @@
   font-size: 0.8em;
   font-weight: 300;
   line-height: 1.2;
-  color: #424242;
+  color: var(--text-color);
 }
 
+/* Page columns: queue, open review, and its header. lets the middle column
+   shrink, so long text wraps instead of widening the page. */
 .layout {
   display: grid;
   grid-template-columns: 240px minmax(0, 1fr) 280px;
@@ -103,6 +105,8 @@ aside, .details { min-width: 0; }
   padding: 0 16px 16px;
 }
 
+/* The open review spans the last two columns and splits them itself:
+   views on the left, header on the right. */
 .layout > .review-workspace {
   grid-column: 2 / -1;
   display: grid;
@@ -119,6 +123,7 @@ aside, .details { min-width: 0; }
   padding: 0 16px;
 }
 
+/* The header stays in view while the steps scroll. */
 .review-summary {
   grid-column: 2;
   grid-row: 1;
@@ -127,7 +132,7 @@ aside, .details { min-width: 0; }
   align-self: start;
   min-width: 0;
   padding: 0 16px;
-  border-left: 1px solid #ddd;
+  border-left: 1px solid var(--border-color);
 }
 
 .review-summary-meta {
@@ -143,6 +148,7 @@ aside, .details { min-width: 0; }
 aside h2, .details h3:not(.modal-title) { font-size: 1.1rem; }
 aside h3, .details h4 { font-size: 1rem; }
 
+/* Narrower window: two page columns; the galvene moves above the views. */
 @media (max-width: 1100px) {
   .layout { grid-template-columns: 240px minmax(0, 1fr); }
   .layout > .review-workspace {
@@ -157,12 +163,13 @@ aside h3, .details h4 { font-size: 1rem; }
     margin: 0 16px 16px;
     padding: 0 0 12px;
     border-left: 0;
-    border-bottom: 1px solid #ddd;
+    border-bottom: 1px solid var(--border-color);
   }
 
   .review-content { grid-row: 2; }
 }
 
+/* Narrow window: one column, the queue above the review. */
 @media (max-width: 768px) {
   .app-shell {
     border: 0;

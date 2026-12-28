@@ -16,9 +16,11 @@ export async function loadReview({ request, params }: LoaderFunctionArgs) {
     return replace(canonicalPath)
   }
 
-  // Opening a perēklis always shows it fresh; the page then reads and updates it in the cache
+  // The URL has only the public ID, while the cache key uses the internal ID, so the perēklis is
+  // fetched first and then stored in the cache; the page then reads and updates it there.
   const review = await reviewsApi.getReviewByPublicId(publicId, request.signal)
   queryClient.setQueryData(queries.review(review).queryKey, review)
+
   return review
 }
 

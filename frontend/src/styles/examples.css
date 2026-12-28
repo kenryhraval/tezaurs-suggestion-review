@@ -1,16 +1,15 @@
 .usage-example {
   margin: 10px 0;
   padding: 10px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   background: white;
 }
 
 .usage-example p { margin: 6px 0; }
 
 .example-scroll {
-  --example-list-height: min(75dvh, 780px);
   min-height: 0;
-  max-height: var(--example-list-height);
+  max-height: min(75dvh, 780px);
   overflow-y: auto;
   margin: 10px 0;
 }
@@ -20,7 +19,7 @@
 }
 
 .usage-source {
-  color: #666;
+  color: var(--muted-color);
   overflow-wrap: anywhere;
 }
 
@@ -35,12 +34,20 @@
   gap: 8px;
 }
 
+.corpus-example-row {
+  margin: 0;
+  padding: 10px 8px;
+  border-bottom: 1px solid var(--divider-color);
+}
+
+.corpus-example-row p { margin: 0 0 6px; }
+
 .example-row-actions {
   display: flex;
   flex-direction: column;
   align-items: stretch;
   gap: 2px;
-  color: #666;
+  color: var(--muted-color);
 }
 
 .example-row-actions .icon-button { min-height: 24px; }
@@ -49,13 +56,12 @@
 
 .example-scroll .usage-example {
   border: 0;
-  border-bottom: 1px solid #ddd;
+  border-bottom: 1px solid var(--border-color);
   margin: 0;
   padding: 10px 8px;
 }
 
 .example-toggle {
-  --toggle-color: var(--theme-color-dark);
   display: grid;
   place-items: center;
   width: 30px;
@@ -64,21 +70,25 @@
   border: 0;
   border-radius: 4px;
   background: transparent;
-  color: #777;
+  color: var(--muted-color);
   cursor: pointer;
 }
 
-.example-toggle-approval { --toggle-color: #496438; }
-.example-toggle[aria-pressed="true"] { color: var(--toggle-color); }
-.example-toggle:hover:not(:disabled) { background: #f0edf0; }
+.example-toggle[aria-pressed="true"] { color: var(--theme-color-dark); }
+.example-toggle:hover:not(:disabled) { background: var(--chip-color); }
 .example-toggle:focus-visible {
-  outline: 2px solid var(--toggle-color);
+  outline: 2px solid var(--theme-color-dark);
   outline-offset: 2px;
 }
 .example-toggle:disabled { cursor: default; }
 
+/* The approval toggle is green instead of pink */
+.example-toggle-approval[aria-pressed="true"] { color: var(--success-color); }
+.example-toggle-approval:focus-visible { outline-color: var(--success-color); }
+
+/* Rows whose example is saved (corpus) or approved (sense) are highlighted. */
 .corpus-example-row:has(.example-toggle[aria-pressed="true"]) {
-  background-color: #faf3f7;
+  background-color: var(--theme-color-pale);
 }
 
 .sense-example:has(.example-toggle[aria-pressed="true"]) {

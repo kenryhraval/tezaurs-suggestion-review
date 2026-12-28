@@ -25,7 +25,7 @@
 }
 
 .corpus-search-options label:has(input:disabled) {
-  color: #767676;
+  color: var(--muted-color);
   cursor: default;
 }
 
@@ -65,7 +65,7 @@
 
 .corpus-result-count {
   flex-shrink: 0;
-  color: #777;
+  color: var(--muted-color);
   font-variant-numeric: tabular-nums;
 }
 
@@ -75,12 +75,12 @@
   flex-wrap: wrap;
   gap: 8px 16px;
   padding-top: 10px;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--divider-color);
 }
 .example-dialog-progress {
   display: inline-flex;
   align-items: center;
-  color: #666;
+  color: var(--muted-color);
 }
 
 .example-dialog-progress.is-hidden { visibility: hidden; }
@@ -99,9 +99,9 @@
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
   padding: 2px;
-  border: 1px solid #e5e1e4;
+  border: 1px solid var(--divider-tinted);
   border-radius: 5px;
-  background: #f3f1f3;
+  background: var(--surface-color);
   font-size: .875rem;
 }
 .example-view-switch button {
@@ -114,7 +114,7 @@
 }
 .example-view-switch button:hover:not(:disabled) { color: var(--theme-color-dark); }
 .example-view-switch button[aria-pressed="true"] {
-  border-color: #e5e1e4;
+  border-color: var(--divider-tinted);
   background: #fff;
   color: var(--theme-color-dark);
 }
@@ -127,15 +127,15 @@
 .corpus-random-selection input {
   width: 62px;
   padding: 2px 5px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-left: 0;
   border-radius: 0 3px 3px 0;
   background: #fff;
-  color: #414141;
+  color: var(--text-color);
   text-align: center;
   font-variant-numeric: tabular-nums;
 }
-.corpus-random-selection input:disabled { color: #888; }
+.corpus-random-selection input:disabled { color: var(--faint-color); }
 .corpus-random-selection :focus-visible {
   z-index: 1;
   outline: 2px solid var(--theme-color-dark);
@@ -151,10 +151,10 @@
 
 .corpus-selection button {
   padding: 7px 10px;
-  border: 1px solid #ddd;
+  border: 1px solid var(--border-color);
   border-radius: 3px;
   background: #fff;
-  color: #414141;
+  color: var(--text-color);
   cursor: pointer;
 }
 .corpus-random-selection button { border-radius: 3px 0 0 3px; }
@@ -164,17 +164,9 @@
   color: var(--theme-color-dark);
 }
 .corpus-selection button:disabled {
-  color: #888;
+  color: var(--faint-color);
   cursor: default;
 }
-
-.corpus-example-row {
-  margin: 0;
-  padding: 10px 8px;
-  border-bottom: 1px solid #e6e6e6;
-}
-
-.corpus-example-row p { margin: 0 0 6px; }
 
 .usage-decision-choices {
   width: min(100%, 24rem);

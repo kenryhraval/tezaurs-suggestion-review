@@ -1,4 +1,4 @@
-.confirmation-dialog {
+.app-dialog {
   max-width: 420px;
   width: calc(100% - 32px);
   max-height: calc(100vh - 32px);
@@ -8,20 +8,21 @@
   background: transparent;
 }
 
-.confirmation-dialog::backdrop { background: rgb(0 0 0 / 35%); }
-.confirmation-dialog .modal-footer {
+/* Native <dialog> element: the dimmed page behind it */
+.app-dialog::backdrop { background: rgb(0 0 0 / 35%); }
+.app-dialog .modal-footer {
   flex-wrap: nowrap;
   align-items: stretch;
   gap: 8px;
 }
 
-.confirmation-dialog .modal-footer > .btn {
+.app-dialog .modal-footer > .btn {
   flex: 0 1 7.5rem;
   min-width: 0;
   margin: 0;
 }
 
-.confirmation-dialog .modal-footer > .btn:focus-visible {
+.app-dialog .modal-footer > .btn:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 2px;
   box-shadow: none;
@@ -37,24 +38,25 @@
   border-color: var(--theme-color-dark);
 }
 .dialog-destructive-action {
-  color: #a32838;
+  color: var(--danger-color);
   background: #fff;
   border-color: #d7aeb3;
 }
 
 .dialog-destructive-action:hover:not(:disabled) {
-  color: #842332;
-  background: #faedef;
-  border-color: #a32838;
+  color: var(--danger-dark);
+  background: var(--danger-bg);
+  border-color: var(--danger-color);
 }
 
 .destructive-confirmation-message {
   padding: 8px 10px;
   border-left: 3px solid #bb7884;
-  background: #faedef;
-  color: #842332;
+  background: var(--danger-bg);
+  color: var(--danger-dark);
 }
 
+/* Size variants from Dialog.tsx (size="wide" | "tall"); tall dialogs scroll their content. */
 .wide-dialog, .tall-dialog { max-width: 720px; }
 .wide-dialog.scroll-content-dialog { overflow: hidden; }
 .scroll-content-dialog .modal-content { max-height: calc(100dvh - 32px); }

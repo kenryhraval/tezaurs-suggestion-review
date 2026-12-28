@@ -35,7 +35,7 @@ export function Dialog({ title, size, headerActions, busy, scrollContent = false
 
   return (
     <dialog
-      className={`confirmation-dialog${sizeClass}${scrollClass}`}
+      className={`app-dialog${sizeClass}${scrollClass}`}
       ref={dialogRef}
       aria-labelledby={titleId}
       onCancel={handleCancel}

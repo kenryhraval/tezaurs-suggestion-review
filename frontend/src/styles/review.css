@@ -4,19 +4,18 @@
   list-style: none;
   padding: 0;
   margin: 8px 0 12px;
-  border-top: 1px solid #e8e8e8;
+  border-top: 1px solid var(--divider-color);
   font-size: .875rem;
 }
 
 .suggestion-source-list > li {
   padding: 10px 8px;
+  border-bottom: 1px solid var(--divider-color);
   overflow-wrap: anywhere;
 }
 
-.suggestion-source-list > li { border-bottom: 1px solid #e8e8e8; }
-
 .suggestion-source-list time {
-  color: #777;
+  color: var(--muted-color);
   font-size: .8rem;
   white-space: nowrap;
 }
@@ -41,14 +40,14 @@
 .suggestion-source-content blockquote {
   margin: 0 0 6px;
   padding-left: 10px;
-  border-left: 2px solid #ddd;
-  color: #666;
+  border-left: 2px solid var(--border-color);
+  color: var(--muted-color);
   white-space: pre-wrap;
 }
 
 .suggestion-additional {
   margin-top: 6px;
-  color: #666;
+  color: var(--muted-color);
   font-size: .8rem;
 }
 
@@ -76,12 +75,15 @@
   margin-top: 12px;
   font-size: .875rem;
   line-height: 1.5;
-  color: #666;
+  color: var(--muted-color);
 }
 
 .review-assignment .text-action { margin-top: 8px; }
-.review-lock-control { color: #387446; }
-.review-lock-control[aria-pressed="true"] { color: #a83b48; }
+.review-lock-control {
+  padding: 3px;
+  color: var(--success-color);
+}
+.review-lock-control[aria-pressed="true"] { color: var(--danger-color); }
 
 .review-section {
   border-left: 5px solid #bbb;
@@ -90,14 +92,15 @@
 
 .review-section.is-open { border-left-color: var(--theme-color-dark); }
 .section-title {
-  text-transform: uppercase;
-  font-weight: 700;
   padding: 8px 10px;
-  background: #f7edf3;
+  background: var(--theme-color-pale);
+  font-weight: 700;
+  text-transform: uppercase;
+  list-style: none;
 }
 
 .section-title[aria-disabled="true"] { cursor: default; }
-.section-title, summary.disclosure-toggle { list-style: none; }
+summary.disclosure-toggle { list-style: none; }
 
 .disclosure-toggle {
   color: #59545a;
@@ -106,6 +109,7 @@
 
 .disclosure-toggle:hover:not(:disabled) { opacity: .8; }
 
+/* The chevron points right when collapsed and down when open. */
 summary.section-title > .svg-icon, .disclosure-toggle > .svg-icon {
   width: 1em;
   height: 1em;
@@ -151,25 +155,23 @@ details[open] > summary.disclosure-toggle > .svg-icon,
 
 .review-summary-type {
   margin-top: 8px;
-  color: #777;
+  color: var(--muted-color);
   font-size: .875rem;
 }
 
 .review-history {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--divider-color);
   font-size: .875rem;
   overflow-wrap: anywhere;
 }
 
-.review-history-list,
-.review-history p {
-  margin: 8px 0;
-}
+.review-history p { margin: 8px 0; }
 
 .review-history-list {
-  color: #666;
+  margin: 8px 0;
+  color: var(--muted-color);
   list-style: none;
   padding: 0 6px 0 0;
   max-height: 45vh;
@@ -181,7 +183,7 @@ details[open] > summary.disclosure-toggle > .svg-icon,
 .review-history-list li + li {
   margin-top: 8px;
   padding-top: 8px;
-  border-top: 1px solid #e5e5e5;
+  border-top: 1px solid var(--divider-color);
 }
 
 .intake-choices {
@@ -190,9 +192,9 @@ details[open] > summary.disclosure-toggle > .svg-icon,
   grid-template-columns: repeat(2, minmax(0, 1fr));
   gap: 2px;
   padding: 2px;
-  border: 1px solid #e8e4e6;
+  border: 1px solid var(--divider-tinted);
   border-radius: 5px;
-  background: #f7f5f6;
+  background: var(--surface-color);
 }
 
 .intake-choices button {
@@ -200,48 +202,20 @@ details[open] > summary.disclosure-toggle > .svg-icon,
   border: 1px solid transparent;
   border-radius: 3px;
   background: transparent;
-  color: #424242;
+  color: var(--text-color);
   font: inherit;
   font-size: .875rem;
 }
 
 .intake-choices button:disabled {
-  color: #666;
+  color: var(--muted-color);
   cursor: not-allowed;
 }
 .intake-choices button:hover:not(:disabled) { border-color: #d7c6d0; }
 
-.review-subheading {
-  margin: 16px 0 6px;
-  font-size: .9rem;
-  font-weight: 600;
-}
+.intake-choices button[aria-pressed="true"] { font-weight: 600; }
 
-.completion-note {
-  display: grid;
-  gap: 4px;
-  margin: 0 0 12px;
-  color: #666;
-  font-size: .875rem;
-}
-
-.completion-note textarea { resize: vertical; }
-
-.review-section .review-subtitle,
-.sense-dialog-section .review-subtitle {
-  display: block;
-  margin: 0 0 8px;
-  color: #666;
-  font-size: .875rem;
-  font-weight: 400;
-}
-
-.intake-merge { margin-top: 20px; }
-
-.intake-choices button[aria-pressed="true"] {
-  font-weight: 600;
-}
-
+/* data-tone colours a choice: positive green, negative red, warning yellow; stronger when selected. */
 .intake-choices > button[data-tone="positive"] {
   background-color: #dcefd3;
   border-color: #bfd8b5;
@@ -271,8 +245,35 @@ details[open] > summary.disclosure-toggle > .svg-icon,
 .intake-choices > button[data-tone="negative"][aria-pressed="true"] {
   background: #e5a5b3;
   border-color: #bb7884;
-  color: #873544;
+  color: var(--danger-dark);
 }
+
+.review-subheading {
+  margin: 16px 0 6px;
+  font-size: .9rem;
+  font-weight: 600;
+}
+
+.completion-note {
+  display: grid;
+  gap: 4px;
+  margin: 0 0 12px;
+  color: var(--muted-color);
+  font-size: .875rem;
+}
+
+.completion-note textarea { resize: vertical; }
+
+.review-section .review-subtitle,
+.sense-dialog-section .review-subtitle {
+  display: block;
+  margin: 0 0 8px;
+  color: var(--muted-color);
+  font-size: .875rem;
+  font-weight: 400;
+}
+
+.intake-merge { margin-top: 20px; }
 
 .review-merge-results { margin-top: 8px; }
 .review-merge-results > .text-action { margin-inline-end: 8px; }
@@ -307,7 +308,7 @@ details[open] > summary.disclosure-toggle > .svg-icon,
 }
 .review-result {
   anchor-scope: --review-result;
-  border-bottom: 1px solid #e8e1e5;
+  border-bottom: 1px solid var(--divider-tinted);
 }
 .review-result[data-blocked="true"] { background: #fff3f3; }
 .review-result-row {
@@ -327,6 +328,8 @@ details[open] > summary.disclosure-toggle > .svg-icon,
 }
 .review-result-row input { margin-right: 6px; }
 .review-result-row .icon-button { flex-shrink: 0; }
+/* Senses of a search result: anchor positioning shows them under the hovered or focused row
+   (above it when there is no room below). */
 .review-result-preview {
   display: none;
   position: fixed;
@@ -350,6 +353,7 @@ details[open] > summary.disclosure-toggle > .svg-icon,
 @media (hover: hover) {
   .review-result:hover > .review-result-preview { display: block; }
 }
+/* At most two lines per sense */
 .review-result-preview > div {
   display: -webkit-box;
   -webkit-box-orient: vertical;

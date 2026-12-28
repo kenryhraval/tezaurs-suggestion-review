@@ -13,7 +13,7 @@
   padding: 0;
 }
 
-.edit-button, .review-lock-control { padding: 3px; }
+.edit-button { padding: 3px; }
 
 .sv_VR {
   font-size: 1em;

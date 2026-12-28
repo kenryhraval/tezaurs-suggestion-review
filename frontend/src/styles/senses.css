@@ -17,12 +17,12 @@
 
 .sense-groups {
   margin-top: 8px;
-  border-top: 1px solid #e8e1e5;
+  border-top: 1px solid var(--divider-tinted);
 }
 
 .sense-group-reference {
   padding: 6px 10px 0;
-  color: #666;
+  color: var(--muted-color);
   font-size: .8125rem;
 }
 
@@ -44,10 +44,10 @@
 
 .sense-group > .sense-row,
 .sense-subsenses {
-  border-bottom: 1px solid #e8e1e5;
+  border-bottom: 1px solid var(--divider-tinted);
 }
 
-.sense-row:hover, .sense-row:focus-within { background-color: #f7f4f6; }
+.sense-row:hover, .sense-row:focus-within { background-color: var(--surface-color); }
 
 .sense-row-order {
   display: flex;
@@ -81,7 +81,7 @@
 
 .sense-row-number {
   flex-shrink: 0;
-  color: #777;
+  color: var(--muted-color);
   font-variant-numeric: tabular-nums;
 }
 
@@ -96,12 +96,10 @@
   padding: 0 6px;
   white-space: nowrap;
   border-radius: 4px;
-  background: #f0edf0;
+  background: var(--chip-color);
   color: #59545a;
   font-size: .75rem;
 }
-
-.sense-row-origin { background: #f0edf5; }
 
 .sense-row-label-approved {
   background: #e7f0e2;
@@ -114,11 +112,12 @@
   padding-inline-start: 12px;
 }
 
+/* Tree lines from a sense to its subsenses */
 .sense-subsenses > .sense-row::before {
   position: absolute;
   inset: 0;
-  border-inline-start: 1px solid #e8e1e5;
-  border-bottom: 1px solid #e8e1e5;
+  border-inline-start: 1px solid var(--divider-tinted);
+  border-bottom: 1px solid var(--divider-tinted);
   pointer-events: none;
   content: '';
 }
@@ -153,7 +152,7 @@
   border: 0;
   border-bottom: 2px solid transparent;
   background: none;
-  color: #666;
+  color: var(--muted-color);
   font: inherit;
   cursor: pointer;
 }
@@ -164,20 +163,20 @@
 }
 
 .sense-dialog-examples {
-  height: var(--example-list-height);
+  height: 75dvh;
   margin-top: 12px;
 }
 
 .sense-detach, .sense-visibility, .sense-row-action {
-  color: #888;
+  color: var(--faint-color);
 }
 
-.sense-visibility[aria-pressed="true"] { color: #52733d; }
+.sense-visibility[aria-pressed="true"] { color: var(--success-color); }
 
 .sense-dialog-section + .sense-dialog-section {
   margin-top: 16px;
   padding-top: 12px;
-  border-top: 1px solid #eee;
+  border-top: 1px solid var(--divider-color);
 }
 
 .sense-dialog-section > .review-subheading { margin-top: 0; }
@@ -187,7 +186,7 @@ label.sense-examples-filter {
   align-items: center;
   gap: 6px;
   font-size: .875rem;
-  color: #666;
+  color: var(--muted-color);
 }
 
 .sense-dialog-fields {
