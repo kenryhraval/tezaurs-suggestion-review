@@ -128,6 +128,7 @@ export type TezaursEntryCandidate = {
   id: number
   heading: string
   humanKey: string
+  url: string
   senses: TezaursSense[]
 }
 

@@ -1,7 +1,7 @@
 import type { Review } from '../../api/types'
 import { useQuery } from '@tanstack/react-query'
 import { queries } from '../../api/queries'
-import { can } from '../../review/permissions'
+import { can } from '../../lib/permissions'
 import { ReviewCompletion } from '../review/ReviewCompletion'
 import { EntryForm } from './EntryForm'
 import { ExampleClustering } from '../senses/ExampleClustering'

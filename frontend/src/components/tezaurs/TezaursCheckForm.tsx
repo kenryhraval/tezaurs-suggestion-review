@@ -1,7 +1,7 @@
 import { useId, useState, type FormEvent } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import type { Review, TezaursEntryCandidate, SaveMeaningDecision, SaveReviewType } from '../../api/types'
-import { can } from '../../review/permissions'
+import { can } from '../../lib/permissions'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
 import { SearchField } from '../shared/SearchField'
 import { TezaursEntryLink } from './TezaursEntryLink'
@@ -197,7 +197,7 @@ export function TezaursCheckForm({ review }: Props) {
                     disabled={!editable || saving} onChange={() => selectEntryCandidate(candidate)} />
                   {candidate.heading}
                 </label>
-                <TezaursEntryLink humanKey={candidate.humanKey} />
+                <TezaursEntryLink humanKey={candidate.humanKey} url={candidate.url} />
               </div>
               {candidate.senses.length > 0 && (
                 <div className="review-result-preview" tabIndex={0} aria-label="Šķirkļa nozīmes">

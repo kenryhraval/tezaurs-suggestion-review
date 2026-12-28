@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import type { CompletionStatus, Review } from '../../api/types'
 import { ConfirmationDialog } from '../shared/ConfirmationDialog'
-import { can } from '../../review/permissions'
+import { can } from '../../lib/permissions'
 import { errorMessage } from '../../api/request'
 import * as reviewsApi from '../../api/reviews'
 import { useReviewMutation } from '../../api/queryClient'

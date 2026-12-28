@@ -1,13 +1,12 @@
-import { tezaursEntryUrl } from '../../config/tezaurs'
 import { LinkIcon } from '../shared/LinkIcon'
 
-export function TezaursEntryLink({ humanKey }: { humanKey: string }) {
+export function TezaursEntryLink({ humanKey, url }: { humanKey: string, url: string }) {
   const label = `Atvērt ${humanKey} Tēzaurā (jaunā cilnē)`
 
   return (
     <a
       className="icon-button tezaurs-entry-link"
-      href={tezaursEntryUrl(humanKey)}
+      href={url}
       onClick={(event) => event.stopPropagation()}
       target="_blank"
       rel="noreferrer"

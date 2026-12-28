@@ -5,7 +5,7 @@ import { ReviewLoading } from './components/review/ReviewLoading'
 import { ReviewErrorPage } from './pages/ReviewErrorPage'
 import { ReviewPage } from './pages/ReviewPage'
 import { MainPage } from './pages/MainPage'
-import { loadReview, rejectUnknownReviewPath } from './review/reviewLoader'
+import { loadReview, rejectUnknownReviewPath } from './lib/reviewLoader'
 
 const router = createBrowserRouter([
   {

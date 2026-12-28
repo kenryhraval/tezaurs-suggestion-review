@@ -82,6 +82,7 @@ class TezaursServiceTest {
         assertThat(result.id()).isEqualTo(10);
         assertThat(result.heading()).isEqualTo("māja");
         assertThat(result.humanKey()).isEqualTo("māja:1");
+        assertThat(result.url()).isEqualTo("https://tezaurs.lv/m%C4%81ja:1");
         assertThat(result.senses()).singleElement().satisfies(senseResponse -> {
             assertThat(senseResponse.id()).isEqualTo(30);
             assertThat(senseResponse.gloss()).isEqualTo("Dzīvojamā ēka.");

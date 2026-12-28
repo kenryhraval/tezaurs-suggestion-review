@@ -6,7 +6,7 @@ import { SuggestionList } from '../components/review/SuggestionList'
 import { AppHeader } from '../components/layout/AppHeader'
 import type { ReviewType, Review, ReviewPageResponse, ReviewSort, ReviewStatus } from '../api/types'
 import { queries } from '../api/queries'
-import { reviewPath } from '../review/links'
+import { reviewPath } from '../lib/links'
 import { errorMessage } from '../api/request'
 
 const PAGE_SIZE = 20

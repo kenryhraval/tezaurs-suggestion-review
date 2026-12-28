@@ -13,8 +13,8 @@ export const queryClient = new QueryClient({
   },
 })
 
-// Every change to a perēklis: runs the request, then marks the perēklis's data and the queue
-// (list, assignees, counts) stale, so whatever is shown reloads. The mutation stays pending until
+// Every change to a review: runs the request, then marks the review's data and the queue
+// stale, so whatever is shown reloads. The mutation stays pending until
 // that reload finishes, so the saved data is already shown when it ends.
 export function useReviewMutation<TVariables = void, TResult = unknown>(
   reviewId: string, mutationFn: (variables: TVariables) => Promise<TResult>,

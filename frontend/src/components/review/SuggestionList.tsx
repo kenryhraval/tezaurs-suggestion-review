@@ -1,8 +1,8 @@
-import { reviewTypeLabels, reviewStatusLabels } from '../../review/statuses'
+import { reviewTypeLabels, reviewStatusLabels } from '../../lib/statuses'
 import chevronDown from '../../assets/icons/chevron-down.svg'
 import { Icon } from '../shared/Icon'
 import type { ReviewType, ReviewListItem, ReviewSort, ReviewStatus } from '../../api/types'
-import { reviewPath } from '../../review/links'
+import { reviewPath } from '../../lib/links'
 import { Link } from 'react-router'
 import { Pagination } from '../shared/Pagination'
 
