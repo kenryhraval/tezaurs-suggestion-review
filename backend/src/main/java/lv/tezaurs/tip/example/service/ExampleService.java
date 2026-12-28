@@ -1,6 +1,5 @@
 package lv.tezaurs.tip.example.service;
 
-import java.net.URI;
 import java.time.Instant;
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -14,6 +13,7 @@ import java.util.stream.Collectors;
 import lombok.RequiredArgsConstructor;
 import lv.tezaurs.tip.common.error.ConflictException;
 import lv.tezaurs.tip.common.error.NotFoundException;
+import lv.tezaurs.tip.common.util.ExampleSourceFormatter;
 import lv.tezaurs.tip.corpus.dto.Corpus;
 import lv.tezaurs.tip.corpus.dto.CorpusSearchResponse;
 import lv.tezaurs.tip.example.dto.ExampleResponse;
@@ -285,17 +285,20 @@ public class ExampleService {
             throw new ConflictException("Korpusu un piemēra atrašanās vietu tajā var norādīt tikai korpusa piemēriem.");
         }
 
-        if (request.matchStart() != null || request.matchEnd() != null) {
-            if (request.matchStart() == null || request.matchEnd() == null
-                    || request.matchStart() < 0 || request.matchEnd() <= request.matchStart()
-                    || request.matchEnd() > request.citation().trim().length()) {
-                throw new ConflictException("Piemēra izcēluma robežas nav derīgas.");
-            }
+        boolean hasMatch = request.matchStart() != null || request.matchEnd() != null;
+        if (hasMatch && !isValidMatch(request)) {
+            throw new ConflictException("Piemēra izcēluma robežas nav derīgas.");
         }
 
         if (request.source() == ExampleSource.EXTERNAL) {
             validateUrl(request.url());
         }
+    }
+
+    private static boolean isValidMatch(SaveExampleRequest request) {
+        return request.matchStart() != null && request.matchEnd() != null
+                && request.matchStart() >= 0 && request.matchEnd() > request.matchStart()
+                && request.matchEnd() <= request.citation().trim().length();
     }
 
     private Optional<Example> findExistingCorpusExample(UUID reviewId, SaveExampleRequest request) {
@@ -307,12 +310,8 @@ public class ExampleService {
     }
 
     private static void validateUrl(String url) {
-        try {
-            URI uri = URI.create(url == null ? "" : url.trim());
-            if (("http".equalsIgnoreCase(uri.getScheme()) || "https".equalsIgnoreCase(uri.getScheme()))
-                    && uri.getHost() != null) return;
-        } catch (IllegalArgumentException ignored) {
+        if (url == null || !ExampleSourceFormatter.isWebUrl(url.trim())) {
+            throw new ConflictException("Norādiet piemēra avota saiti, kas sākas ar http:// vai https://.");
         }
-        throw new ConflictException("Norādiet piemēra avota saiti, kas sākas ar http:// vai https://.");
     }
 }

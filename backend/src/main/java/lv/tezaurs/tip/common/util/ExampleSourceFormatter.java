@@ -139,7 +139,7 @@ public final class ExampleSourceFormatter {
         return String.join(separator, values);
     }
 
-    private static boolean isWebUrl(String value) {
+    public static boolean isWebUrl(String value) {
         if (value == null) {
             return false;
         }

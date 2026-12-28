@@ -10,42 +10,48 @@ public enum Corpus {
     UDLV_LVTB("udlv_lvtb", "UDLV-LVTB"),
     LRK2013("LRK2013", "LRK2013"),
     LILA_LV("LILA_LV", "LiLa"),
-    MULA("mula", "MuLa2012", "nosketch.korpuss.lv", "lc"),
-    MULA2022("MuLa2022", "MuLa2022", "nosketch.korpuss.lv", "lc"),
+    MULA("mula", "MuLa2012", Host.KORPUSS, "lc"),
+    MULA2022("MuLa2022", "MuLa2022", Host.KORPUSS, "lc"),
     LAVA("lava", "LaVA"),
     VIDUSSKOLU_DIKTATI("vidusskolu_diktati", "Pārspriedumi"),
     SAEIMA("saeima", "Saeima"),
-    SENIE_UNICODE("senie_unicode", "Senie", "nosketch.korpuss.lv", "lc,translit_lc"),
+    SENIE_UNICODE("senie_unicode", "Senie", Host.KORPUSS, "lc,translit_lc"),
     RAINIS("rainis", "Rainis"),
     EMUARI("emuari", "Emuāri"),
     BAROMETRS("barometrs", "Barometrs"),
     SUBTITRI("subtitri", "Subtitri"),
     COMMONCRAWL("CommonCrawl", "Tīmeklis2020"),
-    LAT_SEN_ROM("lat_sen_rom", "LatSenRom", "korpuss.lnb.lv"),
-    PANDEMIJAS_DIENASGRAMATAS("pandemijas_dienasgramatas", "PanDi", "nosketch.lnb.lv"),
-    SIEVIESU_ISPROZA("sieviesu_isproza", "ĪsprozaS", "korpuss.lnb.lv"),
+    LAT_SEN_ROM("lat_sen_rom", "LatSenRom", Host.LNB),
+    PANDEMIJAS_DIENASGRAMATAS("pandemijas_dienasgramatas", "PanDi", Host.NOSKETCH_LNB),
+    SIEVIESU_ISPROZA("sieviesu_isproza", "ĪsprozaS", Host.LNB),
     DISERTACIJAS("disertacijas", "Disertācijas"),
     LIKUMI("likumi", "Likumi"),
     VIKIPEDIJA("Vikipedija", "Vikipēdija"),
     LVMED("LVMED", "LVMED"),
     ZINAS("zinas", "Ziņas"),
-    LATVIESU_AVIZES_20220928("latviesu_avizes_20220928", "LAvīzes", "nosketch.lnb.lv"),
-    KAROGS("karogs", "Karogs", "korpuss.lnb.lv"),
-    LITERATURA_MAKSLA("literatura_maksla", "LitMāksla", "korpuss.lnb.lv"),
+    LATVIESU_AVIZES_20220928("latviesu_avizes_20220928", "LAvīzes", Host.NOSKETCH_LNB),
+    KAROGS("karogs", "Karogs", Host.LNB),
+    LITERATURA_MAKSLA("literatura_maksla", "LitMāksla", Host.LNB),
     COMMON_VOICE_LV("common_voice_lv", "BalsuTalka"),
-    COMMON_VOICE_LTG("common_voice_ltg", "BolsuTolka", "nosketch.korpuss.lv", "lc"),
+    COMMON_VOICE_LTG("common_voice_ltg", "BolsuTolka", Host.KORPUSS, "lc"),
     LATE_SARUNAS("late_sarunas", "LATE-sarunas"),
     LATE_MEDIJI("late_mediji", "LATE-mediji"),
-    CINA("cina", "Cīņa", "korpuss.lnb.lv"),
-    PADOMJU_JAUNATNE("padomju_jaunatne", "Jaunatne", "nosketch.lnb.lv"),
-    MULAR("mular", "MuLaR", "nosketch.korpuss.lv", "word"),
-    SATORI_PUNCTUM("satori-punctum", "Satori-Punctum", "nosketch.korpuss.lv", "word"),
+    CINA("cina", "Cīņa", Host.LNB),
+    PADOMJU_JAUNATNE("padomju_jaunatne", "Jaunatne", Host.NOSKETCH_LNB),
+    MULAR("mular", "MuLaR", Host.KORPUSS, "word"),
+    SATORI_PUNCTUM("satori-punctum", "Satori-Punctum", Host.KORPUSS, "word"),
     FONLATE("fonlate", "fonLATE"),
     AUTOBIO("autobio", "AutoBio"),
     LPT_TEIKAS("lpt_teikas", "LPT-teikas"),
     LATVJU_DAINAS("latvju_dainas", "Latvju-dainas"),
-    LATVJU_DAINAS_LTG("latvju_dainas_ltg", "Latvju-dainas-ltg", "nosketch.korpuss.lv", "lc"),
+    LATVJU_DAINAS_LTG("latvju_dainas_ltg", "Latvju-dainas-ltg", Host.KORPUSS, "lc"),
     TVITEDIENS("tvitediens", "Tvitēdiens");
+
+    private static final class Host {
+        static final String KORPUSS = "nosketch.korpuss.lv";
+        static final String LNB = "korpuss.lnb.lv";
+        static final String NOSKETCH_LNB = "nosketch.lnb.lv";
+    }
 
     public final String corpusId;
     public final String label;
@@ -55,7 +61,7 @@ public enum Corpus {
     public final String[] searchAttributes;
 
     Corpus(String corpusId, String label) {
-        this(corpusId, label, "nosketch.korpuss.lv");
+        this(corpusId, label, Host.KORPUSS);
     }
 
     Corpus(String corpusId, String label, String host) {

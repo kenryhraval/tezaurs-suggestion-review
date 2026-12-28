@@ -127,7 +127,7 @@ public class SenseClusteringService {
 
             Sense existingSense = sensesByLabel.get(cluster.id());
             boolean knownSense = "existing".equals(cluster.kind()) && existingSense != null;
-            boolean newSense = "new".equals(cluster.kind()) && cluster.id().matches("J[1-9][0-9]*");
+            boolean newSense = "new".equals(cluster.kind()) && cluster.id().matches("J[1-9]\\d*");
             if (!knownSense && !newSense) {
                 throw rejectedModelResponse(reviewId, modelId, "Unknown sense cluster");
             }

@@ -223,9 +223,10 @@ public class SenseService {
         boolean parentChanged = !Objects.equals(previousParentId, request.parentSenseId());
         boolean leavesSiblings = sense.isApproved() && (!approved || parentChanged);
         boolean joinsSiblings = approved && (!sense.isApproved() || parentChanged);
-        Integer orderNo = !approved ? null
-                : joinsSiblings ? nextOrderNo(senses, request.parentSenseId())
-                : sense.getOrderNo();
+        Integer orderNo = null;
+        if (approved) {
+            orderNo = joinsSiblings ? nextOrderNo(senses, request.parentSenseId()) : sense.getOrderNo();
+        }
 
         sense.setGloss(request.gloss().trim());
         sense.setParentSenseId(request.parentSenseId());

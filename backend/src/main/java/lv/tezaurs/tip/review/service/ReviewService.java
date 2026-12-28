@@ -231,10 +231,8 @@ public class ReviewService {
     }
 
     private void validateCompletion(Review review) {
-        if (review.getType() == ReviewType.ENTRY) {
-            if (!entryService.isReady(review.getId())) {
-                throw new ConflictException("Saglabājiet šķirkļa melnrakstu ar vienu galveno leksēmu.");
-            }
+        if (review.getType() == ReviewType.ENTRY && !entryService.isReady(review.getId())) {
+            throw new ConflictException("Saglabājiet šķirkļa melnrakstu ar vienu galveno leksēmu.");
         }
 
         if (!senseService.hasApprovedDraft(review.getId())) {
