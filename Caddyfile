@@ -1,9 +1,0 @@
-{$APP_DOMAIN} {
-	encode zstd gzip
-	basic_auth {
-		{env.BASIC_AUTH_USER_1} {env.BASIC_AUTH_PASSWORD_HASH_1}
-		{env.BASIC_AUTH_USER_2} {env.BASIC_AUTH_PASSWORD_HASH_2}
-	}
-
-	reverse_proxy frontend:80
-}
