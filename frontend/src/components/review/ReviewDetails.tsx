@@ -13,7 +13,7 @@ type Props = {
 }
 
 export function ReviewDetails({ initialReview }: Props) {
-  // The loaded perēklis is kept in the cache, so a change reloads it with the rest of its data
+  // The loaded review is kept in the cache, so a change reloads it with the rest of its data
   const { data: review } = useQuery({
     ...queries.review(initialReview),
     initialData: initialReview,

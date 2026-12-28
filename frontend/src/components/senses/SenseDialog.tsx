@@ -45,23 +45,28 @@ export function SenseDialog({ reviewId, sense, busy: listBusy,
   const generateDefinition = useReviewMutation(reviewId, (modelId: string) =>
     senseModelsApi.generateSenseDefinition(reviewId, sense.id, modelId))
 
-  const generatedDefinition = sense.generatedDefinition
-  const saveError = inputError || errorMessage(save.error)
+  // The sense; a sense from the dictionary has no editable fields, so its first tab may be hidden
   const existing = sense.existingSenseId !== null
+  const title = existing ? <TezaursGloss gloss={sense.gloss} /> : sense.gloss
+  const generatedDefinition = sense.generatedDefinition
   const hasClusteringResult = Boolean(sense.modelReason || sense.modelSenseType || sense.modelConfidence !== null)
   const showSenseTab = !existing || reviewEditable || Boolean(generatedDefinition) || hasClusteringResult
   const tab = showSenseTab ? selectedTab : 'examples'
+  const exampleCount = exampleCounts ? exampleCounts.bySense[sense.id] ?? 0 : null
+
+  // Saving; only one change runs at a time
+  const busy = save.isPending || remove.isPending || merge.isPending || generateDefinition.isPending || listBusy
+  const saveError = inputError || errorMessage(save.error)
+
+  // Choices in the form; a sense with subsenses cannot be merged
   const definitionModels = modelsQuery.data
   const selectedModel = definitionModels?.find((model) => model.id === definitionModelId) ?? definitionModels?.[0]
-  // Only one change runs at a time
-  const busy = save.isPending || remove.isPending || merge.isPending || generateDefinition.isPending || listBusy
-  const exampleCount = exampleCounts ? exampleCounts.bySense[sense.id] ?? 0 : null
+  const parentOptions = senses.filter((item) => item.id !== sense.id && item.parentSenseId === null)
   const mergeTargets = senses.filter((item) => item.id !== sense.id)
   const hasSubsenses = senses.some((item) => item.parentSenseId === sense.id)
   const mergeTarget = hasSubsenses ? undefined : mergeTargets.find((item) => item.id === mergeTargetId)
-  const parentOptions = senses.filter((item) => item.id !== sense.id && item.parentSenseId === null)
-  const title = existing ? <TezaursGloss gloss={sense.gloss} /> : sense.gloss
 
+  // Arrow, Home and End keys move between the tabs, as in other tab lists
   function handleTabKeyDown(event: KeyboardEvent<HTMLButtonElement>) {
     if (!showSenseTab) return
     let nextTab: 'sense' | 'examples'
@@ -221,6 +226,7 @@ export function SenseDialog({ reviewId, sense, busy: listBusy,
         )}
       </section>}
     </div>
+
     <div
       className="sense-dialog-example-panel"
       id={`${tabsId}-examples-panel`}
@@ -236,6 +242,7 @@ export function SenseDialog({ reviewId, sense, busy: listBusy,
         editable={reviewEditable}
       />
     </div>
+
     {saveError && <p className="error" role="alert">{saveError}</p>}
     {tab === 'sense' && !existing && <div className="modal-footer">
       <button
@@ -251,6 +258,7 @@ export function SenseDialog({ reviewId, sense, busy: listBusy,
         onClick={handleSave}
       >Saglabāt</button>
     </div>}
+
     {confirmingDeletion && <ConfirmationDialog
       message="Nozīme tiks dzēsta. Tās piemēri saglabāsies kā nepiesaistīti, un to apstiprinājumi tiks atcelti."
       error={errorMessage(remove.error)}

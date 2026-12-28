@@ -26,7 +26,7 @@ export function CorpusSearch({ reviewId, initialQuery, editable }: Props) {
   const [showSavedExamples, setShowSavedExamples] = useState(false)
   const [openedCorpus, setOpenedCorpus] = useState<ExampleSourceCount | null>(null)
 
-  // Saved examples belong to the perēklis and reload after example edits; corpus counts only depend on the search.
+  // Saved examples belong to the review and reload after example edits; corpus counts only depend on the search.
   // Only the query for the submitted kind of search loads.
   const savedCounts = useQuery(queries.exampleCountsBySource(reviewId,
     submittedSearch?.savedOnly ? submittedSearch.query : null))
@@ -44,7 +44,7 @@ export function CorpusSearch({ reviewId, initialQuery, editable }: Props) {
     const next = nextSearch.query || nextSearch.savedOnly ? nextSearch : null
     // Submitting the same search again loads it again (for example, after an error)
     if (next && JSON.stringify(next) === JSON.stringify(submittedSearch)) {
-      void search.refetch()
+      search.refetch()
     }
     setSubmittedSearch(next)
   }

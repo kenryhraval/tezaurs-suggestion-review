@@ -38,20 +38,24 @@ export function SenseList({ review, editable }: Props) {
 
   const senses = sensesQuery.data ?? []
   const sensesLoading = sensesQuery.isLoading
-  const showUnapproved = unapprovedExpanded ?? editable
+  const exampleCounts = countsQuery.data ?? null
   const listError = errorMessage(move.error ?? toggleApproval.error)
+  const canInteract = !sensesLoading && !move.isPending && !toggleApproval.isPending && !detach.isPending
+  // The unapproved list is open by default only for those who can edit
+  const showUnapproved = unapprovedExpanded ?? editable
   const selectedSense = dialog?.kind === 'sense'
     ? senses.find((sense) => sense.id === dialog.senseId) ?? null
     : null
+
+  // The three groups shown: dictionary senses, approved new senses (the draft) and unapproved candidates
   const existingSenses = senses.filter((sense) => sense.existingSenseId !== null)
   const newSenses = senses.filter((sense) => sense.existingSenseId === null)
   const approvedSenses = newSenses.filter((sense) => sense.approved)
   const unapprovedSenses = newSenses.filter((sense) => !sense.approved)
   const existingRoots = existingSenses.filter((sense) => sense.parentSenseId === null)
   const approvedRoots = approvedSenses.filter((sense) => sense.parentSenseId === null)
+  // Unapproved candidates are grouped under their parent sense (or themselves, when they have none)
   const candidateParentIds = [...new Set(unapprovedSenses.map((sense) => sense.parentSenseId ?? sense.id))]
-  const exampleCounts = countsQuery.data ?? null
-  const canInteract = !sensesLoading && !move.isPending && !toggleApproval.isPending && !detach.isPending
 
   function countSenseExamples(sense: Sense) {
     return exampleCounts ? exampleCounts.bySense[sense.id] ?? 0 : null

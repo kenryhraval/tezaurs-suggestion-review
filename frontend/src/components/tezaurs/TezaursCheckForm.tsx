@@ -44,12 +44,16 @@ export function TezaursCheckForm({ review }: Props) {
   const searching = search.isLoading
   // Only one decision is saved at a time
   const saving = saveType.isPending || saveMeaningCheck.isPending
+
+  // Two entries can be in play: the saved one (matchedEntryId) and one clicked in the results but not yet
+  // confirmed with "Ir vārdnīcā" (pending). The radio button shows the pending one; the meaning check waits for it.
   const pending = editable ? pendingEntry : null
   const selectedEntryId = pending?.id ?? matchedEntryId
   const candidateInResults = candidates.find((candidate) => candidate.id === selectedEntryId)
   const selectedCandidate = candidateInResults ?? pending ?? matchedEntry
   const entryConfirmed = !pending && matchedEntryId !== null
 
+  // The selected entry stays listed even when it is not among the current search results
   const displayedCandidates = selectedCandidate && !candidateInResults
     ? [selectedCandidate, ...candidates] : candidates
 
@@ -59,7 +63,7 @@ export function TezaursCheckForm({ review }: Props) {
     if (!term) return
 
     // Searching the same word again loads it again (for example, after an error)
-    if (term === submittedTerm) void search.refetch()
+    if (term === submittedTerm) search.refetch()
     setSubmittedTerm(term)
   }
 
@@ -92,6 +96,8 @@ export function TezaursCheckForm({ review }: Props) {
     requestSelection({ type: 'ENTRY', matchedEntryId: null })
   }
 
+  // Only for a confirmed entry; choosing "Vēl nav" again changes nothing.
+  // "Jau ir" moves the perēklis to the status "Jau ir", so it is confirmed first.
   function selectMeaningMatch(meaningExists: boolean) {
     if (!entryConfirmed || matchedEntryId === null || (!meaningExists && savedMeaningExists === false)) return
     const decision = { meaningAlreadyExists: meaningExists }
@@ -103,6 +109,7 @@ export function TezaursCheckForm({ review }: Props) {
     }
   }
 
+  // Changing an earlier decision (type or entry) deletes the drafted work, so it is confirmed first
   function requestSelection(selection: SaveReviewType) {
     const resetWork = reviewType !== 'UNKNOWN'
       && (reviewType !== selection.type || matchedEntryId !== selection.matchedEntryId)
@@ -156,7 +163,6 @@ export function TezaursCheckForm({ review }: Props) {
 
   return (
     <ReviewSection className="tezaurs-check" title="2. Pārbaude vārdnīcā" dialogs={dialogs}>
-
       {saveType.error && !confirmingSelection && <p className="error" role="alert">{errorMessage(saveType.error)}</p>}
       {saveMeaningCheck.error && !confirmingMeaning && (
         <p className="error" role="alert">{errorMessage(saveMeaningCheck.error)}</p>
@@ -251,7 +257,6 @@ export function TezaursCheckForm({ review }: Props) {
           </div>
         )}
       </fieldset>
-
     </ReviewSection>
   )
 }

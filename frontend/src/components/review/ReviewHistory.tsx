@@ -111,7 +111,7 @@ export function ReviewHistory({ review }: { review: Review }) {
   const hasMore = visibleCount < loadedItems.length || history.hasNextPage
 
   function showMore() {
-    if (visibleCount + PAGE_SIZE > loadedItems.length && history.hasNextPage) void history.fetchNextPage()
+    if (visibleCount + PAGE_SIZE > loadedItems.length && history.hasNextPage) history.fetchNextPage()
     setVisibleCount((count) => count + PAGE_SIZE)
   }
 

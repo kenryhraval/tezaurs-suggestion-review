@@ -77,33 +77,38 @@ export function ExampleSourceDialog({ reviewId, source,
     examplesApi.selectCorpusExamples(reviewId, { corpus, query, includeWordForms, count }))
   const removeAll = useReviewMutation(reviewId, () => examplesApi.deleteExamplesBySource(reviewId, corpusId))
 
+  // The tab shown; each tab remembers its own page
   const showingSavedExamples = view === 'saved'
-  // Each tab remembers its own page
   const currentQuery = showingSavedExamples ? savedQuery : corpusQuery
   const currentPageNumber = showingSavedExamples ? savedPageNumber : corpusPageNumber
-  const loading = currentQuery.isFetching
-  const pageError = loading ? '' : errorMessage(currentQuery.error)
-  const refreshing = loading && currentQuery.data != null
   const corpusPage = showingSavedExamples ? null : corpusQuery.data
   const savedPage = showingSavedExamples ? savedQuery.data : null
-  // The source button supplies the count for the starting view until its first page loads.
+
+  // Loading and saving; only one change runs at a time
+  const loading = currentQuery.isFetching
+  const refreshing = loading && currentQuery.data != null
+  const pageError = loading ? '' : errorMessage(currentQuery.error)
+  const saving = saveExample.isPending || removeExample.isPending || addExamples.isPending || removeAll.isPending
+  const busy = saving || loading
+  const statusMessage = saving ? 'Saglabā piemērus…' : refreshing ? 'Atjaunina piemērus…' : ''
+
+  // Counts and paging; the source button supplies the count for the starting tab until its first page loads
   const savedCount = savedQuery.data?.total ?? (startingView === 'saved' ? initialTotal : null)
   const corpusMatchCount = corpusQuery.data?.total ?? (startingView === 'corpus' ? initialTotal : null)
   const randomSelectionCount = corpusMatchCount === null ? requestedSampleSize : Math.min(requestedSampleSize, corpusMatchCount)
   const totalPages = showingSavedExamples ? savedPage?.totalPages ?? 0
     : Math.ceil((corpusMatchCount ?? 0) / (corpusPage?.pageSize ?? PAGE_SIZE))
   const displayedPage = savedPage?.page ?? corpusPage?.page ?? currentPageNumber
-  // Only one change runs at a time
-  const saving = saveExample.isPending || removeExample.isPending || addExamples.isPending || removeAll.isPending
-  const busy = saving || loading
+
+  // What the user may do now
   const canEditExamples = editable && !pageError
-  const selectionDisabled = busy || !canEditExamples || !corpusMatchCount
-    || corpusQuery.isError
+  const selectionDisabled = busy || !canEditExamples || !corpusMatchCount || corpusQuery.isError
   const canRemoveAll = canShowCorpusResults || !query
   const noRemovableExamples = !query && savedPage != null && savedPage.total <= savedPage.approvedTotal
+
+  // Dialog title: the source, the searched text and, without corpus results, the saved count
   const sourceTitle = query ? `${label} – “${query}”` : label
   const title = canShowCorpusResults || savedCount === null ? sourceTitle : `${sourceTitle} (${savedCount})`
-  const statusMessage = saving ? 'Saglabā piemērus…' : refreshing ? 'Atjaunina piemērus…' : ''
 
   function requestPage(page: number) {
     if (showingSavedExamples) {
@@ -127,6 +132,25 @@ export function ExampleSourceDialog({ reviewId, source,
     exampleListRef.current?.scrollTo({ top: 0 })
   }
 
+  // Changes to many examples are confirmed first
+  function requestAddAll() {
+    if (corpusId === null) return
+    addExamples.reset()
+    setConfirmingAdd({ corpus: corpusId, count: corpusMatchCount ?? 0, all: true })
+  }
+
+  function requestRandomSelection() {
+    if (corpusId === null) return
+    addExamples.reset()
+    setConfirmingAdd({ corpus: corpusId, count: randomSelectionCount, all: false })
+  }
+
+  function requestRemoveAll() {
+    removeAll.reset()
+    setConfirmingRemoveAll(true)
+  }
+
+  // A corpus example can be saved again from the results; one from another source would be lost, so it is confirmed
   function handleRemoveExample(exampleId: string) {
     if (corpusId === null) {
       removeExample.reset()
@@ -166,9 +190,10 @@ export function ExampleSourceDialog({ reviewId, source,
           className="btn btn-sm btn-outline-secondary"
           type="button"
           disabled={saving}
-          onClick={() => void currentQuery.refetch()}
+          onClick={() => currentQuery.refetch()}
         >Atkārtot</button>
       </p>}
+
       <div
         ref={exampleListRef}
         className="example-scroll"
@@ -208,6 +233,7 @@ export function ExampleSourceDialog({ reviewId, source,
           />
         })}
       </div>
+
       {(totalPages > 1 || canRemoveAll || statusMessage) && <div className="example-dialog-footer">
         <Pagination
           page={displayedPage}
@@ -225,7 +251,7 @@ export function ExampleSourceDialog({ reviewId, source,
             {canShowCorpusResults && <button
               type="button"
               disabled={selectionDisabled}
-              onClick={() => { addExamples.reset(); setConfirmingAdd({ corpus: corpusId, count: corpusMatchCount ?? 0, all: true }) }}
+              onClick={requestAddAll}
             >
               Pievienot visus
             </button>}
@@ -233,7 +259,7 @@ export function ExampleSourceDialog({ reviewId, source,
               type="button"
               disabled={busy || !canEditExamples || noRemovableExamples}
               title="Noņemt neapstiprināto piemēru atlasi"
-              onClick={() => { removeAll.reset(); setConfirmingRemoveAll(true) }}
+              onClick={requestRemoveAll}
             >
               Noņemt visus
             </button>
@@ -242,7 +268,7 @@ export function ExampleSourceDialog({ reviewId, source,
             <button
               type="button"
               disabled={selectionDisabled || !Number.isInteger(randomSelectionCount) || randomSelectionCount < 1}
-              onClick={() => { addExamples.reset(); setConfirmingAdd({ corpus: corpusId, count: randomSelectionCount, all: false }) }}
+              onClick={requestRandomSelection}
             >
               Atlasīt nejauši
             </button>

@@ -55,7 +55,7 @@ export function ReviewMergeSearch({ review }: Props) {
 
   function showMore() {
     if (!results) return
-    if (visibleCount + PAGE_SIZE > results.length && candidates.hasNextPage) void candidates.fetchNextPage()
+    if (visibleCount + PAGE_SIZE > results.length && candidates.hasNextPage) candidates.fetchNextPage()
     setVisibleCount((count) => count + PAGE_SIZE)
   }
 
@@ -71,7 +71,7 @@ export function ReviewMergeSearch({ review }: Props) {
     const term = searchTerm(query)
     if (searching || term === null) return
     // Searching the same text again loads it again (for example, after an error)
-    if (term === submittedQuery) void candidates.refetch()
+    if (term === submittedQuery) candidates.refetch()
     clearResults()
     setSubmittedQuery(term)
   }
