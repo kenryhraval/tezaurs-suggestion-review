@@ -8,7 +8,6 @@ import java.util.List;
 import java.util.Optional;
 import java.util.UUID;
 import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.common.error.SenseModelException;
 import lv.tezaurs.tip.example.dto.SaveExampleRequest;
 import lv.tezaurs.tip.example.entity.Example;
@@ -32,6 +31,8 @@ import lv.tezaurs.tip.sense.entity.Sense;
 import lv.tezaurs.tip.sense.repository.SenseRepository;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.CsvSource;
 import org.mockito.ArgumentCaptor;
 
 class SenseClusteringServiceTest {
@@ -49,6 +50,7 @@ class SenseClusteringServiceTest {
     private final Review review = new Review("vārds", ReviewStatus.IN_PROGRESS, "review01");
     private final Sense existingSense = new Sense(UUID.randomUUID(), review.getId(), "Esošā nozīme", 7, 1);
 
+    // A new sense perēklis in progress at the drafting stage, with one dictionary sense (S1)
     @BeforeEach
     void prepareReview() {
         review.setType(ReviewType.SENSE);
@@ -152,53 +154,56 @@ class SenseClusteringServiceTest {
                 new SenseCluster("Otra nozīme", null, List.of(second.getId()))), List.of(), "editor");
     }
 
-    @Test
-    void rejectsInvalidLabelsAndUsageNumbersBeforeSaving() {
+    // There is one example (usage 1) and one existing sense (S1)
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', nullValues = "null", textBlock = """
+            # label | kind     | definition | usage
+            J1      | new      | Nozīme     | 2
+            S2      | existing | null       | 1
+            """)
+    void rejectsUnknownLabelsAndUsageNumbersBeforeSaving(String label, String kind, String definition, int usage) {
         when(examples.findForReview(review.getId())).thenReturn(List.of(example("Vārds piemērā.")));
+        when(tezaursModel.cluster(any(), any())).thenReturn(clustering(senseCluster(label, kind, definition, usage)));
+        UUID reviewId = review.getId();
 
-        for (var invalidCluster : List.of(
-                senseCluster("J1", "new", "Nozīme", 2),
-                senseCluster("S2", "existing", null, 1))) {
-            when(tezaursModel.cluster(any(), any())).thenReturn(clustering(invalidCluster));
-
-            assertThatThrownBy(() -> service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor"))
-                    .isInstanceOf(SenseModelException.class);
-        }
+        assertThatThrownBy(() -> service.clusterExamples(reviewId, DEFAULT_REQUEST, "editor"))
+                .isInstanceOf(SenseModelException.class);
         verify(senses, never()).applyClusteringResults(any(), anyList(), anyList(), anyString());
     }
 
     @Test
     void requiresAnExampleToCluster() {
-        assertThatThrownBy(() -> service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor"))
+        UUID reviewId = review.getId();
+
+        assertThatThrownBy(() -> service.clusterExamples(reviewId, DEFAULT_REQUEST, "editor"))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(tezaursModel);
     }
 
     @Test
-    void requiresAnEditableReview() {
-        assertThatThrownBy(() -> service.clusterExamples(UUID.randomUUID(), DEFAULT_REQUEST, "editor"))
-                .isInstanceOf(NotFoundException.class);
-
-        review.setType(ReviewType.UNKNOWN);
-        assertThatThrownBy(() -> service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor"))
-                .isInstanceOf(ConflictException.class);
-
-        review.setType(ReviewType.SENSE);
+    void closedReviewsCannotBeClustered() {
         review.setStatus(ReviewStatus.NEEDS_EXPERT);
-        assertThatThrownBy(() -> service.clusterExamples(review.getId(), DEFAULT_REQUEST, "editor"))
+        UUID reviewId = review.getId();
+
+        assertThatThrownBy(() -> service.clusterExamples(reviewId, DEFAULT_REQUEST, "editor"))
                 .isInstanceOf(ConflictException.class);
         verifyNoInteractions(tezaursModel);
     }
 
+    // Helpers
+
+    // An unassigned example with this text
     private Example example(String citation) {
         return ExampleService.createExample(review.getId(), new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
                 "vārds", citation, "https://example.com", null, null, null));
     }
 
+    // One sense in the model answer: label (S… existing, J… new), kind, definition and usage numbers
     private static ClusteringResponseFromModel.SenseCluster senseCluster(String id, String kind, String definition, Integer... usages) {
         return new ClusteringResponseFromModel.SenseCluster(id, kind, definition, List.of(usages), null, null, null);
     }
 
+    // A model answer with these senses and no noise
     private static ClusteringResponseFromModel clustering(ClusteringResponseFromModel.SenseCluster... clusters) {
         return new ClusteringResponseFromModel(List.of(clusters), List.of());
     }

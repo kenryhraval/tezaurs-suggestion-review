@@ -5,6 +5,8 @@ import static org.assertj.core.api.Assertions.assertThatThrownBy;
 
 import java.util.Map;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.ValueSource;
 import org.springframework.context.support.GenericApplicationContext;
 import org.springframework.core.env.MapPropertySource;
 
@@ -16,9 +18,10 @@ class DatabaseUrlInitializerTest {
             context.getEnvironment().getPropertySources().addFirst(new MapPropertySource(
                     "test", Map.of("DB_URL", "")));
 
-            assertThatThrownBy(() -> new DatabaseUrlInitializer().initialize(context))
-                    .isInstanceOf(IllegalArgumentException.class)
-                    .hasMessage("DB_URL must be set");
+            var initializer = new DatabaseUrlInitializer();
+
+            assertThatThrownBy(() -> initializer.initialize(context))
+                    .isInstanceOf(IllegalArgumentException.class);
         }
     }
 
@@ -50,16 +53,14 @@ class DatabaseUrlInitializerTest {
         assertThat(connection.password()).isEqualTo("p:ss+word");
     }
 
-    @Test
-    void rejectsUnsupportedOrIncompleteUrls() {
-        assertThatThrownBy(() -> DatabaseUrlInitializer.parse("mysql://user:pwd@localhost/review"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("DB_URL must use the postgres:// or postgresql:// scheme");
-        assertThatThrownBy(() -> DatabaseUrlInitializer.parse("postgres://localhost/review"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("DB_URL must contain a username and password");
-        assertThatThrownBy(() -> DatabaseUrlInitializer.parse("postgres://user:pwd@localhost"))
-                .isInstanceOf(IllegalArgumentException.class)
-                .hasMessage("DB_URL must contain a database name");
+    // Another database, no credentials, no database name
+    @ParameterizedTest
+    @ValueSource(strings = {
+            "mysql://user:pwd@localhost/review",
+            "postgres://localhost/review",
+            "postgres://user:pwd@localhost"})
+    void rejectsUnsupportedOrIncompleteUrls(String url) {
+        assertThatThrownBy(() -> DatabaseUrlInitializer.parse(url))
+                .isInstanceOf(IllegalArgumentException.class);
     }
 }

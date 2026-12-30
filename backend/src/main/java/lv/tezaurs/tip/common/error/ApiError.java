@@ -1,16 +1,5 @@
 package lv.tezaurs.tip.common.error;
 
-import java.time.Instant;
-import java.util.List;
-
-public record ApiError(
-        Instant timestamp,
-        int status,
-        String code,
-        String message,
-        String path,
-        List<FieldViolation> fieldErrors) {
-
-    public record FieldViolation(String field, String message) {
-    }
+/** The error body: the message the frontend shows. The kind of error is the HTTP status. */
+public record ApiError(String message) {
 }

@@ -28,6 +28,7 @@ public class DataSteps {
     @Autowired
     private SuggestionService suggestionService;
 
+    // Every scenario starts with empty tables and the one entry type Tēzaurs requires
     @Before
     public void resetScenarioData() {
         jdbc.execute("""
@@ -56,6 +57,9 @@ public class DataSteps {
         suggestionService.importSuggestions();
     }
 
+    // Helpers
+
+    // The row with created_at and updated_at added where the table has them
     private static Map<String, String> withTimestamps(String table, Map<String, String> row) {
         Map<String, String> values = new LinkedHashMap<>(row);
         if (TABLES_WITH_CREATED_AT.contains(table)) {

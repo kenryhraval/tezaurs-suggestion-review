@@ -11,11 +11,6 @@ import lv.tezaurs.tip.sense.entity.Sense;
 import org.junit.jupiter.api.Test;
 
 class ExampleTest {
-    private Example createExternalExample(UUID reviewId, String citation) {
-        return ExampleService.createExample(reviewId, new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
-                "vārds", citation, "https://example.com", null, null, null));
-    }
-
     @Test
     void assigningAnExampleTwiceDoesNotDuplicateIt() {
         UUID reviewId = UUID.randomUUID();
@@ -71,9 +66,17 @@ class ExampleTest {
         Sense sense = new Sense(UUID.randomUUID());
         Example example = createExternalExample(UUID.randomUUID(), "Piemērs");
 
-        assertThatThrownBy(() -> ExampleService.assignToSense(example, sense)).isInstanceOf(ConflictException.class);
+        assertThatThrownBy(() -> ExampleService.assignToSense(example, sense))
+                .isInstanceOf(ConflictException.class);
         assertThat(example.getSense()).isNull();
         assertThat(sense.getExamples()).isEmpty();
     }
 
+    // Helpers
+
+    // An example from another source in this perēklis
+    private Example createExternalExample(UUID reviewId, String citation) {
+        return ExampleService.createExample(reviewId, new SaveExampleRequest(ExampleSource.EXTERNAL, null, null,
+                "vārds", citation, "https://example.com", null, null, null));
+    }
 }

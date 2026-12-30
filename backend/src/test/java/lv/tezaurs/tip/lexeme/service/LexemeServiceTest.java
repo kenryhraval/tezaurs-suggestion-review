@@ -36,6 +36,7 @@ class LexemeServiceTest {
     private ReviewRepository reviewRepository;
     private LexemeService service;
 
+    // The real service with mocked repositories; lexeme role 1 and paradigm 10 exist in Tēzaurs
     @BeforeEach
     void setUp() {
         entryRepository = mock(EntryRepository.class, withSettings().mockMaker(MockMakers.PROXY));
@@ -88,17 +89,11 @@ class LexemeServiceTest {
         stubEntryAndLexemes(review, entry, List.of(primary));
         when(lexemeRepository.findByIdAndEntryId(primary.getId(), entry.getId()))
                 .thenReturn(Optional.of(primary));
+        UUID reviewId = review.getId();
+        UUID lexemeId = primary.getId();
 
-        assertThatThrownBy(() -> service.delete(review.getId(), primary.getId(), EDITOR_USERNAME))
+        assertThatThrownBy(() -> service.delete(reviewId, lexemeId, EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
-    }
-
-    private void stubEntryAndLexemes(
-            Review review, Entry entry, List<Lexeme> lexemes) {
-        when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
-        when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
-        when(lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId()))
-                .thenReturn(lexemes);
     }
 
     @Test
@@ -106,31 +101,44 @@ class LexemeServiceTest {
         Review review = createEditableEntryReview();
         review.setStatus(ReviewStatus.COMPLETED);
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
-        assertThatThrownBy(() -> service.create(review.getId(), createLexemeRequest("vārds", false), EDITOR_USERNAME))
+        UUID reviewId = review.getId();
+        var request = createLexemeRequest("vārds", false);
+
+        assertThatThrownBy(() -> service.create(reviewId, request, EDITOR_USERNAME))
                 .isInstanceOf(ConflictException.class);
     }
 
+    // Helpers
+
+    // The mocked repositories return this perēklis, its entry and the entry's lexemes
+    private void stubEntryAndLexemes(Review review, Entry entry, List<Lexeme> lexemes) {
+        when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
+        when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
+        when(lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId())).thenReturn(lexemes);
+    }
+
+    // A new entry perēklis in progress at the drafting stage
     private static Review createEditableEntryReview() {
-        Review review = new Review("jauns vārds", ReviewStatus.READY_FOR_REVIEW, "review01");
-        review.setStatus(ReviewStatus.IN_PROGRESS);
+        Review review = new Review("jauns vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setType(ReviewType.ENTRY);
-        review.setMatchedEntryId(null);
         review.setStage(ReviewStage.DRAFTING);
         return review;
     }
 
+    // The entry draft of the perēklis
     private static Entry createEntry(UUID reviewId) {
         return new Entry(reviewId, "jauns vārds", 1);
     }
 
+    // A saved lexeme of the entry
     private static Lexeme createLexeme(UUID entryId, String lemma, boolean primary, int orderNo) {
         Lexeme lexeme = new Lexeme(entryId, orderNo);
         lexeme.update(lemma, primary, 1, 10, null, null, null, orderNo);
         return lexeme;
     }
 
+    // The data of the lexeme form
     private static SaveLexemeRequest createLexemeRequest(String lemma, boolean primary) {
-        return new SaveLexemeRequest(lemma, primary, 1, 10,
-                null, null, null);
+        return new SaveLexemeRequest(lemma, primary, 1, 10, null, null, null);
     }
 }

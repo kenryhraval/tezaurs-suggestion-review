@@ -19,6 +19,7 @@ class TezaursEntrySearchServiceTest {
     private TezaursEntryRepository entryRepository;
     private TezaursEntrySearchService service;
 
+    // The search service with a mocked Tēzaurs entry repository
     @BeforeEach
     void setUp() {
         entryRepository = mock(TezaursEntryRepository.class);
@@ -60,23 +61,6 @@ class TezaursEntrySearchServiceTest {
                 .containsExactly(3);
     }
 
-    private static TezaursSense createTezaursSense(int id, int entryId, Integer parentId, String gloss) {
-        TezaursSense sense = mock(TezaursSense.class);
-        when(sense.getId()).thenReturn(id);
-        when(sense.getEntryId()).thenReturn(entryId);
-        when(sense.getParentSenseId()).thenReturn(parentId);
-        when(sense.getGloss()).thenReturn(gloss);
-        return sense;
-    }
-
-    private static TezaursEntry createTezaursEntry(Integer id, String heading, String humanKey) {
-        TezaursEntry entry = mock(TezaursEntry.class);
-        when(entry.getId()).thenReturn(id);
-        when(entry.getHeading()).thenReturn(heading);
-        when(entry.getHumanKey()).thenReturn(humanKey);
-        return entry;
-    }
-
     @Test
     void skipsDatabaseQueriesForBlankSearch() {
         assertThat(service.findMatches("  ")).isEmpty();
@@ -106,5 +90,26 @@ class TezaursEntrySearchServiceTest {
         assertThat(results).extracting(TezaursEntryCandidateResponse::id)
                 .containsExactly(1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11);
 
+    }
+
+    // Helpers
+
+    // A dictionary sense: a mock with only the fields the search reads
+    private static TezaursSense createTezaursSense(int id, int entryId, Integer parentId, String gloss) {
+        TezaursSense sense = mock(TezaursSense.class);
+        when(sense.getId()).thenReturn(id);
+        when(sense.getEntryId()).thenReturn(entryId);
+        when(sense.getParentSenseId()).thenReturn(parentId);
+        when(sense.getGloss()).thenReturn(gloss);
+        return sense;
+    }
+
+    // A dictionary entry: a mock with only the fields the search reads
+    private static TezaursEntry createTezaursEntry(Integer id, String heading, String humanKey) {
+        TezaursEntry entry = mock(TezaursEntry.class);
+        when(entry.getId()).thenReturn(id);
+        when(entry.getHeading()).thenReturn(heading);
+        when(entry.getHumanKey()).thenReturn(humanKey);
+        return entry;
     }
 }

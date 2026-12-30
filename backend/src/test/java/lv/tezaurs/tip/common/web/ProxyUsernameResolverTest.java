@@ -7,6 +7,9 @@ import java.nio.charset.StandardCharsets;
 import java.util.Base64;
 import lv.tezaurs.tip.common.error.ConflictException;
 import org.junit.jupiter.api.Test;
+import org.junit.jupiter.params.ParameterizedTest;
+import org.junit.jupiter.params.provider.NullSource;
+import org.junit.jupiter.params.provider.ValueSource;
 
 class ProxyUsernameResolverTest {
     private final ProxyUsernameResolver service = new ProxyUsernameResolver();
@@ -25,19 +28,22 @@ class ProxyUsernameResolverTest {
                 .contains("henrijs");
     }
 
-    @Test
-    void rejectsMissingOrMalformedCredentials() {
-        assertThat(service.usernameFrom(null)).isEmpty();
-        assertThat(service.usernameFrom("Bearer token")).isEmpty();
-        assertThat(service.usernameFrom("Basic not-base64")).isEmpty();
-        assertThat(service.usernameFrom(createBasicAuthorizationHeader("   ", "secret"))).isEmpty();
-        assertThat(service.usernameFrom("Basic " + Base64.getEncoder().encodeToString(
-                "missing-separator".getBytes(StandardCharsets.ISO_8859_1)))).isEmpty();
-        assertThatThrownBy(() -> service.requireUsername(null)).isInstanceOf(ConflictException.class);
-        assertThatThrownBy(() -> service.requireUsername("Basic not-base64"))
+    @ParameterizedTest
+    @NullSource
+    @ValueSource(strings = {
+            "Bearer token",
+            "Basic not-base64",
+            "Basic ICAgOnNlY3JldA==",           // "   :secret", a blank username
+            "Basic bWlzc2luZy1zZXBhcmF0b3I="})  // "missing-separator", no colon
+    void rejectsMissingOrMalformedCredentials(String header) {
+        assertThat(service.usernameFrom(header)).isEmpty();
+        assertThatThrownBy(() -> service.requireUsername(header))
                 .isInstanceOf(ConflictException.class);
     }
 
+    // Helpers
+
+    // An HTTP Basic Authorization header, as the proxy sends it
     private static String createBasicAuthorizationHeader(String username, String password) {
         String credentials = username + ":" + password;
         return "Basic " + Base64.getEncoder().encodeToString(

@@ -29,6 +29,7 @@ public class ApiSteps {
     private String body;
     private List<String> tezaursSnapshot;
 
+    // After each scenario: the API must not have changed the read-only Tēzaurs tables
     @After
     public void assertTezaursDataUnchanged() {
         if (tezaursSnapshot != null) {
@@ -73,7 +74,9 @@ public class ApiSteps {
         JSONAssert.assertEquals(expected, body, JSONCompareMode.STRICT_ORDER);
     }
 
-    // Every table row as JSON, so any change made by the API is visible in the comparison.
+    // Helpers
+
+    // Every table row as JSON, so any change made by the API is visible in the comparison
     private List<String> snapshotTezaursData() {
         return TEZAURS_TABLES.stream()
                 .flatMap(table -> jdbc.queryForList(
@@ -82,6 +85,8 @@ public class ApiSteps {
                 .toList();
     }
 
+    // Sends the request as the test user and keeps its status and body for the Then steps; the first request also
+    // takes the Tēzaurs snapshot
     private void sendRequest(HttpMethod method, String path, String requestBody) {
         if (tezaursSnapshot == null) {
             tezaursSnapshot = snapshotTezaursData();

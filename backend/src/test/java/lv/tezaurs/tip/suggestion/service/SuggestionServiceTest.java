@@ -2,6 +2,7 @@ package lv.tezaurs.tip.suggestion.service;
 
 import static org.assertj.core.api.Assertions.assertThat;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
@@ -77,6 +78,6 @@ class SuggestionServiceTest {
         job.importSuggestions();
         job.importSuggestions();
 
-        verify(importer, org.mockito.Mockito.times(2)).importSuggestions();
+        verify(importer, times(2)).importSuggestions();
     }
 }

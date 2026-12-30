@@ -26,6 +26,8 @@ class CorpusHttpTest {
     private volatile int responseStatus = 200;
     private volatile String responseBody = "{\"concsize\":0,\"Lines\":[]}";
 
+    // A local HTTP server stands in for the corpus API: it records the request and answers with responseStatus and
+    // responseBody
     @BeforeEach
     void startCorpusServer() throws Exception {
         server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -121,6 +123,9 @@ class CorpusHttpTest {
                 .isInstanceOf(CorpusUnavailableException.class);
     }
 
+    // Helpers
+
+    // The values of one query parameter in the last request the corpus server received
     private List<String> getRequestedQueryValues(String name) {
         return Arrays.stream(requestedUri.getRawQuery().split("&"))
                 .filter(parameter -> parameter.startsWith(name + "="))

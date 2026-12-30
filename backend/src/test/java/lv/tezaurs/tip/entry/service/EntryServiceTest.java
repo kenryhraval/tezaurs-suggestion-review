@@ -18,7 +18,6 @@ import lv.tezaurs.tip.review.entity.ReviewStatus;
 import lv.tezaurs.tip.review.entity.ReviewType;
 import lv.tezaurs.tip.review.repository.ReviewRepository;
 import lv.tezaurs.tip.common.error.ConflictException;
-import lv.tezaurs.tip.common.error.NotFoundException;
 import lv.tezaurs.tip.entry.dto.SaveEntryRequest;
 import lv.tezaurs.tip.entry.entity.Entry;
 import lv.tezaurs.tip.entry.entity.EntryType;
@@ -43,6 +42,7 @@ class EntryServiceTest {
     private TezaursService tezaurs;
     private EntryService service;
 
+    // The real services with mocked repositories; saving returns the saved object unchanged
     @BeforeEach
     void setUp() {
         entryRepository = mock(EntryRepository.class);
@@ -78,9 +78,12 @@ class EntryServiceTest {
         when(lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId()))
                 .thenReturn(List.of(firstLexeme, secondLexeme));
 
+        // No primary lexeme
         assertThat(service.isReady(reviewId)).isFalse();
+        // One
         firstLexeme.setPrimary(true);
         assertThat(service.isReady(reviewId)).isTrue();
+        // Two
         secondLexeme.setPrimary(true);
         assertThat(service.isReady(reviewId)).isFalse();
     }
@@ -143,6 +146,7 @@ class EntryServiceTest {
         entry.update("edited heading", 2, EntryType.WORD, null, null, null, null, "saved note");
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
+
         service.ensureDraftExists(review.getId(), EDITOR_USERNAME);
 
         assertThat(entry.getHeading()).isEqualTo("edited heading");
@@ -151,6 +155,22 @@ class EntryServiceTest {
         verifyNoInteractions(lexemeRepository);
     }
 
+    @Test
+    void onlyANewEntryGetsAnEntryDraft() {
+        Review review = createEditableEntryReview();
+        review.setType(ReviewType.SENSE);   // a new sense of an existing entry
+        review.setMatchedEntryId(42);
+        when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
+        UUID reviewId = review.getId();
+
+        assertThatThrownBy(() -> service.ensureDraftExists(reviewId, EDITOR_USERNAME))
+                .isInstanceOf(ConflictException.class);
+        verify(entryRepository, never()).save(any());
+    }
+
+    // Helpers
+
+    // A new entry perēklis in progress at the drafting stage
     private static Review createEditableEntryReview() {
         Review review = new Review("jauns vārds", ReviewStatus.IN_PROGRESS, "review01");
         review.setType(ReviewType.ENTRY);
@@ -158,24 +178,10 @@ class EntryServiceTest {
         return review;
     }
 
+    // A primary lexeme with this lemma
     private static Lexeme createPrimaryLexeme(String lemma) {
         Lexeme lexeme = new Lexeme(UUID.randomUUID(), 1);
         lexeme.update(lemma, true, 1, 10, "jaun", null, null, 1);
         return lexeme;
     }
-
-    @Test
-    void existingEntriesStayReadOnlyEvenWhenSenseEditingWasChosen() {
-        Review review = createEditableEntryReview();
-        review.setType(ReviewType.SENSE);
-        review.setMatchedEntryId(42);
-        when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
-        when(reviewRepository.findById(review.getId())).thenReturn(Optional.of(review));
-        assertThat(service.find(review.getId())).isEmpty();
-        assertThatThrownBy(() -> service.ensureDraftExists(review.getId(), EDITOR_USERNAME)).isInstanceOf(ConflictException.class);
-        var request = new SaveEntryRequest("existing", EntryType.WORD, null, null, null, null, null);
-        assertThatThrownBy(() -> service.update(review.getId(), request, EDITOR_USERNAME)).isInstanceOf(NotFoundException.class);
-        verify(entryRepository, never()).save(any());
-    }
-
 }

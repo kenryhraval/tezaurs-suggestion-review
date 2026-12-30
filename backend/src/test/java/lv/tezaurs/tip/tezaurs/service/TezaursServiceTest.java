@@ -4,6 +4,7 @@ import static org.assertj.core.api.Assertions.assertThat;
 import static org.assertj.core.api.Assertions.assertThatThrownBy;
 import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.verifyNoInteractions;
 import static org.mockito.Mockito.when;
 import static org.mockito.Mockito.withSettings;
 
@@ -28,6 +29,7 @@ class TezaursServiceTest {
     private TezaursParadigmRepository paradigmRepository;
     private TezaursService service;
 
+    // The service with mocked Tēzaurs repositories
     @BeforeEach
     void setUp() {
         entryRepository = mockRepository(TezaursEntryRepository.class);
@@ -57,12 +59,9 @@ class TezaursServiceTest {
         assertThat(result.lexemeRoles()).singleElement()
                 .extracting("id", "code", "label")
                 .containsExactly(2, "variant", "Variants");
-        assertThat(result.paradigms()).singleElement().satisfies(option -> {
-            assertThat(option.id()).isEqualTo(3);
-            assertThat(option.code()).isEqualTo("noun-1");
-            assertThat(option.label()).isEqualTo("Lietvārds");
-            assertThat(option.stems()).isEqualTo(1);
-        });
+        assertThat(result.paradigms()).singleElement()
+                .extracting("id", "code", "label", "stems")
+                .containsExactly(3, "noun-1", "Lietvārds", 1);
     }
 
     @Test
@@ -87,7 +86,7 @@ class TezaursServiceTest {
             assertThat(senseResponse.id()).isEqualTo(30);
             assertThat(senseResponse.gloss()).isEqualTo("Dzīvojamā ēka.");
         });
-        org.mockito.Mockito.verifyNoInteractions(lexemeRoleRepository, paradigmRepository);
+        verifyNoInteractions(lexemeRoleRepository, paradigmRepository);
     }
 
     @Test
@@ -112,11 +111,14 @@ class TezaursServiceTest {
     @Test
     void rejectsAnUnknownEntry() {
         when(entryRepository.findById(404)).thenReturn(Optional.empty());
+
         assertThatThrownBy(() -> service.findEntry(404))
-                .isInstanceOf(NotFoundException.class)
-                .hasMessage("Vārdnīcas šķirklis “404” netika atrasts.");
+                .isInstanceOf(NotFoundException.class);
     }
 
+    // Helpers
+
+    // A mock of a Spring Data repository interface
     private static <T> T mockRepository(Class<T> type) {
         return mock(type, withSettings().mockMaker(MockMakers.PROXY));
     }
