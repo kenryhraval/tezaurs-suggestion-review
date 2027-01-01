@@ -19,8 +19,7 @@ export function ExampleEditDialog({ example, reviewId, onClose }: Props) {
   const { data: senses = [], isLoading: sensesLoading, isError: sensesFailed } = useQuery(queries.senses(reviewId))
 
   const save = useReviewMutation(reviewId, (targetSenseId: string | null) =>
-    // Moving an example to another sense removes its approval
-    examplesApi.updateExample(reviewId, example.id, targetSenseId, targetSenseId === example.senseId && example.approved))
+    examplesApi.updateExample(reviewId, example.id, targetSenseId, example.approved))
 
   let readOnlyMessage = ''
 

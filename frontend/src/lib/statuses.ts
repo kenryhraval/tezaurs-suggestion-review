@@ -1,7 +1,7 @@
 import type { ReviewType, ReviewStatus } from '../api/types'
 
 export const reviewTypeLabels: Record<ReviewType, string> = {
-  UNKNOWN: 'Nav noteikts',
+  UNKNOWN: 'Nenoteikts',
   ENTRY: 'Šķirklis',
   SENSE: 'Nozīme',
 }

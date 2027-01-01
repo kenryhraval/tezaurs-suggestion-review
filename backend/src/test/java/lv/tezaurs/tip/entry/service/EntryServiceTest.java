@@ -29,8 +29,6 @@ import lv.tezaurs.tip.review.service.ReviewAccessService;
 import lv.tezaurs.tip.tezaurs.service.TezaursService;
 import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
-import org.junit.jupiter.params.ParameterizedTest;
-import org.junit.jupiter.params.provider.ValueSource;
 import org.mockito.ArgumentCaptor;
 
 class EntryServiceTest {
@@ -117,26 +115,42 @@ class EntryServiceTest {
         assertThat(lexeme.isPrimary()).isTrue();
     }
 
-    @ParameterizedTest
-    @ValueSource(strings = {"jauns vārds", "labots vārds"})
-    void editingPreservesTheAssignedHomonymNumber(String heading) {
+    @Test
+    void editingKeepsTheHomonymNumberOfAnUnchangedHeading() {
         Review review = createEditableEntryReview();
+        Entry entry = editableEntryWithHomonymNumber(review, 2);
+        var request = new SaveEntryRequest(
+                "jauns vārds", EntryType.WORD, null, null, null, null, "updated note");
+
+        var response = service.update(review.getId(), request, EDITOR_USERNAME);
+
+        assertThat(response.notes()).isEqualTo("updated note");
+        assertThat(response.humanKey()).isEqualTo("jauns vārds:2");
+        verifyNoInteractions(tezaurs);
+        verify(entryRepository, never()).findFirstByHeadingOrderByHomonymNoDesc(any());
+    }
+
+    @Test
+    void renamingAssignsTheNextFreeHomonymNumberOfTheNewHeading() {
+        Review review = createEditableEntryReview();
+        editableEntryWithHomonymNumber(review, 2);
+        when(tezaurs.maximumHomonymNumber("labots vārds")).thenReturn(3);
+        var request = new SaveEntryRequest(
+                "labots vārds", EntryType.WORD, null, null, null, null, null);
+
+        var response = service.update(review.getId(), request, EDITOR_USERNAME);
+
+        assertThat(response.humanKey()).isEqualTo("labots vārds:4");
+    }
+
+    private Entry editableEntryWithHomonymNumber(Review review, int homonymNo) {
         Entry entry = new Entry(review.getId(), "jauns vārds", 1);
-        entry.update("jauns vārds", 2, EntryType.WORD, null, null, null, null, null);
+        entry.update("jauns vārds", homonymNo, EntryType.WORD, null, null, null, null, null);
         when(reviewRepository.findLockedById(review.getId())).thenReturn(Optional.of(review));
         when(entryRepository.findByReviewId(review.getId())).thenReturn(Optional.of(entry));
         when(lexemeRepository.findAllByEntryIdOrderByOrderNoAscIdAsc(entry.getId()))
                 .thenReturn(List.of(createPrimaryLexeme("jauns vārds")));
-        var request = new SaveEntryRequest(
-                heading, EntryType.WORD, null, null, null, null, "updated note");
-
-        var response = service.update(review.getId(), request, EDITOR_USERNAME);
-
-        assertThat(response.heading()).isEqualTo(heading);
-        assertThat(response.notes()).isEqualTo("updated note");
-        assertThat(response.humanKey()).isEqualTo(heading + ":2");
-        verifyNoInteractions(tezaurs);
-        verify(entryRepository, never()).findFirstByHeadingOrderByHomonymNoDesc(any());
+        return entry;
     }
 
     @Test

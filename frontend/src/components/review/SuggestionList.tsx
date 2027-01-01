@@ -100,7 +100,7 @@ export function SuggestionList({
           >
             <option value="">Visi veidi</option>
             {reviewTypes.map((type) => (
-              <option key={type} value={type}>{type === 'UNKNOWN' ? 'Nezināms veids' : reviewTypeLabels[type]}</option>
+              <option key={type} value={type}>{reviewTypeLabels[type]}</option>
             ))}
           </select>
           <select

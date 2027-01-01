@@ -77,7 +77,10 @@ public class EntryService {
         Entry entry = entryRepository.findByReviewId(reviewId)
                 .orElseThrow(() -> new NotFoundException("Šķirkļa melnraksts netika atrasts."));
 
-        updateEntry(entry, request, entry.getHomonymNo());
+        // A new heading gets the next free homonym number for that heading.
+        String heading = request.heading().trim();
+        int homonymNo = heading.equals(entry.getHeading()) ? entry.getHomonymNo() : nextHomonymNumber(heading);
+        updateEntry(entry, request, homonymNo);
 
         return EntryResponse.from(entry, lexemeService.listByEntry(entry.getId()));
     }

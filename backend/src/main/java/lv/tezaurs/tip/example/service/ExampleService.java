@@ -202,12 +202,14 @@ public class ExampleService {
             target = senseLookupService.requireSenseInReview(reviewId, senseId);
         }
 
-        if (request.approved() && target == null) {
+        // Moving an example to another sense removes its approval.
+        boolean approved = request.approved() && example.getSense() == target;
+        if (approved && target == null) {
             throw new ConflictException("Pirms piemēra apstiprināšanas piesaistiet to nozīmei.");
         }
 
         assignToSense(example, target);
-        example.setApproved(request.approved());
+        example.setApproved(approved);
         return ExampleResponse.from(example);
     }
 
@@ -224,7 +226,7 @@ public class ExampleService {
                 .matchStart(request.matchStart())
                 .matchEnd(request.matchEnd())
                 .url(request.source() == ExampleSource.EXTERNAL ? request.url().trim() : null)
-                .reference(request.reference())
+                .reference(request.source() == ExampleSource.CORPUS ? request.reference() : null)
                 .createdAt(Instant.now())
                 .build();
     }
@@ -235,11 +237,12 @@ public class ExampleService {
             throw new ConflictException("Piemēram un nozīmei jāpieder vienam perēklim.");
         }
 
-        example.setModelNoise(null, null);
         Sense previous = example.getSense();
         if (previous == target) {
             return;
         }
+
+        example.setModelNoise(null, null);
 
         if (previous != null) {
             previous.getExamples().remove(example);

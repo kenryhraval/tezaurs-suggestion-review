@@ -213,6 +213,7 @@ class ExampleServiceTest {
         Sense dictionarySense = new Sense(UUID.randomUUID(), review.getId(), "Esoša nozīme", 7, 1);
         when(senseRepository.findByIdAndReviewId(dictionarySense.getId(), review.getId()))
                 .thenReturn(Optional.of(dictionarySense));
+        ExampleService.assignToSense(example, dictionarySense);
 
         service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(dictionarySense.getId(), true), "editor");
 
@@ -236,6 +237,7 @@ class ExampleServiceTest {
         Example example = savedExternalExample();
         Sense sense = new Sense(review.getId());
         when(senseRepository.findByIdAndReviewId(sense.getId(), review.getId())).thenReturn(Optional.of(sense));
+        ExampleService.assignToSense(example, sense);
 
         service.updateExample(review.getId(), example.getId(), new UpdateExampleRequest(sense.getId(), true), "editor");
 
