@@ -19,7 +19,7 @@ export function UsageCheck({ review }: Props) {
   const [pendingDecision, setPendingDecision] = useState<UsageDecision | null>(null)
 
   const saveSource = useReviewMutation(review.id, (source: { citation: string, url: string }) =>
-    examplesApi.saveExternalExample(review.id, { ...source, query: review.reviewedTerm }))
+    examplesApi.saveExternalExample(review.id, source))
   const saveDecision = useReviewMutation(review.id, (decision: UsageDecision) =>
     reviewsApi.recordUsageDecision(review.id, decision))
 

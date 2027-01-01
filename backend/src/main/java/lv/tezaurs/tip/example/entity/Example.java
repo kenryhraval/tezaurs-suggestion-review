@@ -49,7 +49,7 @@ public class Example {
     private Corpus corpus;
     @Column(name = "token_number")
     private Long tokenNumber;
-    @Column(name = "search_query", nullable = false)
+    @Column(name = "search_query")
     private String query;
     @Column(nullable = false, columnDefinition = "text")
     private String citation;

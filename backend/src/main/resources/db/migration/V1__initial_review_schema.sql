@@ -95,7 +95,7 @@ CREATE TABLE examples (
     source VARCHAR(16) NOT NULL,
     corpus VARCHAR(32),
     token_number BIGINT,
-    search_query VARCHAR(255) NOT NULL,
+    search_query VARCHAR(255),
     citation TEXT NOT NULL,
     match_start INTEGER,
     match_end INTEGER,

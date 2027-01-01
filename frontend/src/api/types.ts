@@ -232,7 +232,6 @@ export type SaveCorpusExample = {
 }
 
 export type SaveExternalExample = {
-  query: string
   citation: string
   url: string
 }
@@ -241,7 +240,7 @@ export type Example = {
   source: 'CORPUS' | 'EXTERNAL'
   corpus: string | null
   tokenNumber: number | null
-  query: string
+  query: string | null
   citation: string
   matchStart: number | null
   matchEnd: number | null

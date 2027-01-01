@@ -219,7 +219,7 @@ public class ExampleService {
                 .source(request.source())
                 .corpus(request.corpus())
                 .tokenNumber(request.tokenNumber())
-                .query(request.query().trim())
+                .query(request.source() == ExampleSource.CORPUS ? request.query().trim() : null)
                 .citation(request.citation().trim())
                 .matchStart(request.matchStart())
                 .matchEnd(request.matchEnd())
@@ -278,8 +278,9 @@ public class ExampleService {
     }
 
     private void validateExample(SaveExampleRequest request) {
-        if (request.source() == ExampleSource.CORPUS && (request.corpus() == null || request.tokenNumber() == null)) {
-            throw new ConflictException("Korpusa piemēram jānorāda korpuss un piemēra atrašanās vieta tajā.");
+        if (request.source() == ExampleSource.CORPUS && (request.corpus() == null || request.tokenNumber() == null
+                || request.query() == null || request.query().isBlank())) {
+            throw new ConflictException("Korpusa piemēram jānorāda korpuss, piemēra atrašanās vieta tajā un vaicājums.");
         }
         if (request.source() != ExampleSource.CORPUS && (request.corpus() != null || request.tokenNumber() != null)) {
             throw new ConflictException("Korpusu un piemēra atrašanās vietu tajā var norādīt tikai korpusa piemēriem.");

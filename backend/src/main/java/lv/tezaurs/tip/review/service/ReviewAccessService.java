@@ -72,7 +72,7 @@ public class ReviewAccessService {
             return "Šo darbību var veikt tikai atbildīgais valodnieks.";
         }
         if (action.getActor() == ReviewAction.Actor.EDITOR && review.isEditingLocked() && !assignee) {
-            return "Perēkli var labot tikai valodnieks, kurš to slēdzis.";
+            return "Perēkli var labot tikai valodnieks, kurš to bloķējis.";
         }
         if (!action.getStages().contains(review.getStage())) {
             return NOT_ALLOWED;

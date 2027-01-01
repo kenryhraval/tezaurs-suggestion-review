@@ -49,9 +49,9 @@ export async function saveCorpusExample(reviewId: string, example: SaveCorpusExa
 }
 
 export async function saveExternalExample(reviewId: string, example: SaveExternalExample): Promise<Example> {
-  const { query, citation, url } = example
+  const { citation, url } = example
   const response = await request(`/api/reviews/${reviewId}/examples`, {
-    method: 'POST', body: JSON.stringify({ source: 'EXTERNAL', query, citation, url }),
+    method: 'POST', body: JSON.stringify({ source: 'EXTERNAL', citation, url }),
   })
   return response.json()
 }
