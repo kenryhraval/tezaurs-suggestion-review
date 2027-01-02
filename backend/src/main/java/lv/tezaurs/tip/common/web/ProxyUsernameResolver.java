@@ -6,6 +6,9 @@ import java.util.Optional;
 import lv.tezaurs.tip.common.error.ConflictException;
 import org.springframework.stereotype.Service;
 
+// Reads the linguist's username from the Authorization header.
+// The authentication proxy has already checked the login and passes the header on,
+// so TIPS only takes the username from it and ignores the password.
 @Service
 public class ProxyUsernameResolver {
     private static final String BASIC_PREFIX = "Basic ";

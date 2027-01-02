@@ -26,12 +26,11 @@ export function AppHeader({ query, onSearch, onHome }: Props) {
   }
 
   return <header className="app-header">
-    <Link className="app-brand" to="/" onClick={handleHomeClick} aria-label="TIP sākumlapa">
-      <img src={headerImage} width="290" height="55" alt="TIP" />
+    <Link className="app-brand" to="/" onClick={handleHomeClick} aria-label="TIPS sākumlapa">
+      <img src={headerImage} width="309" height="55" alt="TIPS" />
     </Link>
     <HeaderSearch key={searchVersion} query={query} onSearch={onSearch} />
     <div className="app-header-info">
-      <h1>Tēzaura ieteikumu perēklis</h1>
       {counts && <>
         <p>{counts.suggestions.toLocaleString('lv-LV')} ieteikumi</p>
         <p>{counts.reviews.toLocaleString('lv-LV')} perēkļi</p>

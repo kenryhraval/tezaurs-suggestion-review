@@ -1,7 +1,6 @@
 package lv.tezaurs.tip.common.error;
 
 import jakarta.validation.ConstraintViolationException;
-import org.springframework.dao.OptimisticLockingFailureException;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.ResponseEntity;
 import org.springframework.http.converter.HttpMessageNotReadableException;
@@ -27,11 +26,6 @@ public class ApiExceptionHandler {
     @ExceptionHandler(ConflictException.class)
     ResponseEntity<ApiError> conflict(ConflictException exception) {
         return error(HttpStatus.CONFLICT, exception.getMessage());
-    }
-
-    @ExceptionHandler(OptimisticLockingFailureException.class)
-    ResponseEntity<ApiError> concurrentUpdate() {
-        return error(HttpStatus.CONFLICT, "Dati pa šo laiku ir mainījušies. Pārlādējiet lapu un mēģiniet vēlreiz.");
     }
 
     @ExceptionHandler(CorpusUnavailableException.class)

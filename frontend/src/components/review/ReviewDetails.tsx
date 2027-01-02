@@ -23,7 +23,7 @@ export function ReviewDetails({ initialReview }: Props) {
 
   useEffect(() => {
     const previousTitle = document.title
-    document.title = `${review.reviewedTerm} | Perēklis`
+    document.title = `${review.reviewedTerm} | TIPS`
     return () => { document.title = previousTitle }
   }, [review.reviewedTerm])
 

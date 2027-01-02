@@ -15,13 +15,4 @@ class ApiExceptionHandlerTest {
         assertThat(response.getStatusCode()).isEqualTo(HttpStatus.NOT_FOUND);
         assertThat(response.getBody()).isEqualTo(new ApiError("missing"));
     }
-
-    @Test
-    void concurrentUpdatesExplainHowToRecover() {
-        var response = handler.concurrentUpdate();
-
-        assertThat(response.getStatusCode()).isEqualTo(HttpStatus.CONFLICT);
-        assertThat(response.getBody()).isEqualTo(
-                new ApiError("Dati pa šo laiku ir mainījušies. Pārlādējiet lapu un mēģiniet vēlreiz."));
-    }
 }

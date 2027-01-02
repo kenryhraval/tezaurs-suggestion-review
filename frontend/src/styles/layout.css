@@ -11,7 +11,7 @@
 
 .app-header {
   display: grid;
-  grid-template-columns: 290px minmax(0, 1fr) 260px;
+  grid-template-columns: 309px minmax(0, 1fr) 260px;
   align-items: center;
   gap: 10px;
   min-height: 85px;
@@ -27,7 +27,7 @@
 
 .app-brand img {
   display: block;
-  width: 290px;
+  width: 309px;
   max-width: 100%;
   height: auto;
 }
@@ -68,15 +68,6 @@
 
 .header-search button:hover, .header-search button:focus-visible { opacity: 0.85; }
 .app-header-info { text-align: right; }
-.app-header-info h1 {
-  margin: 0 0 0.5em;
-  font-size: 0.9em;
-  font-weight: 600;
-  line-height: 1.25;
-  white-space: nowrap;
-  color: var(--theme-color-dark);
-}
-
 .app-header-info p {
   margin: 0;
   font-size: 0.8em;
