@@ -129,6 +129,9 @@ Feature: Drafting senses
       | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000301 | Cits skaidrojums. |
 
   Scenario Outline: An example is approved for the sense it illustrates
+    Given the table "review.examples" contains:
+      | id                                   | review_id  | source   | citation   | url                | sense_id     | approved |
+      | 00000000-0000-0000-0000-000000000402 | <reviewId> | EXTERNAL | Viņi lemj. | https://example.lv | <newSenseId> | false    |
     When I PUT "/api/reviews/<reviewId>/examples/<exampleId>" with:
       """
       {"senseId": "<newSenseId>", "approved": true}
@@ -141,7 +144,7 @@ Feature: Drafting senses
 
     Examples:
       | reviewId                             | newSenseId                           | exampleId                            |
-      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000402 |
 
   Scenario Outline: An example is listed as unassigned before it is approved
     When I GET "/api/reviews/<reviewId>/<path>"
@@ -159,7 +162,7 @@ Feature: Drafting senses
   Scenario Outline: Assigning an example changes its sense and unassigned lists
     When I PUT "/api/reviews/<reviewId>/examples/<exampleId>" with:
       """
-      {"senseId": "<newSenseId>", "approved": true}
+      {"senseId": "<newSenseId>", "approved": false}
       """
     Then the response status is 200
     And GET "/api/reviews/<reviewId>/<path>" returns 200
@@ -169,10 +172,10 @@ Feature: Drafting senses
       """
 
     Examples:
-      | reviewId                             | newSenseId                           | exampleId                            | path                                                                   | expected                                                                                                            |
-      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/examples/stats                                                  | {"total": 1, "unassigned": 0, "bySense": {"00000000-0000-0000-0000-000000000303": 1}, "approvedBySense": {"00000000-0000-0000-0000-000000000303": 1}}                               |
-      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/00000000-0000-0000-0000-000000000303/examples?approvedOnly=true | {"total": 1, "approvedTotal": 1, "items": [{"id": "00000000-0000-0000-0000-000000000401", "approved": true}]}       |
-      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | examples?unassigned=true                                               | {"total": 0, "items": []}                                                                                           |
+      | reviewId                             | newSenseId                           | exampleId                            | path                                                 | expected                                                                                                                                      |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/examples/stats                                | {"total": 1, "unassigned": 0, "bySense": {"00000000-0000-0000-0000-000000000303": 1}}                                                         |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | senses/00000000-0000-0000-0000-000000000303/examples | {"total": 1, "items": [{"id": "00000000-0000-0000-0000-000000000401", "senseId": "00000000-0000-0000-0000-000000000303", "approved": false}]} |
+      | 00000000-0000-0000-0000-000000000001 | 00000000-0000-0000-0000-000000000303 | 00000000-0000-0000-0000-000000000401 | examples?unassigned=true                             | {"total": 0, "items": []}                                                                                                                     |
 
   Scenario Outline: A review cannot be completed without an approved new sense
     When I POST "/api/reviews/<reviewId>/completion" with:
